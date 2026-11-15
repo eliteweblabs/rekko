@@ -385,6 +385,25 @@ assert.equal(
 {
   const prevCompany = process.env.COMPANY_DOMAIN;
   const prevSite = process.env.PUBLIC_SITE_DOMAIN;
+  process.env.COMPANY_DOMAIN = 'levineslaw.com';
+  process.env.PUBLIC_SITE_DOMAIN = 'levineslaw.com';
+  assert.equal(
+    absoluteClerkProxyUrl(
+      new Request('https://levineslaw.com/__clerk/v1/client', {
+        headers: { 'X-Forwarded-Proto': 'https', Host: 'levineslaw.com' },
+      }),
+    ),
+    'https://levineslaw.com/__clerk',
+    'unified apex install uses levineslaw.com for Clerk-Proxy-Url',
+  );
+  if (prevCompany === undefined) delete process.env.COMPANY_DOMAIN;
+  else process.env.COMPANY_DOMAIN = prevCompany;
+  if (prevSite === undefined) delete process.env.PUBLIC_SITE_DOMAIN;
+  else process.env.PUBLIC_SITE_DOMAIN = prevSite;
+}
+{
+  const prevCompany = process.env.COMPANY_DOMAIN;
+  const prevSite = process.env.PUBLIC_SITE_DOMAIN;
   const prevClerkPrimary = process.env.CLERK_PRIMARY_DOMAIN;
   process.env.COMPANY_DOMAIN = 'pups-production.up.railway.app';
   process.env.PUBLIC_SITE_DOMAIN = 'pups-production.up.railway.app';

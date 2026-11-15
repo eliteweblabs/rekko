@@ -156,6 +156,8 @@ const BRANDING_LEGACY_REDIRECTS: Record<string, string> = {
 const LEGACY_DOMAIN_REDIRECTS: Record<string, string> = {
   "upsidedownbottle.com": "darwinbottles.com",
   "www.upsidedownbottle.com": "darwinbottles.com",
+  /** Staggered rollout — staff app host; preserve path on company apex. */
+  "app.levineslaw.com": "levineslaw.com",
 };
 
 const appHandler = async (
