@@ -4206,6 +4206,7 @@ function coalesceDashboardFleetPayload(baseline, incoming) {
   const siteHealth = mergeDashboardSiteHealthFleet(baseline.siteHealth, incoming.siteHealth);
   const analytics = mergeDashboardAnalyticsPreview(baseline.analytics, incoming.analytics);
   const siteFleetIgnore = incoming.siteFleetIgnore || baseline.siteFleetIgnore;
+  const siteFleetHidden = incoming.siteFleetHidden || baseline.siteFleetHidden;
   const uptimeMonitors =
     Array.isArray(incoming.uptimeMonitors) &&
     incoming.uptimeMonitors.length >= (baseline.uptimeMonitors?.length || 0)
@@ -4218,6 +4219,7 @@ function coalesceDashboardFleetPayload(baseline, incoming) {
     siteHealth,
     analytics,
     siteFleetIgnore,
+    siteFleetHidden,
     uptimeMonitors,
     fleetSiteCards: undefined,
   };
@@ -4278,6 +4280,7 @@ function writeDashFleetSnapshot(data) {
     fleetSiteCards: cards,
     siteHealth: payload.siteHealth ?? null,
     siteFleetIgnore: payload.siteFleetIgnore ?? null,
+    siteFleetHidden: payload.siteFleetHidden ?? null,
     analytics: payload.analytics ?? null,
     uptimeMonitors: payload.uptimeMonitors ?? null,
     uptime: payload.uptime ?? null,
@@ -4371,6 +4374,27 @@ function siteFleetIgnoreEntry(data, siteId) {
   return sites?.[siteId] || null;
 }
 
+function siteFleetHiddenFromPayload(data) {
+  return data?.siteFleetHidden?.sites && typeof data.siteFleetHidden.sites === 'object'
+    ? data.siteFleetHidden.sites
+    : {};
+}
+
+function isDashboardSiteFleetHidden(card, data) {
+  const siteId = card?.siteId || '';
+  return Boolean(siteFleetHiddenFromPayload(data)[siteId]);
+}
+
+function filterDashboardSiteCardsHidden(cards, data) {
+  const hidden = siteFleetHiddenFromPayload(data);
+  if (!hidden || !Object.keys(hidden).length) return cards;
+  return cards.filter((card) => !hidden[card.siteId]);
+}
+
+function dashboardSiteFleetHiddenCount(data) {
+  return Object.keys(siteFleetHiddenFromPayload(data)).length;
+}
+
 function isDashboardSiteIgnored(card, health, data) {
   if (health?.ignored === true) return true;
   return Boolean(siteFleetIgnoreEntry(data, card?.siteId));
@@ -4454,10 +4478,12 @@ function siteHealthIssueCodes(health) {
 function dashboardSiteCardsFromPayload(data) {
   if (!dashboardWebsiteFleetEnabled()) return [];
   const precached = Array.isArray(data?.fleetSiteCards) ? data.fleetSiteCards : null;
-  if (precached?.length) return precached;
   const monitors = Array.isArray(data?.uptimeMonitors) ? data.uptimeMonitors : [];
   const analyticsSites = Array.isArray(data?.analytics?.sites) ? data.analytics.sites : [];
-  return mergeDashboardSiteCards(monitors, analyticsSites, dashboardSiteCardMergeExtras(data));
+  const merged = precached?.length
+    ? precached
+    : mergeDashboardSiteCards(monitors, analyticsSites, dashboardSiteCardMergeExtras(data));
+  return filterDashboardSiteCardsHidden(merged, data);
 }
 
 function siteHealthSignalState(key, health, card, fleet, opts = {}) {
@@ -4690,6 +4716,14 @@ function buildDashboardSiteCardPopoverHtml(card, health, siteHealth, opts = {}) 
       `<p class="dash-fleet-popover-ignore-note">Excluded from Site issues count and auto-wiring. Does not change hosting or uptime.</p>` +
     `</div>`;
 
+  const removeHtml =
+    `<div class="dash-fleet-popover-remove dash-fleet-popover-interactive">` +
+      `<button type="button" class="dash-fleet-popover-remove-btn" data-fleet-remove-site data-site-id="${escHtml(domain)}">` +
+        `${iosIcon('trash', 14)}<span>Remove from dashboard</span>` +
+      `</button>` +
+      `<p class="dash-fleet-popover-remove-note">Hides this tile here. Hosting, uptime, and Sites tab stay unchanged — restore from “Hidden sites” on the grid.</p>` +
+    `</div>`;
+
   const ignoredBanner = ignored
     ? `<div class="dash-fleet-popover-ignored-banner">${escHtml(ignoreReason || 'Ignored — do not touch')}</div>`
     : '';
@@ -4736,7 +4770,8 @@ function buildDashboardSiteCardPopoverHtml(card, health, siteHealth, opts = {}) 
     buildDashboardSiteRemainingHtml(health) +
     issuesHtml +
     indexingHtml +
-    ignoreHtml
+    ignoreHtml +
+    removeHtml
   );
 }
 
@@ -4763,6 +4798,7 @@ function ensureDashFleetPopover() {
   });
   ensureDashFleetPopoverIgnoreHandlers(dashFleetPopEl);
   ensureDashFleetPopoverIndexingHandlers(dashFleetPopEl);
+  ensureDashFleetPopoverRemoveHandlers(dashFleetPopEl);
   document.body.appendChild(dashFleetPopEl);
   return dashFleetPopEl;
 }
@@ -4801,6 +4837,110 @@ function ensureDashFleetPopoverIgnoreHandlers(pop) {
     },
     true,
   );
+}
+
+function ensureDashFleetPopoverRemoveHandlers(pop) {
+  if (!pop || pop.dataset.fleetRemoveBound === '1') return;
+  pop.dataset.fleetRemoveBound = '1';
+  pop.addEventListener('click', (ev) => {
+    const target = ev.target;
+    const btn =
+      target instanceof Element
+        ? target.closest('[data-fleet-remove-site]')
+        : null;
+    if (!btn) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const siteId = btn.getAttribute('data-site-id') || '';
+    void confirmRemoveDashboardFleetSite(siteId);
+  });
+}
+
+async function confirmRemoveDashboardFleetSite(siteId) {
+  if (!siteId) return;
+  const label = siteId;
+  const confirmed = await osConfirm({
+    title: 'Remove from dashboard?',
+    bodyHtml:
+      `Hide <strong>${escHtml(label)}</strong> from the home Sites grid? ` +
+      `You can restore it from <strong>Hidden sites</strong>. The Sites tab and hosting are unchanged.`,
+    confirmLabel: 'Remove',
+    cancelLabel: 'Cancel',
+  });
+  if (!confirmed) return;
+  hideDashFleetPopover();
+  await saveDashboardSiteFleetHidden(siteId, true);
+}
+
+async function saveDashboardSiteFleetHidden(siteId, hidden) {
+  if (!siteId) return;
+  try {
+    const res = await adminFetch('/api/admin/sites/hidden', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ siteId, hidden }),
+    });
+    const payload = await readAdminJson(res, 'site hidden');
+    if (!payload.ok) throw new Error(payload.error || `HTTP ${res.status}`);
+    if (!lastDashboardPayload) return;
+    lastDashboardPayload = {
+      ...lastDashboardPayload,
+      siteFleetHidden: payload.siteFleetHidden || lastDashboardPayload.siteFleetHidden,
+      fleetSiteCards: undefined,
+    };
+    if (MAP?.type === 'dashboard') {
+      renderAdminDashboard(lastDashboardPayload, { skipHydrate: true });
+    }
+  } catch (e) {
+    console.warn('[dashboard] site hidden save failed', e);
+    await osAlert({
+      title: 'Could not remove site',
+      bodyHtml: `<p>${escHtml(e?.message || 'Save failed')}</p>`,
+    });
+  }
+}
+
+async function openDashboardFleetHiddenSitesDialog(data) {
+  const hidden = siteFleetHiddenFromPayload(data);
+  const ids = Object.keys(hidden).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  if (!ids.length) {
+    await osAlert({
+      title: 'No hidden sites',
+      bodyHtml: '<p>Every discovered site is shown on the dashboard grid.</p>',
+    });
+    return;
+  }
+  const rows = ids
+    .map(
+      (id) =>
+        `<li class="dash-fleet-hidden-restore-row">` +
+          `<span class="dash-fleet-hidden-restore-label">${escHtml(id)}</span>` +
+          `<button type="button" class="prof-btn-secondary dash-fleet-hidden-restore-btn" data-fleet-restore-site data-site-id="${escHtml(id)}">Restore</button>` +
+        `</li>`,
+    )
+    .join('');
+  await osDialog({
+    title: `Hidden sites (${ids.length})`,
+    confirmLabel: 'Done',
+    bodyHtml:
+      `<p class="dash-fleet-hidden-dialog-intro">These apex domains are hidden from the home grid only.</p>` +
+      `<ul class="dash-fleet-hidden-restore-list">${rows}</ul>`,
+    onOpen: ({ bodyEl }) => {
+      bodyEl.addEventListener('click', (ev) => {
+        const btn =
+          ev.target instanceof Element ? ev.target.closest('[data-fleet-restore-site]') : null;
+        if (!btn) return;
+        ev.preventDefault();
+        const siteId = btn.getAttribute('data-site-id') || '';
+        void saveDashboardSiteFleetHidden(siteId, false).then(() => {
+          btn.closest('.dash-fleet-hidden-restore-row')?.remove();
+          if (!bodyEl.querySelector('[data-fleet-restore-site]')) {
+            closeOsDialogBackdrop();
+          }
+        });
+      });
+    },
+  });
 }
 
 async function saveDashboardSiteFleetIgnore(siteId, ignored, reason) {
@@ -7107,10 +7247,11 @@ function createDashboardFleetListEl(data) {
   const analyticsError = typeof data?.analyticsError === 'string' ? data.analyticsError : '';
   const siteHealth = data?.siteHealth || null;
   const siteCards = dashboardSiteCardsFromPayload(data);
+  const hiddenFleetCount = dashboardSiteFleetHiddenCount(data);
   const fleetDiscoveryLive = data?.fleetDiscoveryConfigured === true;
   const uptimeConfigured = data?.uptime?.configured === true;
   const showFleetGrid =
-    siteCards.length > 0 &&
+    (siteCards.length > 0 || hiddenFleetCount > 0) &&
     (uptimeConfigured || analyticsLive || analyticsPreview || fleetDiscoveryLive);
   if (!showFleetGrid) return null;
 
@@ -7139,6 +7280,24 @@ function createDashboardFleetListEl(data) {
   const scanLi = document.createElement('li');
   scanLi.appendChild(scanBtn);
   list.appendChild(scanLi);
+
+  if (hiddenFleetCount > 0) {
+    const hiddenBtn = document.createElement('button');
+    hiddenBtn.type = 'button';
+    hiddenBtn.className = 'dash-uptime-tile dash-fleet-tile dash-fleet-hidden-tile';
+    hiddenBtn.title = 'Restore sites removed from this grid';
+    hiddenBtn.setAttribute('aria-label', `Hidden sites — ${hiddenFleetCount} not shown on dashboard`);
+    hiddenBtn.innerHTML =
+      `<div class="dash-uptime-name-row">` +
+        `<span class="dash-fleet-scan-icon" aria-hidden="true">${iosIcon('eye-off', 14)}</span>` +
+        `<div class="dash-uptime-name dash-fleet-scan-label">Hidden sites</div>` +
+      `</div>` +
+      `<div class="dash-uptime-meta dash-fleet-scan-meta">${escHtml(String(hiddenFleetCount))} removed from grid</div>`;
+    hiddenBtn.addEventListener('click', () => void openDashboardFleetHiddenSitesDialog(data));
+    const hiddenLi = document.createElement('li');
+    hiddenLi.appendChild(hiddenBtn);
+    list.appendChild(hiddenLi);
+  }
 
   for (const card of siteCards) {
     const { offline, paused } = dashboardSiteCardTone(card);
