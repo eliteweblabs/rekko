@@ -6020,7 +6020,7 @@ async function handleMissingWorkNotification(item) {
 
 /** True when View/eye can navigate somewhere other than the current dashboard. */
 function reviewNotificationHasOpenTarget(item) {
-  if (item?.emailId || item?.jobSlug || item?.contactUid) return true;
+  if (resolveNotificationEmailId(item) || item?.jobSlug || item?.contactUid) return true;
   const raw = String(item?.url || '').trim();
   if (!raw) return false;
   try {
@@ -6054,6 +6054,11 @@ async function openReviewNotificationTarget(item) {
     const slug = workSlugFromPushAlertUrl(item.url);
     if (slug) {
       if (!(await navigateToWorkIfExists(slug))) await handleMissingWorkNotification(item);
+      return;
+    }
+    const linkedEmailId = resolveNotificationEmailId(item);
+    if (linkedEmailId) {
+      setActiveMap('email', { force: true, emailId: linkedEmailId });
       return;
     }
     if (item.url) {
@@ -6095,7 +6100,8 @@ async function openReviewNotificationTarget(item) {
     navigateToClient(item.contactUid);
     return;
   }
-  if (item.emailId) setActiveMap('email', { force: true, emailId: item.emailId });
+  const emailId = resolveNotificationEmailId(item);
+  if (emailId) setActiveMap('email', { force: true, emailId });
 }
 
 function isReceiptExpenseNotification(item) {
