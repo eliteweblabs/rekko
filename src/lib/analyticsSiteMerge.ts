@@ -3,6 +3,7 @@
  */
 import { hostnameFromWebsite } from './plausibleClient';
 import { isApexPublicWebsiteHost, normalizeMonitorHost } from './publicUrl';
+import { hiddenFleetSiteIdSet } from './siteFleetHidden';
 
 function analyticsRowHasMetrics(row: AnalyticsAccountRow): boolean {
   return (
@@ -71,6 +72,7 @@ export type DashboardSiteCard = {
 export type DashboardSiteCardMergeExtras = {
   siteHealthSites?: Record<string, unknown> | null;
   ignoredSiteIds?: string[] | null;
+  hiddenSiteIds?: string[] | null;
   /** When false, omit health-only ghost tiles (live fleet already defines the card list). */
   includeHealthOnlySites?: boolean;
 };
@@ -142,12 +144,13 @@ function mergeExtraDashboardSiteIds(
   byId: Map<string, DashboardSiteCard>,
   extras?: DashboardSiteCardMergeExtras,
 ): void {
+  const hidden = hiddenFleetSiteIdSet(extras?.hiddenSiteIds);
   if (extras?.includeHealthOnlySites !== false) {
     const healthSites = extras?.siteHealthSites;
     if (healthSites && typeof healthSites === 'object') {
       for (const siteId of Object.keys(healthSites)) {
         const host = hostnameFromWebsite(siteId) || normalizeMonitorHost(siteId);
-        if (!host || !isApexPublicWebsiteHost(host) || byId.has(host)) continue;
+        if (!host || !isApexPublicWebsiteHost(host) || byId.has(host) || hidden.has(host)) continue;
         byId.set(host, {
           siteId: host,
           label: host,
@@ -161,7 +164,7 @@ function mergeExtraDashboardSiteIds(
   if (Array.isArray(ignored)) {
     for (const raw of ignored) {
       const host = hostnameFromWebsite(raw) || normalizeMonitorHost(raw);
-      if (!host || !isApexPublicWebsiteHost(host) || byId.has(host)) continue;
+      if (!host || !isApexPublicWebsiteHost(host) || byId.has(host) || hidden.has(host)) continue;
       byId.set(host, {
         siteId: host,
         label: host,
@@ -210,7 +213,10 @@ export function mergeDashboardSiteCards(
 
   mergeExtraDashboardSiteIds(byId, extras);
 
-  return collapseDashboardSiteCardsByLabel([...byId.values()]);
+  const cards = collapseDashboardSiteCardsByLabel([...byId.values()]);
+  const hidden = hiddenFleetSiteIdSet(extras?.hiddenSiteIds);
+  if (!hidden.size) return cards;
+  return cards.filter((card) => !hidden.has(card.siteId));
 }
 
 /** Union Plausible metrics preview with the persisted Railway/Kinsta apex list. */

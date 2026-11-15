@@ -1,14 +1,14 @@
 /**
- * Guard: dashboard fleet hidden filter.
+ * Guard: Sites fleet hidden — dashboard tile filter.
  * Run: node --import ./scripts/ts-extensionless-resolve.mjs --experimental-strip-types scripts/verify-site-fleet-hidden.ts
  */
 import assert from 'node:assert/strict';
+import { mergeDashboardSiteCards } from '../src/lib/analyticsSiteMerge.ts';
 import {
-  filterDashboardSiteCardsHidden,
+  filterHiddenDashboardSiteCards,
   isSiteFleetHidden,
   normalizeSiteFleetHiddenSiteId,
 } from '../src/lib/siteFleetHidden.ts';
-import type { DashboardSiteCard } from '../src/lib/analyticsSiteMerge.ts';
 
 assert.equal(normalizeSiteFleetHiddenSiteId('https://www.example.com/'), 'example.com');
 
@@ -22,13 +22,41 @@ const hidden = {
 assert.equal(isSiteFleetHidden(hidden, 'example.com'), true);
 assert.equal(isSiteFleetHidden(hidden, 'reave.app'), false);
 
-const cards: DashboardSiteCard[] = [
-  { siteId: 'example.com', label: 'Example', monitor: null, analytics: null },
-  { siteId: 'reave.app', label: 'Reave', monitor: null, analytics: null },
-];
+const row = {
+  siteId: 'wired.com',
+  label: 'wired.com',
+  kind: 'agency' as const,
+  registered: true,
+  visitors: 1,
+  pageviews: 1,
+  realtimeVisitors: 0,
+  change: null,
+  dashboardUrl: null,
+};
 
-const filtered = filterDashboardSiteCardsHidden(cards, hidden);
-assert.equal(filtered.length, 1);
-assert.equal(filtered[0]?.siteId, 'reave.app');
+const merged = mergeDashboardSiteCards(
+  [],
+  [row, { ...row, siteId: 'example.com', label: 'example.com' }],
+  { hiddenSiteIds: ['example.com'] },
+);
+assert.equal(merged.length, 1);
+assert.equal(merged[0]?.siteId, 'wired.com');
+
+const ghosts = mergeDashboardSiteCards([], [], {
+  siteHealthSites: { 'ghost.com': { grade: 'B' }, 'example.com': { grade: 'C' } },
+  hiddenSiteIds: ['example.com'],
+});
+assert.equal(ghosts.length, 1);
+assert.equal(ghosts[0]?.siteId, 'ghost.com');
+
+const cards = filterHiddenDashboardSiteCards(
+  [
+    { siteId: 'a.com', label: 'A', monitor: null, analytics: null },
+    { siteId: 'b.com', label: 'B', monitor: null, analytics: null },
+  ],
+  ['b.com'],
+);
+assert.equal(cards.length, 1);
+assert.equal(cards[0]?.siteId, 'a.com');
 
 console.log('verify-site-fleet-hidden: ok');

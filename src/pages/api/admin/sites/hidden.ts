@@ -1,6 +1,6 @@
 /**
- * GET /api/admin/sites/hidden — apex domains hidden from the home dashboard grid.
- * PATCH — hide or restore one site.
+ * GET /api/admin/sites/hidden — apex domains hidden from dashboard fleet tiles.
+ * PATCH — hide or restore one site on the dashboard grid.
  */
 import type { APIContext } from 'astro';
 import { requireDashboardUser } from '../../../../lib/dashboardAuth';
@@ -11,17 +11,12 @@ import {
   normalizeSiteFleetHiddenSiteId,
   setSiteFleetHidden,
 } from '../../../../lib/siteFleetHidden';
-import { showDashboardWebsiteFleet } from '../../../../lib/installConfig';
 
 export const prerender = false;
 
 export async function GET(context: APIContext): Promise<Response> {
   const auth = await requireDashboardUser(context);
   if (auth instanceof Response) return auth;
-
-  if (!showDashboardWebsiteFleet()) {
-    return jsonResponse({ ok: false, error: 'Dashboard fleet is not enabled' }, 404);
-  }
 
   if (!hasFeature('analytic_audit') && !hasFeature('uptime_monitoring')) {
     return jsonResponse({ ok: false, error: 'Sites module is not enabled' }, 404);
@@ -34,10 +29,6 @@ export async function GET(context: APIContext): Promise<Response> {
 export async function PATCH(context: APIContext): Promise<Response> {
   const auth = await requireDashboardUser(context);
   if (auth instanceof Response) return auth;
-
-  if (!showDashboardWebsiteFleet()) {
-    return jsonResponse({ ok: false, error: 'Dashboard fleet is not enabled' }, 404);
-  }
 
   if (!hasFeature('analytic_audit') && !hasFeature('uptime_monitoring')) {
     return jsonResponse({ ok: false, error: 'Sites module is not enabled' }, 404);
@@ -61,8 +52,8 @@ export async function PATCH(context: APIContext): Promise<Response> {
     body.hidden === 1 ||
     body.hidden === '1';
 
-  const state = await setSiteFleetHidden({ siteId, hidden });
-  if (!state) {
+  const next = await setSiteFleetHidden({ siteId, hidden });
+  if (!next) {
     return jsonResponse({ ok: false, error: 'Could not save hidden state' }, 500);
   }
 
@@ -70,6 +61,6 @@ export async function PATCH(context: APIContext): Promise<Response> {
     ok: true,
     siteId,
     hidden,
-    siteFleetHidden: state,
+    siteFleetHidden: next,
   });
 }

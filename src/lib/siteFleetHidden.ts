@@ -1,6 +1,5 @@
 /**
- * Sites removed from the home dashboard fleet grid (still on Sites tab / discovery).
- * Persisted in Postgres (or JSON fallback).
+ * Sites removed from the dashboard fleet grid (tiles only — discovery / uptime unchanged).
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
@@ -9,6 +8,8 @@ import pg from 'pg';
 import { getPgPool } from './pgPool';
 import { normalizeSiteFleetIgnoreSiteId } from './siteFleetIgnore';
 import type { DashboardSiteCard } from './analyticsSiteMerge';
+import { hostnameFromWebsite } from './plausibleClient';
+import { normalizeMonitorHost } from './publicUrl';
 
 export type SiteFleetHiddenEntry = {
   siteId: string;
@@ -168,12 +169,33 @@ export function isSiteFleetHidden(
   return Boolean(id && state?.sites?.[id]);
 }
 
-export function filterDashboardSiteCardsHidden(
+export function hiddenFleetSiteIdSet(
+  hiddenSiteIds?: string[] | null,
+  state?: SiteFleetHiddenState | null,
+): Set<string> {
+  const out = new Set<string>();
+  if (state?.sites) {
+    for (const id of Object.keys(state.sites)) {
+      const norm = normalizeSiteFleetHiddenSiteId(id);
+      if (norm) out.add(norm);
+    }
+  }
+  if (Array.isArray(hiddenSiteIds)) {
+    for (const raw of hiddenSiteIds) {
+      const host = hostnameFromWebsite(raw) || normalizeMonitorHost(raw);
+      if (host) out.add(host);
+    }
+  }
+  return out;
+}
+
+export function filterHiddenDashboardSiteCards(
   cards: DashboardSiteCard[],
-  hidden: SiteFleetHiddenState | null | undefined,
+  hiddenSiteIds?: string[] | null,
 ): DashboardSiteCard[] {
-  if (!hidden?.sites || !Object.keys(hidden.sites).length) return cards;
-  return cards.filter((card) => !isSiteFleetHidden(hidden, card.siteId));
+  const hidden = hiddenFleetSiteIdSet(hiddenSiteIds);
+  if (!hidden.size) return cards;
+  return cards.filter((card) => !hidden.has(card.siteId));
 }
 
 export async function setSiteFleetHidden(input: {
