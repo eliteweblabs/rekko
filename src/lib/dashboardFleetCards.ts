@@ -21,6 +21,7 @@ import { hasFeature } from './features';
 import { showDashboardWebsiteFleet } from './installConfig';
 import { hydrateSiteHealthFleetCache, peekCachedSiteHealthFleet } from './siteHealthGrade';
 import { loadSiteFleetIgnoreState } from './siteFleetIgnore';
+import { loadSiteFleetHiddenState } from './siteFleetHidden';
 import { enrichUptimeMonitorView } from './uptimerobotClient';
 import { getUptimeMonitorsView, syncUptimeMonitorsFromApiIfStale } from './uptimeMonitoring';
 
@@ -68,13 +69,17 @@ export async function loadDashboardFleetCards(context: APIContext): Promise<Dash
   }
 
   await hydrateSiteHealthFleetCache();
-  const ignore = await loadSiteFleetIgnoreState();
+  const [ignore, hidden] = await Promise.all([
+    loadSiteFleetIgnoreState(),
+    loadSiteFleetHiddenState(),
+  ]);
   const fleet = peekCachedSiteHealthFleet({ allowStale: true });
 
   const hasLiveFleet = analyticsSites.length > 0 || monitors.length > 0;
   return mergeDashboardSiteCards(monitors, analyticsSites, {
     siteHealthSites: fleet?.sites ?? null,
     ignoredSiteIds: Object.keys(ignore.sites ?? {}),
+    hiddenSiteIds: Object.keys(hidden.sites ?? {}),
     includeHealthOnlySites: !hasLiveFleet,
   });
 }
