@@ -65,7 +65,24 @@ export async function PATCH(context: APIContext): Promise<Response> {
     body.ignored === '1';
 
   const reason = typeof body.reason === 'string' ? body.reason : undefined;
-  const ignore = await setSiteFleetIgnored({ siteId, ignored, reason });
+  const hidden =
+    body.hidden === true ||
+    body.hidden === 'true' ||
+    body.hidden === 1 ||
+    body.hidden === '1'
+      ? true
+      : body.hidden === false ||
+          body.hidden === 'false' ||
+          body.hidden === 0 ||
+          body.hidden === '0'
+        ? false
+        : undefined;
+  const ignore = await setSiteFleetIgnored({
+    siteId,
+    ignored,
+    reason,
+    ...(hidden !== undefined ? { hidden } : {}),
+  });
   if (!ignore) {
     return jsonResponse({ ok: false, error: 'Could not save ignore state' }, 500);
   }

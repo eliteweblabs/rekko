@@ -567,11 +567,54 @@
   opacity: 0.45;
 }
 .dash-fleet-popover-ignore-note,
-.dash-fleet-popover-indexing-note {
+.dash-fleet-popover-indexing-note,
+.dash-fleet-popover-remove-note {
   margin: 0.45rem 0 0;
   font-size: 0.72rem;
   line-height: 1.35;
   color: var(--muted);
+}
+.dash-fleet-popover-remove {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--site-card-border, rgba(255, 255, 255, 0.08));
+  pointer-events: auto;
+}
+.dash-fleet-popover-remove-btn {
+  width: 100%;
+  justify-content: center;
+}
+.dash-fleet-removed-tile {
+  opacity: 0.92;
+}
+.dash-fleet-removed-tile .dash-uptime-dot {
+  display: none;
+}
+.dash-fleet-removed-icon {
+  display: inline-flex;
+  color: var(--muted);
+}
+.dash-fleet-removed-label {
+  color: var(--muted);
+}
+.dash-fleet-removed-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.dash-fleet-removed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.dash-fleet-removed-domain {
+  font-size: 0.82rem;
+  font-weight: 600;
+  word-break: break-all;
 }
 .dash-uptime-meta {
   font-size: var(--dash-uptime-meta-size);

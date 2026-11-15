@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import {
   annotateSiteHealthFleet,
   effectiveSiteHealthCriticalCount,
+  hiddenSiteFleetEntries,
+  isSiteFleetHiddenFromGrid,
   isSiteFleetIgnored,
   normalizeSiteFleetIgnoreSiteId,
   uptimeMonitorIdsForIgnoredSites,
@@ -62,5 +64,25 @@ const monitors = [
   { id: 3, url: 'https://example.com', status: 0 },
 ];
 assert.deepEqual(uptimeMonitorIdsForIgnoredSites(monitors, ignore), [1]);
+
+const hiddenState = {
+  updatedAt: Date.now(),
+  sites: {
+    'mavsafe.com': {
+      siteId: 'mavsafe.com',
+      reason: 'Removed',
+      ignoredAt: Date.now(),
+      hidden: true,
+    },
+    'reave.app': {
+      siteId: 'reave.app',
+      reason: 'Legal hold',
+      ignoredAt: Date.now(),
+    },
+  },
+};
+assert.equal(isSiteFleetHiddenFromGrid(hiddenState, 'mavsafe.com'), true);
+assert.equal(isSiteFleetHiddenFromGrid(hiddenState, 'reave.app'), false);
+assert.equal(hiddenSiteFleetEntries(hiddenState).length, 1);
 
 console.log('verify-site-fleet-ignore: ok');

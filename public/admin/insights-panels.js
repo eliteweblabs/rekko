@@ -79,6 +79,8 @@ let analyticsLoadGen = 0;
 let analyticsSearch = '';
 let analyticsMeta = null;
 let analyticsDetail = null;
+/** Apex domains removed from the Sites fleet grid (`hidden` on site fleet ignore). */
+let analyticsSiteFleetHidden = new Set();
 
 function parseAnalyticsSiteFromUrl() {
   try {
@@ -821,11 +823,23 @@ function analyticsRoot() {
   return document.getElementById('analytics-panel');
 }
 
+function syncAnalyticsSiteFleetHiddenFromIgnore(ignore) {
+  const sites = ignore?.sites;
+  const next = new Set();
+  if (sites && typeof sites === 'object') {
+    for (const entry of Object.values(sites)) {
+      if (entry?.hidden === true && entry.siteId) next.add(String(entry.siteId));
+    }
+  }
+  analyticsSiteFleetHidden = next;
+}
+
 function filteredAnalyticsAccounts() {
   const q = analyticsSearch.trim().toLowerCase();
   const rows = Array.isArray(analyticsAccounts) ? analyticsAccounts : [];
-  if (!q) return rows;
-  return rows.filter((row) => {
+  const visible = rows.filter((row) => !analyticsSiteFleetHidden.has(row.siteId));
+  if (!q) return visible;
+  return visible.filter((row) => {
     const hay = [
       row.siteId,
       row.label,
@@ -1409,12 +1423,15 @@ async function loadAnalyticsTab(opts = {}) {
     const range = String(analyticsRangeDays);
     const liteParams = new URLSearchParams({ view: 'accounts', range, lite: '1' });
 
-    const [liteResult, statusRes] = await Promise.all([
+    const [liteResult, statusRes, ignoreRes] = await Promise.all([
       fetchAnalyticsJson(liteParams),
       fetch('/api/admin/analytic-audit/status', { cache: 'no-store' }),
+      fetch('/api/admin/sites/ignore', { cache: 'no-store' }),
     ]);
     const statusData = await statusRes.json().catch(() => ({}));
+    const ignoreData = await ignoreRes.json().catch(() => ({}));
     analyticsStatus = statusData?.ok ? statusData : null;
+    if (ignoreData?.ok) syncAnalyticsSiteFleetHiddenFromIgnore(ignoreData.ignore);
     void syncAnalyticsAccountMenu(analyticsStatus);
 
     const { res: liteRes, data: liteData } = liteResult;
