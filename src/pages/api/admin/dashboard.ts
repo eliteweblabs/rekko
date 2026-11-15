@@ -62,6 +62,7 @@ import {
   type SiteFleetIgnoreState,
   uptimeMonitorIdsForIgnoredSites,
 } from '../../../lib/siteFleetIgnore';
+import { loadSiteFleetHiddenState, type SiteFleetHiddenState } from '../../../lib/siteFleetHidden';
 import { dbUptimeSummary } from '../../../lib/pgUptime';
 import { buildMorningBriefing, type MorningBriefing } from '../../../lib/morningBriefing';
 import { storeListSleepDeferredEmails } from '../../../lib/emailInboxStore';
@@ -286,10 +287,12 @@ export async function buildAdminDashboardPayload(
   const fleetDashboard = showDashboardWebsiteFleet();
   let siteHealth: SiteHealthFleet | null = null;
   let siteFleetIgnore: SiteFleetIgnoreState = { sites: {}, updatedAt: 0 };
+  let siteFleetHidden: SiteFleetHiddenState = { sites: {}, updatedAt: 0 };
   if (fleetDashboard) {
     await hydrateSiteHealthFleetCache();
     const siteHealthRaw: SiteHealthFleet | null = peekCachedSiteHealthFleet({ allowStale: true });
     siteFleetIgnore = await loadSiteFleetIgnoreState();
+    siteFleetHidden = await loadSiteFleetHiddenState();
     siteHealth = annotateSiteHealthFleet(siteHealthRaw, siteFleetIgnore);
   }
   const fleetSiteCards = fleetDashboard ? await loadDashboardFleetCards(context) : [];
@@ -376,6 +379,7 @@ export async function buildAdminDashboardPayload(
     fleetSiteCards,
     siteHealth,
     siteFleetIgnore,
+    siteFleetHidden,
     uptime: uptimeEffective,
     uptimeMonitors,
     uptimeAccount,

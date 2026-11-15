@@ -16,8 +16,6 @@ export type SiteFleetIgnoreEntry = {
   siteId: string;
   reason: string;
   ignoredAt: number;
-  /** When true, hide the site from the Sites fleet grid (still excluded from counts when ignored). */
-  hidden?: boolean;
 };
 
 export type SiteFleetIgnoreState = {
@@ -77,8 +75,7 @@ function normalizeEntry(raw: unknown, siteId: string): SiteFleetIgnoreEntry | nu
       ? o.ignoredAt
       : Date.now();
   const reason = typeof o.reason === 'string' ? o.reason.trim().slice(0, 240) : '';
-  const hidden = o.hidden === true;
-  return { siteId, reason, ignoredAt, ...(hidden ? { hidden: true } : {}) };
+  return { siteId, reason, ignoredAt };
 }
 
 function normalizeState(raw: unknown): SiteFleetIgnoreState {
@@ -226,23 +223,6 @@ export function isSiteFleetIgnored(
   return Boolean(id && state?.sites?.[id]);
 }
 
-export function isSiteFleetHiddenFromGrid(
-  state: SiteFleetIgnoreState | null | undefined,
-  siteId: string,
-): boolean {
-  const id = normalizeSiteFleetIgnoreSiteId(siteId);
-  if (!id) return false;
-  const entry = state?.sites?.[id];
-  return Boolean(entry?.hidden);
-}
-
-export function hiddenSiteFleetEntries(
-  state: SiteFleetIgnoreState | null | undefined,
-): SiteFleetIgnoreEntry[] {
-  if (!state?.sites) return [];
-  return Object.values(state.sites).filter((entry) => entry?.hidden === true);
-}
-
 /** UptimeRobot monitor ids whose apex URL is fleet-ignored. */
 export function uptimeMonitorIdsForIgnoredSites(
   monitors: Array<{ id?: number | string; url?: string | null }>,
@@ -295,37 +275,21 @@ export function annotateSiteHealthFleet(
   };
 }
 
-function parseOptionalHidden(value: unknown): boolean | undefined {
-  if (value === true || value === 'true' || value === 1 || value === '1') return true;
-  if (value === false || value === 'false' || value === 0 || value === '0') return false;
-  return undefined;
-}
-
 export async function setSiteFleetIgnored(input: {
   siteId: string;
   ignored: boolean;
   reason?: string;
-  hidden?: boolean;
 }): Promise<SiteFleetIgnoreState | null> {
   const siteId = normalizeSiteFleetIgnoreSiteId(input.siteId);
   if (!siteId) return null;
 
   const cur = await loadSiteFleetIgnoreState();
   const sites = { ...cur.sites };
-  const hiddenInput = parseOptionalHidden(input.hidden);
   if (input.ignored) {
-    const prev = sites[siteId];
-    const hidden =
-      hiddenInput === true
-        ? true
-        : hiddenInput === false
-          ? false
-          : prev?.hidden === true;
     sites[siteId] = {
       siteId,
-      reason: typeof input.reason === 'string' ? input.reason.trim().slice(0, 240) : prev?.reason || '',
+      reason: typeof input.reason === 'string' ? input.reason.trim().slice(0, 240) : sites[siteId]?.reason || '',
       ignoredAt: Date.now(),
-      ...(hidden ? { hidden: true } : {}),
     };
   } else {
     delete sites[siteId];

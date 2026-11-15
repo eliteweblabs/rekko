@@ -79,7 +79,7 @@ let analyticsLoadGen = 0;
 let analyticsSearch = '';
 let analyticsMeta = null;
 let analyticsDetail = null;
-/** Apex domains removed from the Sites fleet grid (`hidden` on site fleet ignore). */
+/** Apex domains removed from the Sites fleet grid (persisted site fleet hidden). */
 let analyticsSiteFleetHidden = new Set();
 
 function parseAnalyticsSiteFromUrl() {
@@ -823,12 +823,13 @@ function analyticsRoot() {
   return document.getElementById('analytics-panel');
 }
 
-function syncAnalyticsSiteFleetHiddenFromIgnore(ignore) {
-  const sites = ignore?.sites;
+function syncAnalyticsSiteFleetHiddenFromPayload(hiddenState) {
+  const sites = hiddenState?.sites;
   const next = new Set();
   if (sites && typeof sites === 'object') {
-    for (const entry of Object.values(sites)) {
-      if (entry?.hidden === true && entry.siteId) next.add(String(entry.siteId));
+    for (const siteId of Object.keys(sites)) {
+      const norm = String(siteId || '').trim();
+      if (norm) next.add(norm);
     }
   }
   analyticsSiteFleetHidden = next;
@@ -1423,15 +1424,15 @@ async function loadAnalyticsTab(opts = {}) {
     const range = String(analyticsRangeDays);
     const liteParams = new URLSearchParams({ view: 'accounts', range, lite: '1' });
 
-    const [liteResult, statusRes, ignoreRes] = await Promise.all([
+    const [liteResult, statusRes, hiddenRes] = await Promise.all([
       fetchAnalyticsJson(liteParams),
       fetch('/api/admin/analytic-audit/status', { cache: 'no-store' }),
-      fetch('/api/admin/sites/ignore', { cache: 'no-store' }),
+      fetch('/api/admin/sites/hidden', { cache: 'no-store' }),
     ]);
     const statusData = await statusRes.json().catch(() => ({}));
-    const ignoreData = await ignoreRes.json().catch(() => ({}));
+    const hiddenData = await hiddenRes.json().catch(() => ({}));
     analyticsStatus = statusData?.ok ? statusData : null;
-    if (ignoreData?.ok) syncAnalyticsSiteFleetHiddenFromIgnore(ignoreData.ignore);
+    if (hiddenData?.ok) syncAnalyticsSiteFleetHiddenFromPayload(hiddenData.hidden);
     void syncAnalyticsAccountMenu(analyticsStatus);
 
     const { res: liteRes, data: liteData } = liteResult;
