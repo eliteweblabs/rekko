@@ -354,15 +354,12 @@ function useAgentRunStatus(
         return;
       }
       try {
-        const res = await fetch(`/api/chats/${encodeURIComponent(threadId)}/progress`, {
-          cache: 'no-store',
-        });
-        if (!res.ok || cancelled) return;
+        const status = await fetchRunProgress(threadId);
+        if (!status || status.authPending || cancelled) return;
         window.__reaveNoteAdminNetworkSuccess?.();
-        const data = (await res.json()) as { progress?: AgentProgress | null };
         if (!cancelled && !streamedProgress) {
           setPolledProgress((prev) =>
-            sameAgentProgressUi(prev, data.progress) ? prev : (data.progress ?? null),
+            sameAgentProgressUi(prev, status.progress) ? prev : status.progress,
           );
         }
       } catch (e) {
@@ -887,6 +884,46 @@ const STREAM_IDLE_TIMEOUT_MS = 40_000;
 const RECOVERY_MAX_MS = 15 * 60_000;
 const RECOVERY_POLL_MS = 1_500;
 
+type QuietFetchInit = RequestInit & { __reaveQuiet401?: boolean };
+
+type RunProgressStatus = {
+  running: boolean;
+  progress: AgentProgress | null;
+  /** Session cookie was rejected. Not the same as "the run finished". */
+  authPending?: boolean;
+};
+
+const CHAT_AUTH_HOLD_MS = 20_000;
+const CHAT_AUTH_PROBE_MS = 15_000;
+let chatAuthFailSince = 0;
+let chatAuthNextProbeAt = 0;
+
+function noteChatAuthFailure(): void {
+  if (!chatAuthFailSince) chatAuthFailSince = Date.now();
+  chatAuthNextProbeAt = Date.now() + CHAT_AUTH_PROBE_MS;
+}
+
+function clearChatAuthFailure(): void {
+  chatAuthFailSince = 0;
+  chatAuthNextProbeAt = 0;
+}
+
+function chatAuthHoldRunning(): boolean {
+  return chatAuthFailSince > 0 && Date.now() - chatAuthFailSince < CHAT_AUTH_HOLD_MS;
+}
+
+function isChatAuthError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return msg === 'Session expired' || msg === 'Unauthorized';
+}
+
+function chatAuthNotice(): ChatTurnNotice {
+  return {
+    tone: 'warn',
+    message: 'Your session expired. Sign in again — this chat is still here.',
+  };
+}
+
 const CONNECTION_LOST_NOTE = CHAT_CONNECTION_LOST_STREAM_HINT;
 
 function sleep(ms: number): Promise<void> {
@@ -907,7 +944,8 @@ async function syncAgentRunWithServer(
   propsRef: RefObject<AgentChatPanelProps>,
 ): Promise<void> {
   const status = await fetchRunProgress(threadId);
-  propsRef.current?.onAgentRunChange?.(isChatRunActive(status));
+  const running = Boolean(status && !status.authPending && isChatRunActive(status));
+  propsRef.current?.onAgentRunChange?.(running);
 }
 
 async function cancelChatTurn(threadId: string): Promise<void> {
@@ -916,26 +954,33 @@ async function cancelChatTurn(threadId: string): Promise<void> {
   );
 }
 
-async function fetchRunProgress(
-  threadId: string,
-): Promise<{ running: boolean; progress: AgentProgress | null } | null> {
+async function fetchRunProgress(threadId: string): Promise<RunProgressStatus | null> {
   // Active chat recovery must not wait for background-poll arming — after a hard
   // reload that gate stays up until Clerk loads and the thread looks dead/stuck.
   if (typeof window !== 'undefined' && window.__reaveShouldSkipAdminPoll?.()) {
     return null;
   }
+  if (chatAuthFailSince && Date.now() < chatAuthNextProbeAt) {
+    return { running: chatAuthHoldRunning(), progress: null, authPending: true };
+  }
   try {
     const res = await fetch(`/api/chats/${encodeURIComponent(threadId)}/progress`, {
       cache: 'no-store',
-    });
+      __reaveQuiet401: true,
+    } as QuietFetchInit);
     if (res.status === 401) {
-      postChatTurnTelemetry(threadId, 'recovery_auth_fail', { route: 'progress' });
-      return null;
+      noteChatAuthFailure();
+      return { running: chatAuthHoldRunning(), progress: null, authPending: true };
     }
     if (!res.ok) return null;
+    clearChatAuthFailure();
     const data = (await res.json()) as { running?: boolean; progress?: AgentProgress | null };
     return { running: Boolean(data.running), progress: data.progress ?? null };
-  } catch {
+  } catch (err) {
+    if (isChatAuthError(err)) {
+      noteChatAuthFailure();
+      return { running: chatAuthHoldRunning(), progress: null, authPending: true };
+    }
     return null;
   }
 }
@@ -944,9 +989,16 @@ async function fetchRunProgress(
  * The reply the server actually persisted for this turn, or null if the thread
  * still ends on the user's message (the run died without writing anything).
  */
-async function fetchPersistedReply(threadId: string): Promise<string | null> {
+async function fetchPersistedReply(threadId: string): Promise<string | null | 'auth'> {
   try {
-    const res = await fetch(`/api/chats/${encodeURIComponent(threadId)}`, { cache: 'no-store' });
+    const res = await fetch(`/api/chats/${encodeURIComponent(threadId)}`, {
+      cache: 'no-store',
+      __reaveQuiet401: true,
+    } as QuietFetchInit);
+    if (res.status === 401) {
+      noteChatAuthFailure();
+      return 'auth';
+    }
     if (!res.ok) return null;
     const data = (await res.json()) as {
       thread?: { messages?: { role: string; content: string }[] };
@@ -974,6 +1026,7 @@ async function* recoverTurnFromServer(
   emitProgress: (update: Omit<AgentProgress, 'startedAt' | 'updatedAt'>) => void,
   onRecovered: () => void,
   signal?: AbortSignal,
+  onNotice?: (notice: ChatTurnNotice) => void,
 ): AsyncGenerator<string, void> {
   postChatTurnTelemetry(threadId, 'recovery_started', {
     streamedChars: streamedText.length,
@@ -984,6 +1037,16 @@ async function* recoverTurnFromServer(
   while (Date.now() < giveUpAt) {
     throwIfAborted(signal);
     const status = await fetchRunProgress(threadId);
+    if (status?.authPending) {
+      if (status.running) {
+        await sleep(RECOVERY_POLL_MS);
+        continue;
+      }
+      // A 401 is not "the run died". Stop following it and leave the reply
+      // that already streamed, instead of writing a connection-lost note.
+      onNotice?.(chatAuthNotice());
+      return;
+    }
     if (!status || (!status.running && !status.progress)) break;
 
     if (status.progress) {
@@ -1006,6 +1069,10 @@ async function* recoverTurnFromServer(
   throwIfAborted(signal);
 
   const persisted = await fetchPersistedReply(threadId);
+  if (persisted === 'auth') {
+    onNotice?.(chatAuthNotice());
+    return;
+  }
   if (persisted?.trim()) {
     postChatTurnTelemetry(threadId, 'recovery_success', { chars: persisted.length });
     onRecovered();
@@ -1040,9 +1107,10 @@ async function reconcileDeadTurn(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ variant }),
-    });
+      __reaveQuiet401: true,
+    } as QuietFetchInit);
     if (res.status === 401) {
-      postChatTurnTelemetry(threadId, 'recovery_auth_fail', { route: 'reconcile' });
+      noteChatAuthFailure();
       return null;
     }
     if (!res.ok) return null;
@@ -1167,6 +1235,10 @@ function createChatAdapter(
             }
           }
           if (!res.ok) {
+            if (res.status === 401 || errData.error === 'Unauthorized') {
+              onTurnNoticeRef.current?.(chatAuthNotice());
+              return;
+            }
             const fallback =
               errData.run_in_progress
                 ? 'A reply is still in progress for this chat — wait or stop the current turn.'
@@ -1195,7 +1267,7 @@ function createChatAdapter(
           let idlePolls = 0;
           const watchServerIdle = window.setInterval(() => {
             void fetchRunProgress(threadId).then((status) => {
-              if (!status) return;
+              if (!status || status.authPending) return;
               if (isChatRunActive(status)) {
                 sawServerRunning = true;
                 idlePolls = 0;
@@ -1261,11 +1333,16 @@ function createChatAdapter(
                 const doneError = typeof data.error === 'string' ? data.error.trim() : '';
                 const interrupted = data.interrupted === true;
                 if (doneError) {
-                  onTurnNoticeRef.current?.({
-                    tone: 'error',
-                    message: `${doneError} Refresh the thread if the reply does not appear in history.`,
-                  });
-                  void propsRef.current?.onRefreshMessages?.();
+                  const auth = doneError === 'Unauthorized' || doneError === 'Session expired';
+                  onTurnNoticeRef.current?.(
+                    auth
+                      ? chatAuthNotice()
+                      : {
+                          tone: 'error',
+                          message: `${doneError} Refresh the thread if the reply does not appear in history.`,
+                        },
+                  );
+                  if (!auth) void propsRef.current?.onRefreshMessages?.();
                 } else if (interrupted) {
                   onTurnNoticeRef.current?.({
                     tone: 'warn',
@@ -1332,6 +1409,7 @@ function createChatAdapter(
             emitProgress,
             () => void propsRef.current?.onRefreshMessages?.(),
             options.abortSignal,
+            (notice) => onTurnNoticeRef.current?.(notice),
           )) {
             yield { content: [{ type: 'text', text }] };
           }
@@ -1385,11 +1463,16 @@ function createChatAdapter(
           emitProgress,
           () => void propsRef.current?.onRefreshMessages?.(),
           options.abortSignal,
+          (notice) => onTurnNoticeRef.current?.(notice),
         )) {
           yield { content: [{ type: 'text', text: recovered }] };
         }
       } catch (err) {
         if (isAbortError(err) && options.abortSignal?.aborted) throw err;
+        if (isChatAuthError(err)) {
+          onTurnNoticeRef.current?.(chatAuthNotice());
+          return;
+        }
         // A thrown error puts assistant-ui into its error state, which reads as a
         // dead chat. Try the server one more time, and failing that say what
         // happened in the message itself.

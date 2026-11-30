@@ -638,6 +638,10 @@ export function installAdminApiFetchGuard() {
   window.__reaveNativeFetch = native;
   window.fetch = async function reaveAdminFetch(input, init) {
     const retried = init?.__reaveRetried401 === true;
+    // Background polls (chat progress, telemetry, deploy dot) must see a 401
+    // and back off. Returning it avoids the sign-in sheet and the thrown
+    // "Session expired" that the chat was rendering as a dead turn.
+    const quiet = init?.__reaveQuiet401 === true;
     const res = await native(input, init);
     if (init?.__reaveAuthProbe) return res;
     if (res.status !== 401) return res;
@@ -659,19 +663,19 @@ export function installAdminApiFetchGuard() {
     if (!path.startsWith('/api/') || path.includes('__clerk')) return res;
 
     if (!retried && (await trySilentAdminSessionRefresh())) {
-      const retryInit = { ...(init || {}), __reaveRetried401: true };
-      return native(input, retryInit);
+      const retriedRes = await native(input, { ...(init || {}), __reaveRetried401: true });
+      if (retriedRes.status !== 401 || quiet) return retriedRes;
+    } else if (quiet) {
+      return res;
     }
 
     const authOutcome = await handleAdminUnauthorizedResponse();
     if (authOutcome === ADMIN_AUTH_SILENT_RETRY) {
-      const retryInit = { ...(init || {}), __reaveRetried401: true };
-      return native(input, retryInit);
+      const retriedRes = await native(input, { ...(init || {}), __reaveRetried401: true });
+      if (retriedRes.status !== 401 || quiet) return retriedRes;
     }
-    if (res.status === 401) {
-      throw new Error('Session expired');
-    }
-    return res;
+    if (quiet) return res;
+    throw new Error('Session expired');
   };
 
   installDiagnosticFetchTrace();

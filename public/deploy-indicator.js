@@ -164,7 +164,10 @@
     if (allowed === null) return;
 
     try {
-      const res = await fetch('/api/deploy/indicator', { cache: 'no-store' });
+      const res = await fetch('/api/deploy/indicator', {
+        cache: 'no-store',
+        __reaveQuiet401: true,
+      });
       if (res.status === 401 || res.status === 403) {
         denyDeployPoll();
         return;

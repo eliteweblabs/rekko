@@ -1083,14 +1083,23 @@ function chatHistoryTruncationFromApi(data) {
   return { messagesTotal: data.messages_total, messagesShown: shown };
 }
 
+let chatTelemetryBlockedUntil = 0;
+
 function postChatTurnTelemetry(threadId, event, detail) {
   composeTrace(`telemetry.${event}`, { threadId, ...detail }, 'warn', { snap: true });
   if (!threadId || typeof fetch === 'undefined') return;
+  if (Date.now() < chatTelemetryBlockedUntil) return;
   void fetch(`/api/chats/${encodeURIComponent(threadId)}/telemetry`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ event, detail: detail ?? undefined }),
-  }).catch(() => {});
+    __reaveQuiet401: true,
+  })
+    .then((res) => {
+      if (res.status === 401) chatTelemetryBlockedUntil = Date.now() + 20_000;
+      else if (res.ok) chatTelemetryBlockedUntil = 0;
+    })
+    .catch(() => {});
 }
 
 function applyChatThreadPayload(data) {
