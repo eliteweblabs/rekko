@@ -15,10 +15,13 @@
 
 const LS_ENABLE_KEY = 'reave:debug-log';
 const LS_FORCE_SESSION = 'reave:debug-log-force';
+const LS_DRAWER_SESSION = 'reave:debug-drawer-active';
+const LS_DRAWER_OPEN = 'reave:debug-drawer-open';
 const LS_PERSIST_KEY = 'reave:debug-log-buffer';
 const MAX_MEMORY = 400;
 const MAX_PERSIST = 120;
 const HUD_MAX_ROWS = 200;
+const WATCHDOG_GAP_MS = 250;
 
 /** @typedef {'debug' | 'info' | 'warn' | 'error' | 'event' | 'trace'} DebugLevel */
 
@@ -39,8 +42,18 @@ function isStandaloneDisplayMode() {
   );
 }
 
+function debugDrawerSessionActive() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return sessionStorage.getItem(LS_DRAWER_SESSION) === '1';
+  } catch {
+    return false;
+  }
+}
+
 function readGlobalForceEnable() {
   if (typeof window === 'undefined') return false;
+  if (debugDrawerSessionActive()) return true;
   try {
     if (sessionStorage.getItem(LS_FORCE_SESSION) === '1') return true;
   } catch {
@@ -336,16 +349,252 @@ export function getAuthDebugLog() {
 }
 
 let hudReady = false;
+/** @type {HTMLElement | null} */
+let debugDrawerEl = null;
+/** @type {HTMLButtonElement | null} */
+let debugDrawerToggleBtn = null;
+let watchdogRaf = 0;
+let watchdogLastFrame = 0;
+
+function debugLogBodyEl() {
+  return document.querySelector('[data-debug-log-body]');
+}
+
+function enableDebugDrawerSession() {
+  try {
+    sessionStorage.setItem(LS_DRAWER_SESSION, '1');
+    sessionStorage.setItem(LS_FORCE_SESSION, '1');
+    sessionStorage.setItem('reave:diag-session', JSON.stringify({ mode: 'on' }));
+  } catch {
+    /* ignore */
+  }
+  window.__reaveDiag?.enableAll?.();
+  window.__reaveDiag?.installFetchTrace?.();
+}
+
+function ensureDebugDrawer() {
+  if (typeof document === 'undefined') return null;
+  if (debugDrawerEl) return debugDrawerEl;
+
+  const root = document.createElement('div');
+  root.id = 'reave-debug-drawer';
+  root.className = 'reave-debug-drawer';
+  root.hidden = true;
+  root.setAttribute('aria-hidden', 'true');
+
+  const backdrop = document.createElement('button');
+  backdrop.type = 'button';
+  backdrop.className = 'reave-debug-drawer-backdrop';
+  backdrop.setAttribute('aria-label', 'Close debug log');
+  backdrop.addEventListener('click', () => setDebugDrawerOpen(false));
+
+  const panel = document.createElement('aside');
+  panel.className = 'reave-debug-drawer-panel';
+  panel.setAttribute('aria-label', 'Debug feed');
+
+  const header = document.createElement('div');
+  header.className = 'reave-debug-drawer-header';
+
+  const title = document.createElement('div');
+  title.className = 'reave-debug-drawer-title';
+  title.textContent = 'Debug feed';
+
+  const actions = document.createElement('div');
+  actions.className = 'reave-debug-drawer-actions';
+
+  const copyBtn = document.createElement('button');
+  copyBtn.type = 'button';
+  copyBtn.className = 'reave-debug-drawer-action';
+  copyBtn.textContent = 'Copy';
+  copyBtn.addEventListener('click', async () => {
+    const ok = await copyAllDebugText();
+    copyBtn.textContent = ok ? 'Copied' : 'Failed';
+    window.setTimeout(() => {
+      copyBtn.textContent = 'Copy';
+    }, 1600);
+  });
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'reave-debug-drawer-action';
+  closeBtn.textContent = 'Close';
+  closeBtn.addEventListener('click', () => setDebugDrawerOpen(false));
+
+  actions.append(copyBtn, closeBtn);
+  header.append(title, actions);
+
+  const scroll = document.createElement('div');
+  scroll.className = 'reave-debug-drawer-scroll';
+  scroll.id = 'reave-debug-log-hud-panel';
+
+  const body = document.createElement('div');
+  body.dataset.debugLogBody = '1';
+  scroll.appendChild(body);
+
+  panel.append(header, scroll);
+  root.append(backdrop, panel);
+  document.body.appendChild(root);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isDebugDrawerOpen()) {
+      e.preventDefault();
+      setDebugDrawerOpen(false);
+    }
+  });
+  debugDrawerEl = root;
+  return root;
+}
+
+/** @returns {Array<{ at: string; level: DebugLevel; channel: string; message: string; detail?: Record<string, unknown> }>} */
+function collectHudEntries() {
+  /** @type {Array<{ at: string; level: DebugLevel; channel: string; message: string; detail?: Record<string, unknown> }>} */
+  const merged = [];
+  const seen = new Set();
+
+  const push = (entry) => {
+    if (!entry?.at) return;
+    const key = `${entry.at}|${entry.channel}|${entry.message}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    merged.push(entry);
+  };
+
+  for (const e of readPersistedBuffer()) {
+    push({
+      at: String(e.at),
+      level: e.level || 'info',
+      channel: String(e.channel || 'log'),
+      message: String(e.message || ''),
+      detail: e.detail,
+    });
+  }
+
+  const trace = readJsonLocal(LS_DIAG_BUFFER, []);
+  if (Array.isArray(trace)) {
+    for (const e of trace) {
+      if (!e?.module || !e?.fn) continue;
+      const depth = Number(e.depth) || 0;
+      const indent = '  '.repeat(depth);
+      const arrow =
+        e.kind === 'enter' ? '→' : e.kind === 'leave' ? '←' : e.kind === 'event' ? '•' : '·';
+      const ms = e.ms != null ? ` ${e.ms}ms` : '';
+      const msg = e.message ? ` ${e.message}` : '';
+      push({
+        at: typeof e.at === 'string' ? e.at : new Date().toISOString(),
+        level: 'trace',
+        channel: String(e.module),
+        message: `${indent}${arrow} ${e.fn}${ms}${msg}`,
+      });
+    }
+  }
+
+  for (const log of channels.values()) {
+    for (const e of log.entries()) push(e);
+  }
+
+  merged.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  return merged.slice(-HUD_MAX_ROWS);
+}
+
+function hydrateDebugLogBody() {
+  const body = debugLogBodyEl();
+  if (!body) return;
+  body.replaceChildren();
+  for (const entry of collectHudEntries()) {
+    body.appendChild(makeHudRowEl(entry));
+  }
+  body.parentElement && (body.parentElement.scrollTop = body.parentElement.scrollHeight);
+}
+
+/** @param {{ at: string; level: DebugLevel; channel: string; message: string; detail?: Record<string, unknown> }} entry */
+function makeHudRowEl(entry) {
+  const row = document.createElement('div');
+  row.className = 'reave-debug-drawer-line';
+  const detail =
+    entry.detail && Object.keys(entry.detail).length ? ` ${JSON.stringify(entry.detail)}` : '';
+  row.textContent = `${entry.at.slice(11, 19)} [${entry.channel}] ${entry.message}${detail}`;
+  row.style.color = levelColor(entry.level || 'info');
+  return row;
+}
+
+function startMainThreadWatchdog() {
+  if (watchdogRaf) return;
+  watchdogLastFrame = performance.now();
+  const log = getDebugLog('watchdog', { enabled: () => debugDrawerSessionActive() || readGlobalForceEnable() });
+  const loop = (t) => {
+    const gap = t - watchdogLastFrame;
+    if (gap >= WATCHDOG_GAP_MS) {
+      log.warn(`main thread gap ${Math.round(gap)}ms`, { gapMs: Math.round(gap) });
+    }
+    watchdogLastFrame = t;
+    watchdogRaf = requestAnimationFrame(loop);
+  };
+  watchdogRaf = requestAnimationFrame(loop);
+}
+
+function stopMainThreadWatchdog() {
+  if (!watchdogRaf) return;
+  cancelAnimationFrame(watchdogRaf);
+  watchdogRaf = 0;
+}
+
+export function isDebugDrawerOpen() {
+  return Boolean(debugDrawerEl && !debugDrawerEl.hidden);
+}
+
+export function setDebugDrawerOpen(open) {
+  ensureDebugDrawer();
+  if (!debugDrawerEl) return;
+  if (open) {
+    enableDebugDrawerSession();
+    hydrateDebugLogBody();
+    debugDrawerEl.hidden = false;
+    debugDrawerEl.setAttribute('aria-hidden', 'false');
+    debugDrawerToggleBtn?.classList.add('is-debug-drawer-open');
+    debugDrawerToggleBtn?.setAttribute('aria-expanded', 'true');
+    startMainThreadWatchdog();
+    try {
+      sessionStorage.setItem(LS_DRAWER_OPEN, '1');
+    } catch {
+      /* ignore */
+    }
+    getDebugLog('debug-mode', { enabled: () => true }).event('debug drawer open');
+  } else {
+    debugDrawerEl.hidden = true;
+    debugDrawerEl.setAttribute('aria-hidden', 'true');
+    debugDrawerToggleBtn?.classList.remove('is-debug-drawer-open');
+    debugDrawerToggleBtn?.setAttribute('aria-expanded', 'false');
+    stopMainThreadWatchdog();
+    try {
+      sessionStorage.removeItem(LS_DRAWER_OPEN);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+export function toggleDebugDrawer() {
+  setDebugDrawerOpen(!isDebugDrawerOpen());
+}
+
+function restoreDebugDrawerFromSession() {
+  try {
+    if (sessionStorage.getItem(LS_DRAWER_OPEN) === '1') setDebugDrawerOpen(true);
+  } catch {
+    /* ignore */
+  }
+}
 
 function ensureHudShell() {
   if (typeof document === 'undefined') return null;
   if (document.getElementById('reave-debug-log-hud')) {
     return document.getElementById('reave-debug-log-hud');
   }
-  if (!shouldShowDebugHud()) return null;
 
   const mount = hudMountEl();
   const inFooter = Boolean(mount);
+  if (!inFooter && !shouldShowDebugHud()) return null;
+
+  ensureDebugDrawer();
 
   const hud = document.createElement('div');
   hud.id = 'reave-debug-log-hud';
@@ -360,10 +609,10 @@ function ensureHudShell() {
   if (!inFooter) hit.style.cssText = 'position:relative;display:inline-flex;';
 
   const panel = document.createElement('div');
-  panel.id = 'reave-debug-log-hud-panel';
+  panel.id = 'reave-debug-log-hud-flyout';
   panel.setAttribute('aria-hidden', 'true');
   if (inFooter) {
-    panel.className = 'reave-debug-log-hud-panel';
+    panel.hidden = true;
   } else {
     panel.style.cssText =
       'position:absolute;left:0;bottom:calc(100% + 0.35rem);width:min(26rem,calc(100vw - 1.3rem));max-height:42vh;overflow:auto;padding:0.45rem 0.55rem;border-radius:8px;' +
@@ -377,85 +626,94 @@ function ensureHudShell() {
   if (!inFooter) title.style.cssText = 'font-weight:700;margin-bottom:0.25rem;color:#93c5fd;';
   panel.appendChild(title);
 
-  const body = document.createElement('div');
-  body.dataset.debugLogBody = '1';
-  panel.appendChild(body);
+  const flyoutBody = document.createElement('div');
+  flyoutBody.dataset.debugLogFlyout = '1';
+  panel.appendChild(flyoutBody);
 
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.title = 'Debug/trace log — hover to expand; double-click to copy';
-  btn.setAttribute('aria-label', 'Debug log');
   if (inFooter) {
+    btn.title = 'Debug mode — open live feed drawer';
     btn.className = 'footer-nav-btn reave-debug-log-hud-btn';
   } else {
+    btn.title = 'Debug/trace log — hover to expand; double-click to copy';
     btn.style.cssText =
       'display:flex;align-items:center;justify-content:center;width:2.25rem;height:2.25rem;padding:0;border-radius:999px;' +
       'border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.88);color:#a5b4fc;cursor:pointer;' +
       'box-shadow:0 4px 14px rgba(0,0,0,0.28);font:700 0.62rem/1 ui-monospace,monospace;';
   }
+  btn.setAttribute('aria-label', 'Debug log');
+  btn.setAttribute('aria-expanded', 'false');
   btn.textContent = inFooter ? 'DBG' : '⌁';
+  debugDrawerToggleBtn = btn;
 
-  const showPanel = () => {
-    if (inFooter) panel.classList.add('is-open');
-    else {
+  if (inFooter) {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      toggleDebugDrawer();
+    });
+  } else {
+    const showPanel = () => {
       panel.style.opacity = '1';
       panel.style.visibility = 'visible';
       panel.style.transform = 'translateY(0)';
       panel.style.pointerEvents = 'auto';
-    }
-    panel.setAttribute('aria-hidden', 'false');
-    btn.setAttribute('aria-expanded', 'true');
-  };
-  const hidePanel = () => {
-    if (inFooter) panel.classList.remove('is-open');
-    else {
+      panel.setAttribute('aria-hidden', 'false');
+      btn.setAttribute('aria-expanded', 'true');
+    };
+    const hidePanel = () => {
       panel.style.opacity = '0';
       panel.style.visibility = 'hidden';
       panel.style.transform = 'translateY(4px)';
       panel.style.pointerEvents = 'none';
-    }
-    panel.setAttribute('aria-hidden', 'true');
-    btn.setAttribute('aria-expanded', 'false');
-  };
-
-  hit.addEventListener('mouseenter', showPanel);
-  hit.addEventListener('mouseleave', hidePanel);
-  hit.addEventListener('focusin', showPanel);
-  hit.addEventListener('focusout', (e) => {
-    if (!hit.contains(e.relatedTarget)) hidePanel();
-  });
+      panel.setAttribute('aria-hidden', 'true');
+      btn.setAttribute('aria-expanded', 'false');
+    };
+    hit.addEventListener('mouseenter', showPanel);
+    hit.addEventListener('mouseleave', hidePanel);
+    hit.addEventListener('focusin', showPanel);
+    hit.addEventListener('focusout', (e) => {
+      if (!hit.contains(e.relatedTarget)) hidePanel();
+    });
+    btn.addEventListener('click', () => toggleDebugDrawer());
+  }
 
   btn.addEventListener('dblclick', async (e) => {
     e.preventDefault();
-    const ok = await exportAllDebugText().then((t) =>
-      navigator.clipboard.writeText(t).then(() => true).catch(() => false),
-    );
+    const ok = await copyAllDebugText();
     btn.title = ok ? 'Copied debug log to clipboard' : 'Copy failed — see console';
   });
 
-  hit.appendChild(panel);
+  if (!inFooter) hit.appendChild(panel);
   hit.appendChild(btn);
   hud.appendChild(hit);
   (mount || document.body)?.appendChild(hud);
   hudReady = true;
+  restoreDebugDrawerFromSession();
   return hud;
 }
 
 /** @param {{ at: string; level: DebugLevel; channel: string; message: string; detail?: Record<string, unknown> }} entry */
 function appendHudRow(entry) {
   ensureHudShell();
-  const body = document.getElementById('reave-debug-log-hud-panel')?.querySelector('[data-debug-log-body]');
+  const body = debugLogBodyEl();
   if (!body) return;
+  const scroll = body.parentElement;
   while (body.childElementCount >= HUD_MAX_ROWS) {
     body.firstElementChild?.remove();
   }
-  const row = document.createElement('div');
-  const detail =
-    entry.detail && Object.keys(entry.detail).length ? ` ${JSON.stringify(entry.detail)}` : '';
-  row.textContent = `${entry.at.slice(11, 19)} [${entry.channel}] ${entry.message}${detail}`;
-  row.style.color = levelColor(entry.level || 'info');
-  body.appendChild(row);
-  body.scrollTop = body.scrollHeight;
+  body.appendChild(makeHudRowEl(entry));
+  if (scroll && isDebugDrawerOpen()) {
+    scroll.scrollTop = scroll.scrollHeight;
+  }
+  const flyout = document.querySelector('[data-debug-log-flyout]');
+  if (flyout) {
+    while (flyout.childElementCount >= HUD_MAX_ROWS) {
+      flyout.firstElementChild?.remove();
+    }
+    flyout.appendChild(makeHudRowEl(entry));
+    flyout.scrollTop = flyout.scrollHeight;
+  }
 }
 
 function formatPersistedLines(entries) {
@@ -531,7 +789,18 @@ export function clearPersistedDebugLog() {
   }
 }
 
+function bootFooterDebugHud() {
+  if (!hudMountEl()) return;
+  ensureHudShell();
+}
+
 if (typeof window !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootFooterDebugHud, { once: true });
+  } else {
+    bootFooterDebugHud();
+  }
+
   window.__reaveDebugLog = {
     get: getDebugLog,
     pwa: getPwaRefreshLog,
@@ -540,6 +809,10 @@ if (typeof window !== 'undefined') {
     copyAll: copyAllDebugText,
     clearPersisted: clearPersistedDebugLog,
     ensureHud: ensureHudShell,
+    openDrawer: () => setDebugDrawerOpen(true),
+    closeDrawer: () => setDebugDrawerOpen(false),
+    toggleDrawer: toggleDebugDrawer,
+    isDrawerOpen: isDebugDrawerOpen,
     /** Full call trace API lives on window.__reaveDiag (reave-diagnostic.js). */
     diag: () => window.__reaveDiag,
   };
