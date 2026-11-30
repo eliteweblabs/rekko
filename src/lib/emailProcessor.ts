@@ -40,7 +40,7 @@ import {
 import { linkProjectItem } from './projectLinks';
 import { hasFeature } from './features';
 import { detectMeetingFollowUp } from './emailMeetingFollowup';
-import { attendeeFromEmail, buildNewProjectAckEmail, formatMeetingWhenLabel, tryAutoBookInboundMeeting } from './emailScheduling';
+import { attendeeFromEmail, buildNewProjectAckEmail, tryAutoBookInboundMeeting } from './emailScheduling';
 import {
   MEETING_SKIP_CATEGORIES,
   inboundMeetingEvidence,
@@ -51,9 +51,7 @@ import {
 } from './emailMeetingParse';
 import { sendInboxPushNotification } from './webPush';
 import {
-  notifyAdminAgentOfEmailAlert,
-  notifyAdminAgentOfEmailAutomation,
-  notifyAdminAgentOfProjectReply,
+  inboundEmailOpensAgentChat,
   isRailwayAlertStatus,
   shouldAgentAlertForInboundEmail,
 } from './adminAgentAlert';
@@ -599,7 +597,7 @@ export async function processInboundEmail(
   const ruleWalk = evaluateEmailRules(email, rules, notifyOnUnmatched, { knownContact });
   const ruleResult = ruleWalk.classification;
   const noKeywordRule = ruleResult.matched == null;
-  // Unmatched leftover: no Claude, no automation chat, unless explicitly opted in.
+  // Unmatched leftover: no Claude unless explicitly opted in. Never an agent chat.
   const allowUnmatchedAgent = !noKeywordRule || notifyOnUnmatched;
   const matchedId = (ruleResult.matched as EmailRuleRecord | null)?.id;
   if (matchedId && !dryRun) {
@@ -706,8 +704,8 @@ export async function processInboundEmail(
   } else if (noKeywordRule && !notifyOnUnmatched) {
     pushAudit(
       'rules',
-      'Unmatched — skip AI and agent chat',
-      'Open a chat when no rule matches is off. File in inbox only.',
+      'Unmatched — inbox only',
+      'No keyword rule. Filed in the inbox. Inbound mail does not open a chat.',
     );
   }
 
@@ -1657,20 +1655,21 @@ export async function processInboundEmail(
 
   let inboxRecord: EmailInboxRecord | null = null;
 
-  // No keyword rule → inbox only unless the owner opted in to unmatched chats.
+  // No keyword rule → inbox. Classify/notify only when the leftover opt-in is on.
+  // Inbound mail never opens an agent chat, matched or not.
   if (noKeywordRule && !notifyOnUnmatched) {
     const agentHay = `${routeNote} ${summary}`;
     pushAudit(
       'persist',
       'No keyword rule — filed in inbox',
-      'No notice or agent chat. Turn on “Open a chat when no rule matches” to handle leftovers.',
+      'No notice and no agent chat. Leftovers stay in the inbox.',
       /shipment|shipping notice|auto-archiv/i.test(agentHay) ? shipmentRuleLink : undefined,
     );
   } else if (noKeywordRule && notifyOnUnmatched) {
     pushAudit(
       'agent',
-      'No keyword rule — unmatched chat is on',
-      'Explicit opt-in: classify and open an agent chat for this leftover.',
+      'No keyword rule — leftover classify is on',
+      'May classify and notify. Inbound mail does not open a chat.',
     );
   }
 
@@ -2052,7 +2051,7 @@ export async function processInboundEmail(
       pushAudit('push', `Would send auth-link (${channelLabel})`, authLinkPurpose || 'Activation link');
     } else if (explainNotify && channelsEffective.notify) {
       pushAudit('push', `Would send uncertain-email triage (${channelLabel})`);
-    } else if (notify && channelsEffective.notify && !agentWillAlert) {
+    } else if (notify && channelsEffective.notify) {
       pushAudit('push', `Would send inbox alert (${channelLabel})`, summary.slice(0, 120));
     } else if (!wouldNotify) {
       pushAudit('push', 'No push notification', 'Silent / junk / filed without notify');
@@ -2060,12 +2059,15 @@ export async function processInboundEmail(
     if (notifyActions.length) {
       pushAudit('push', `Actions: ${notifyActions.join(', ')}`);
     }
-    if (automationKind && allowUnmatchedAgent) {
-      pushAudit('agent', `Would alert agent for automation: ${automationKind}`);
-    } else if (isProjectReply) {
-      pushAudit('agent', 'Would alert agent for project reply');
-    } else if (agentWillAlert) {
-      pushAudit('agent', `Would alert agent for ${ruleResult.status}`);
+    if (
+      !inboundEmailOpensAgentChat() &&
+      ((automationKind && allowUnmatchedAgent) || isProjectReply || agentWillAlert)
+    ) {
+      pushAudit(
+        'agent',
+        'No agent chat',
+        'Inbound mail does not open a chat. Inbox and notifications still run.',
+      );
     }
   } else {
     const claimedNotify =
@@ -2138,7 +2140,7 @@ export async function processInboundEmail(
         tag: `triage-${inboxRecord.id}`,
         kind: 'triage',
       });
-    } else if (inboxRecord && notify && channelsEffective.notify && !agentWillAlert) {
+    } else if (inboxRecord && notify && channelsEffective.notify) {
       const attachmentCount = attachments.length;
       const projectMatchCopy =
         automationKind === 'project_match_suggested'
@@ -2192,43 +2194,6 @@ export async function processInboundEmail(
         skipDashboardAlert: hasTypedReviewBanner,
       });
     }
-
-    if (inboxRecord && automationKind && allowUnmatchedAgent) {
-      const whenLabel =
-        bookingStart || proposedMeetingStart
-          ? formatMeetingWhenLabel(bookingStart || proposedMeetingStart!)
-          : schedulingNote || null;
-      notifyAdminAgentOfEmailAutomation({
-        automationKind,
-        contactName,
-        jobTitle,
-        jobSlug,
-        whenLabel,
-        summary,
-        subject: email.subject ?? '',
-        from,
-        emailId: inboxRecord.id,
-      }).catch((e) => console.warn('[email] automation alert failed', e));
-    }
-
-    if (inboxRecord && isProjectReply) {
-      notifyAdminAgentOfProjectReply({
-        contactName: contactName ?? senderEmail,
-        jobTitle: jobTitle ?? 'project',
-        summary,
-        emailId: inboxRecord.id,
-      }).catch((e) => console.warn('[email] project reply agent alert failed', e));
-    } else if (agentWillAlert) {
-      notifyAdminAgentOfEmailAlert({
-        status: ruleResult.status,
-        from,
-        subject: email.subject ?? '',
-        summary,
-        category,
-        emailId: inboxRecord?.id,
-        notifyOnUnmatched,
-      }).catch((e) => console.warn('[email] agent alert failed', e));
-    }
   }
 
   return {
@@ -2253,7 +2218,7 @@ export async function processInboundEmail(
     actionUrl: isAuthLink ? authActionUrl : null,
     needsExplain,
     wouldNotify,
-    wouldAgentAlert: Boolean(automationKind) || isProjectReply || agentWillAlert,
+    wouldAgentAlert: inboundEmailOpensAgentChat(),
     wouldForwardTo: forwardTo,
     wouldDelete: hardDelete,
     aiClassify,

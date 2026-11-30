@@ -699,46 +699,6 @@ function renderFilterChipRow({ chips, stateKey, counts, ariaLabel }) {
   return nav;
 }
 
-async function persistNotifyOnUnmatched(next) {
-  const prev = ruleState.notifyOnUnmatched;
-  ruleState.notifyOnUnmatched = next;
-  try {
-    await fetchRulesApi('/api/email/rules', {
-      method: 'PATCH',
-      body: JSON.stringify({ notifyOnUnmatched: next }),
-    });
-  } catch (err) {
-    ruleState.notifyOnUnmatched = prev;
-    await osAlert({
-      title: 'Couldn’t save unmatched-chat setting',
-      bodyHtml: err?.message || 'Try again.',
-    });
-    return false;
-  }
-  return true;
-}
-
-function renderUnmatchedChatToggle() {
-  const toggle = createRuleToggle({
-    checked: ruleState.notifyOnUnmatched === true,
-    label: 'Open a chat when no rule matches',
-    onToggle: async (next, btn) => {
-      const ok = await persistNotifyOnUnmatched(next);
-      if (!ok) setToggleSwitch(btn, !next);
-    },
-  });
-  const row = createRuleToggleRow('Open a chat when no rule matches', toggle);
-  row.classList.add('re-unmatched-chat-row');
-  const hint = document.createElement('p');
-  hint.className = 'prof-hint';
-  hint.textContent =
-    'Off by default. Unmatched mail stays in the inbox. Turn on only if you want the agent to handle leftovers.';
-  const wrap = document.createElement('div');
-  wrap.className = 're-unmatched-chat';
-  wrap.append(row, hint);
-  return wrap;
-}
-
 function renderRuleFilters() {
   const wrap = document.createElement('div');
   wrap.className = 're-rule-filters';
@@ -755,7 +715,6 @@ function renderRuleFilters() {
       counts: ruleProcessCounts(),
       ariaLabel: 'Rule type',
     }),
-    renderUnmatchedChatToggle(),
   );
   return wrap;
 }
@@ -1021,21 +980,7 @@ function renderRulesFlowShell(root) {
 
   const elseRow = document.createElement('div');
   elseRow.className = 're-flow-else';
-  const unmatchedOn = ruleState.notifyOnUnmatched === true;
-  elseRow.innerHTML = unmatchedOn
-    ? `
-    <span class="re-flow-node re-flow-node--when re-flow-node--else">
-      <span class="re-flow-badge">Else</span>
-      <span class="re-flow-title">Agent</span>
-      <span class="re-flow-sub">No match → open a chat</span>
-    </span>
-    <span class="re-flow-arrow" aria-hidden="true">→</span>
-    <span class="re-flow-node re-flow-node--then re-flow-node--alert">
-      <span class="re-flow-badge">Then</span>
-      <span class="re-flow-title">Classify / notify</span>
-      <span class="re-flow-sub">Explicit unmatched-chat opt-in</span>
-    </span>`
-    : `
+  elseRow.innerHTML = `
     <span class="re-flow-node re-flow-node--when re-flow-node--else">
       <span class="re-flow-badge">Else</span>
       <span class="re-flow-title">Inbox</span>
@@ -1045,7 +990,7 @@ function renderRulesFlowShell(root) {
     <span class="re-flow-node re-flow-node--then">
       <span class="re-flow-badge">Then</span>
       <span class="re-flow-title">Review later</span>
-      <span class="re-flow-sub">Teach from dashboard if it should become a rule</span>
+      <span class="re-flow-sub">Teach from the dashboard if it should become a rule</span>
     </span>`;
   scroll.appendChild(elseRow);
   shellEl.appendChild(scroll);

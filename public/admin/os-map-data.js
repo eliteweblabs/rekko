@@ -403,7 +403,6 @@ const EMAIL_TRIAGE_NODES = [
   { id: 'et_inbox', title: 'Inbox log', sub: 'App Postgres · wipe sample seed on first API', icon: '🗃️', brand: 'postgresql', hue: 215, status: true, group: 'et_surfaces', x: 1440, y: 160 },
   { id: 'et_dash', title: 'Dashboard banner', sub: 'No banner if email deleted or junk', icon: '📊', hue: 185, status: true, group: 'et_surfaces', x: 1440, y: 300 },
   { id: 'et_push', title: 'Web Push', sub: 'Phone PWA · one tray item per email/code', icon: '🔔', hue: 45, status: true, group: 'et_surfaces', x: 1440, y: 440 },
-  { id: 'et_chat', title: 'System alerts chat', sub: 'Ops automations · deploy repair reuses one Session per service', icon: '💬', hue: 300, status: true, group: 'et_surfaces', x: 1440, y: 580 },
 ];
 
 const EMAIL_TRIAGE_EDGES = [
@@ -445,8 +444,6 @@ const EMAIL_TRIAGE_EDGES = [
   { from: 'et_sort', to: 'et_inbox' },
   { from: 'et_explain', to: 'et_push', label: 'triage push' },
   { from: 'et_inbox', to: 'et_dash', dashed: true },
-  { from: 'et_meeting', to: 'et_chat', label: 'automation', dashed: true },
-  { from: 'et_project', to: 'et_chat', dashed: true },
   { from: 'et_dash', to: 'et_push', dashed: true },
 ];
 
@@ -456,7 +453,7 @@ const EMAIL_TRIAGE_GROUPS = [
   { id: 'et_classify', title: 'Classify', hue: 265, members: ['et_contact', 'et_rules', 'et_lab', 'et_agent', 'et_legacy'] },
   { id: 'et_decide', title: 'Decide', hue: 200, members: ['et_confidence', 'et_trusted', 'et_explain', 'et_dedupe'] },
   { id: 'et_automate', title: 'Automate', hue: 120, members: ['et_otp', 'et_meeting', 'et_project', 'et_file', 'et_sort'] },
-  { id: 'et_surfaces', title: 'Surfaces', hue: 45, members: ['et_inbox', 'et_dash', 'et_push', 'et_chat'] },
+  { id: 'et_surfaces', title: 'Surfaces', hue: 45, members: ['et_inbox', 'et_dash', 'et_push'] },
 ];
 
 

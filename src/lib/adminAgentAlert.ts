@@ -36,28 +36,35 @@ export function isAnthropicBillingAlertStatus(status: string): boolean {
   return status.toUpperCase() === 'ANTHROPIC_BILLING';
 }
 
-/** True when inbound email will post to System alerts and send its own push. */
+/**
+ * True when this inbound message is an operational alert (Railway, downtime,
+ * billing). Used so triage does not file those as junk. It does not open a chat.
+ */
 export function shouldAgentAlertForInboundEmail(opts: {
   category: string;
   status: string;
   isUptimeRobot?: boolean;
-  /** Explicit Rules toggle — unmatched mail opens a chat only when this is on. */
+  /** Kept for callers. Unmatched mail never opens a chat. */
   notifyOnUnmatched?: boolean;
 }): boolean {
   if (!agentAlertUserId()) return false;
   // First-match silent rules must not open System alerts / push.
   if (isSilentTriageStatus(opts.status)) return false;
-  // Unmatched leftover — inbox only unless the owner opted in.
-  if (opts.status.toUpperCase() === 'UNMATCHED') return opts.notifyOnUnmatched === true;
+  // Unmatched leftover stays in the inbox. No agent chat.
+  if (opts.status.toUpperCase() === 'UNMATCHED') return false;
   if (opts.category === 'junk') return false;
   if (opts.category !== 'alert' && !isRailwayAlertStatus(opts.status)) return false;
   if (opts.isUptimeRobot && hasFeature('uptime_monitoring')) return false;
   return true;
 }
 
-/** True when inbound processing will post the full message into an agent chat thread. */
-export function inboundEmailOpensAgentChat(opts: {
-  allowUnmatchedAgent: boolean;
+/**
+ * Inbound mail does not open an agent chat. Meetings, project replies,
+ * automations, and alert mail stay in the inbox (dashboard and push still run).
+ * Open a chat from the Email tab when the agent should handle a message.
+ */
+export function inboundEmailOpensAgentChat(_opts?: {
+  allowUnmatchedAgent?: boolean;
   automationKind?: string | null;
   isProjectReply?: boolean;
   agentWillAlert?: boolean;
@@ -65,15 +72,7 @@ export function inboundEmailOpensAgentChat(opts: {
   isAuthLink?: boolean;
   action?: string;
 }): boolean {
-  if (!opts.allowUnmatchedAgent) return false;
-  if (opts.isVerificationCode || opts.isAuthLink) return false;
-  const action = String(opts.action || '').toLowerCase();
-  if (action === 'verification_code' || action === 'activation_link') return false;
-  return (
-    Boolean(opts.automationKind?.trim()) ||
-    Boolean(opts.isProjectReply) ||
-    Boolean(opts.agentWillAlert)
-  );
+  return false;
 }
 
 /** Parse `Project: <slug>` from an agent audit reply (backticks / markdown tolerated). */

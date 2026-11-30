@@ -468,9 +468,9 @@ export const DEFAULT_RULES: EmailRule[] = [
 ];
 
 /**
- * Unmatched mail stays in the inbox only unless the owner explicitly turns
- * `notify_on_unmatched` on (Rules → Open a chat when no rule matches).
- * Default off — leftover mail must not burn Claude or open an agent chat.
+ * Unmatched mail stays in the inbox. Inbound processing never opens an agent
+ * chat (matched automations and alert mail included). This flag only opts
+ * leftovers into classify / notify — default off so they do not burn Claude.
  */
 export const NOTIFY_ON_UNMATCHED = false;
 
@@ -820,7 +820,7 @@ export type RuleEvaluationResult = {
 export function evaluateEmailRules(
   email: InboundEmail,
   rules: EmailRule[] = DEFAULT_RULES,
-  /** When true, unmatched mail may notify and open an agent chat. Default off. */
+  /** When true, unmatched mail may notify. It never opens an agent chat. Default off. */
   notifyOnUnmatched: boolean = NOTIFY_ON_UNMATCHED,
   options?: EvaluateEmailRulesOptions,
 ): RuleEvaluationResult {

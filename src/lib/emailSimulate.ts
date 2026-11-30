@@ -282,7 +282,7 @@ function stepsFromAuditAndResult(
       label: 'Agent-first AI',
       kind: 'function',
       status: 'skipped',
-      decision: 'Skipped — no keyword rule (open chat on unmatched is off)',
+      decision: 'Skipped — no keyword rule (leftovers stay in the inbox)',
     });
   } else if (agentFirst) {
     const ai = result.aiClassify;
@@ -331,11 +331,11 @@ function stepsFromAuditAndResult(
       kind: 'function',
       status: 'ran',
       decision: chatOn
-        ? 'No keyword rule — unmatched chat is on'
-        : 'No keyword rule — filed in inbox (no notice or agent chat)',
+        ? 'No keyword rule — would have opened a chat'
+        : 'No keyword rule — filed in inbox (no agent chat)',
       detail: chatOn
-        ? 'Explicit opt-in: classify and open an agent chat for this leftover.'
-        : 'Teach/correct from the dashboard only if this should become a permanent rule.',
+        ? 'Inbound mail does not open a chat.'
+        : 'Teach from the dashboard only if this should become a permanent rule.',
     });
   }
 

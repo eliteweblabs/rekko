@@ -119,8 +119,8 @@ CREATE TABLE IF NOT EXISTS email_triage_config (
 );
 INSERT INTO email_triage_config (id, notify_on_unmatched) VALUES (1, false)
   ON CONFLICT (id) DO NOTHING;
--- Legacy installs defaulted this to true (and the Rules toggle was removed).
--- One-time flip to off so unmatched mail does not keep opening agent chats.
+-- Legacy installs defaulted this to true. One-time flip to off.
+-- Inbound mail never opens an agent chat, even if this flag is turned back on.
 ALTER TABLE email_triage_config ADD COLUMN IF NOT EXISTS unmatched_chat_opt_in_seeded BOOLEAN NOT NULL DEFAULT false;
 UPDATE email_triage_config
    SET notify_on_unmatched = false, unmatched_chat_opt_in_seeded = true, updated_at = now()
