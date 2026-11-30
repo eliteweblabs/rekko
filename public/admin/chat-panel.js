@@ -1107,6 +1107,10 @@ function applyChatThreadPayload(data) {
   chatState.messages = data.thread?.messages || [];
   chatState.title = data.thread?.title ?? '';
   chatState.linkedJobs = data.thread?.linked_jobs || [];
+  chatState.sourceEmailId =
+    shell.parseChatSourceEmailId?.(data.thread, chatState.messages) ||
+    String(data.thread?.source_email_id || '').trim() ||
+    null;
   chatState.historyTruncation = chatHistoryTruncationFromApi(data);
   if (chatState.activeId) {
     postChatTurnTelemetry(chatState.activeId, 'thread_messages_loaded', {
@@ -1201,6 +1205,7 @@ let chatState = {
   messages: [],
   title: '',
   linkedJobs: [],
+  sourceEmailId: null,
   historyTruncation: null,
   sending: false,
   sendAbort: null,
@@ -2555,6 +2560,19 @@ function renderChatPane() {
   }
 
   pane.appendChild(shell.buildChatPaneHeader());
+
+  const emailCtxHost = document.createElement('div');
+  emailCtxHost.id = 'ch-pane-email-context';
+  emailCtxHost.className = 'ch-pane-email-context-host';
+  emailCtxHost.hidden = true;
+  pane.appendChild(emailCtxHost);
+  const threadMeta = chatState.threads.find((t) => t.id === chatState.activeId);
+  const linkedEmailId =
+    chatState.sourceEmailId ||
+    shell.parseChatSourceEmailId?.(threadMeta, chatState.messages);
+  if (linkedEmailId) {
+    void shell.hydrateChatEmailContextStrip?.(emailCtxHost, linkedEmailId);
+  }
 
   if (chatState.paneLoading) {
     const loading = document.createElement('div');

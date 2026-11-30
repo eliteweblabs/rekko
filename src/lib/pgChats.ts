@@ -278,6 +278,28 @@ export async function pgUpdateChatTitle(threadId: string, title: string): Promis
   }
 }
 
+export async function pgSetChatSourceEmailId(
+  userId: string,
+  threadId: string,
+  sourceEmailId: string | null,
+): Promise<boolean> {
+  try {
+    const pool = await ensureSchema();
+    if (!pool) return false;
+    const emailId = sourceEmailId?.trim() || null;
+    const { rowCount } = await pool.query(
+      `UPDATE chat_threads
+       SET source_email_id = COALESCE(source_email_id, $1), updated_at = now()
+       WHERE id = $2 AND user_id = $3`,
+      [emailId, threadId, userId],
+    );
+    return (rowCount ?? 0) > 0;
+  } catch (e) {
+    console.error('[chats:pg] source email update error:', e);
+    return false;
+  }
+}
+
 export async function pgSetChatArchived(
   userId: string,
   threadId: string,

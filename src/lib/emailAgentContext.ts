@@ -1,5 +1,9 @@
 import type { EmailInboxRecord } from './emailInboxStore';
 import {
+  parseClassificationAudit,
+  type ClassificationAuditStep,
+} from './emailClassificationAudit';
+import {
   INBOX_EMAIL_CHAT_EXCERPT_MAX,
   INBOX_EMAIL_WAIT_INSTRUCTION,
 } from './chatMessageFormat';
@@ -37,15 +41,43 @@ function formatReceivedAt(iso: string): string {
   }
 }
 
+export function emailInboxAdminPath(emailId: string): string {
+  const id = emailId.trim();
+  return `/admin?tab=email&email=${encodeURIComponent(id)}`;
+}
+
+/** Plain-text audit trail for system-alert chats (full HTML lives on the Email tab). */
+export function formatClassificationAuditPlainText(
+  steps: ClassificationAuditStep[] | unknown,
+): string {
+  const list = parseClassificationAudit(steps);
+  if (!list.length) return '';
+  const rows = list.map((s, i) => {
+    const detail = s.detail?.trim();
+    return detail ? `${i + 1}. ${s.decision} — ${detail}` : `${i + 1}. ${s.decision}`;
+  });
+  return ['', 'Why this classification:', ...rows].join('\n');
+}
+
+export function formatEmailAlertFootnotes(
+  email: Pick<EmailInboxRecord, 'classificationAudit'>,
+): string {
+  return formatClassificationAuditPlainText(email.classificationAudit);
+}
+
 /** Short reference shown in chat — subject, sender, and timestamp only. */
 export function formatEmailChatReference(
-  email: Pick<EmailInboxRecord, 'from' | 'subject' | 'receivedAt'>,
+  email: Pick<EmailInboxRecord, 'id' | 'from' | 'subject' | 'receivedAt'>,
 ): string {
-  return [
+  const lines = [
     `From: ${email.from || '(unknown)'}`,
     `Subject: ${email.subject || '(no subject)'}`,
     `Received: ${formatReceivedAt(email.receivedAt)}`,
-  ].join('\n');
+  ];
+  if (email.id?.trim()) {
+    lines.push(`Open in Email: ${emailInboxAdminPath(email.id)}`, `Message ID: ${email.id}`);
+  }
+  return lines.join('\n');
 }
 
 /** Short body preview for the inbox → agent chat handoff bubble. */
@@ -102,13 +134,21 @@ export function formatEmailBodyForAgent(
 export function formatEmailChatReferenceWithBody(
   email: Pick<
     EmailInboxRecord,
-    'from' | 'subject' | 'receivedAt' | 'bodyText' | 'bodySnippet' | 'summary' | 'attachments'
+    | 'id'
+    | 'from'
+    | 'subject'
+    | 'receivedAt'
+    | 'bodyText'
+    | 'bodySnippet'
+    | 'summary'
+    | 'attachments'
+    | 'classificationAudit'
   >,
   maxBody = 4_000,
 ): string {
   const lines = [formatEmailChatReference(email), ''];
   const body = formatEmailBodyForAgent(email, maxBody);
-  lines.push(body);
+  lines.push(body, formatEmailAlertFootnotes(email));
   return lines.join('\n');
 }
 

@@ -9,6 +9,7 @@ import {
   storeCreateChatThread,
   storeGetChatThread,
   storeListChatThreads,
+  storeSetChatSourceEmailId,
   storeUpdateChatTitle,
 } from './chatStore';
 import { titleFromMessage, type ChatTurn } from './chatTypes';
@@ -90,8 +91,13 @@ function alertThreadTitle(opts: { message: string; push?: { title: string }; reu
   return titleFromMessage(firstLine || 'System alert');
 }
 
-async function createAlertThread(userId: string, title: string): Promise<string | null> {
-  const created = await storeCreateChatThread(userId);
+async function createAlertThread(
+  userId: string,
+  title: string,
+  sourceEmailId?: string | null,
+): Promise<string | null> {
+  const emailId = sourceEmailId?.trim() || null;
+  const created = await storeCreateChatThread(userId, emailId ? { sourceEmailId: emailId } : undefined);
   if (!created) return null;
   await storeUpdateChatTitle(userId, created.id, title);
   return created.id;
@@ -221,11 +227,13 @@ async function postAlertInner(opts: {
     }
 
     if (!threadId) {
-      threadId = await createAlertThread(userId, title);
+      threadId = await createAlertThread(userId, title, opts.emailId ?? null);
       if (!threadId) {
         log.warn('could not create alert chat thread');
         return {};
       }
+    } else if (opts.emailId?.trim()) {
+      await storeSetChatSourceEmailId(userId, threadId, opts.emailId.trim()).catch(() => undefined);
     }
 
     const autoRun = opts.autoRun !== false && serverEnv('AGENT_ALERT_AUTO_RUN') !== '0';

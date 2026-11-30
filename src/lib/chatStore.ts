@@ -29,6 +29,7 @@ import {
   pgMarkChatSeen,
   pgReassignChatThreads,
   pgSetChatArchived,
+  pgSetChatSourceEmailId,
   pgUpdateChatTitle,
   type ChatThreadOwner,
 } from './pgChats';
@@ -91,6 +92,17 @@ export async function storeUpdateChatTitle(
   const normalized = truncateChatTitle(title);
   if (chatStorageBackend() === 'postgres') return pgUpdateChatTitle(threadId, normalized);
   return fileUpdateChatTitle(userId, threadId, normalized);
+}
+
+export async function storeSetChatSourceEmailId(
+  userId: string,
+  threadId: string,
+  sourceEmailId: string | null,
+): Promise<boolean> {
+  if (chatStorageBackend() === 'postgres') {
+    return pgSetChatSourceEmailId(userId, threadId, sourceEmailId);
+  }
+  return false;
 }
 
 /** Set a title from the first user (or assistant) message when still untitled. */

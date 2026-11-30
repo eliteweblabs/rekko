@@ -342,6 +342,41 @@ body.sidebar-resize-active * {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ch-pane-email-context-host:not([hidden]) {
+  flex-shrink: 0;
+  padding: 0.35rem 1rem 0.55rem;
+  border-bottom: 1px solid var(--panel-border);
+  background: var(--surface-raised, var(--surface));
+}
+.ch-pane-email-context {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.ch-pane-email-context-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.ch-pane-email-chip {
+  max-width: min(100%, 22rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ch-pane-email-from {
+  font-size: 0.78rem;
+  color: var(--muted-fg, #6b7280);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.ch-pane-email-audit {
+  margin: 0;
+}
 .ch-pane-header .ch-model-cluster,
 .ch-pane-header .ch-model-switcher,
 .de-header-actions .ch-model-cluster,

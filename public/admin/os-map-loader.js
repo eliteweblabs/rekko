@@ -14444,6 +14444,60 @@ function buildChatPaneNavHeader() {
   return header;
 }
 
+/** Linked inbox row for alert sessions (thread meta or legacy alert text). */
+function parseChatSourceEmailId(thread, messages) {
+  const fromThread = String(thread?.source_email_id || '').trim();
+  if (fromThread) return fromThread;
+  const firstUser = (messages || []).find((m) => m?.role === 'user');
+  const text = String(firstUser?.content || '');
+  const idMatch = text.match(/^Message ID:\s*(\S+)/m);
+  if (idMatch?.[1]) return idMatch[1].trim();
+  const inboxMatch = text.match(/tab=email&email=([^&\s]+)/);
+  if (inboxMatch?.[1]) return decodeURIComponent(inboxMatch[1]);
+  return '';
+}
+
+async function hydrateChatEmailContextStrip(container, emailId) {
+  if (!container || !emailId) return;
+  container.replaceChildren();
+  container.hidden = true;
+  try {
+    const ev = await fetchFullEmailRecord({ id: emailId }, { quiet: true });
+    if (!ev?.id) return;
+    container.hidden = false;
+    container.className = 'ch-pane-email-context-host';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'ch-pane-email-context';
+
+    const top = document.createElement('div');
+    top.className = 'ch-pane-email-context-top';
+    const subject = ev.subject?.trim() || 'Inbox message';
+    const chip = createProjectLinkChip(subject, () => navigateToEmail(ev.id));
+    chip.className = 'project-link-chip ch-pane-email-chip';
+    chip.title = 'Open this message in Email';
+    top.appendChild(chip);
+    const fromLine = document.createElement('span');
+    fromLine.className = 'ch-pane-email-from';
+    fromLine.textContent = String(ev.from || '').trim();
+    top.appendChild(fromLine);
+    wrap.appendChild(top);
+
+    const auditHtml = emailDetailClassificationHtml(ev);
+    if (auditHtml) {
+      const auditHost = document.createElement('div');
+      auditHost.className = 'ch-pane-email-audit em-detail-audit';
+      auditHost.innerHTML = auditHtml;
+      bindClassificationAuditLinks(auditHost, ev);
+      wrap.appendChild(auditHost);
+    }
+
+    container.appendChild(wrap);
+  } catch {
+    container.hidden = true;
+  }
+}
+
 export function buildChatPaneHeader() {
   const main = document.createElement('div');
   main.className = 'ch-pane-header-main';
@@ -16097,6 +16151,8 @@ initChatPanel({
   createChatLlmRouteFlag,
   chatHasConversation,
   buildChatPaneHeader,
+  parseChatSourceEmailId,
+  hydrateChatEmailContextStrip,
   clearTopbarPanelContext,
 });
 
