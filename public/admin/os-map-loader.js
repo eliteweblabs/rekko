@@ -135,7 +135,7 @@ import {
   appendAdminNoticeAction,
   NOTICE_ACTION_ICONS,
 } from './admin-notice.js?v=20260828a';
-import { escHtml, adminFetch, readAdminJson, readApiJson, adminApiErrorMessage, linkifyPlainText, parseTodoDueInstant, isUtcDateOnlyInstant, formatTodoDueTime, TODO_PRIORITY_LABELS, mountPanelSkeleton, resolveReviewAlertIconUrl, companyStaffAvatarUrl, bindClerkSsrSessionSync, installAdminApiFetchGuard, emailListAuthorIconHtml, ensureContactAuthorIconsReady, senderInitialsFromEmail, mountSidebarAuthorIcons, formatPhoneInput, phoneToStorage, isValidPhone, bindFormattedPhoneInputs, shouldSkipAdminBackgroundPoll, adminStaffUserId, performStaffSignOut } from './shared.js?v=20261101a';
+import { escHtml, adminFetch, readAdminJson, readApiJson, adminApiErrorMessage, linkifyPlainText, parseTodoDueInstant, isUtcDateOnlyInstant, formatTodoDueTime, TODO_PRIORITY_LABELS, mountPanelSkeleton, resolveReviewAlertIconUrl, companyStaffAvatarUrl, bindClerkSsrSessionSync, installAdminApiFetchGuard, emailListAuthorIconHtml, ensureContactAuthorIconsReady, senderInitialsFromEmail, mountSidebarAuthorIcons, formatPhoneInput, phoneToStorage, isValidPhone, bindFormattedPhoneInputs, shouldSkipAdminBackgroundPoll, adminBackgroundPollsPending, adminStaffUserId, performStaffSignOut } from './shared.js?v=20261130a';
 import { createTracer } from '../shared/reave-diagnostic.js';
 
 const navDiag = createTracer('nav');
@@ -165,7 +165,7 @@ import {
   syncWorkAuditingPoll,
   stopWorkAuditingPoll,
   deleteWork,
-} from './work-panel.js?v=20261101a';
+} from './work-panel.js?v=20261130a';
 import {
   initTodoPanel,
   todoState,
@@ -2286,6 +2286,9 @@ function loadTabOrderFromLocal() {
 
 async function fetchTabOrderFromServer() {
   if (!userId) return null;
+  // SSR can stamp userId before the session cookie is valid. Wait for the probe
+  // so this GET is not a boot 401 in the console.
+  if (adminBackgroundPollsPending()) return null;
   try {
     const res = await fetch('/api/os-map/tab-order', { cache: 'no-store' });
     if (!res.ok) return null;
@@ -2305,6 +2308,19 @@ async function resolveTabOrder() {
     return server;
   }
   return loadTabOrderFromLocal();
+}
+
+/** Pull saved tab order once the session cookie is known, without rebuilding when it matches. */
+async function applyServerTabOrder() {
+  const server = await fetchTabOrderFromServer();
+  if (!server) return;
+  const prev = cachedTabOrder || [];
+  if (prev.length === server.length && prev.every((key, i) => key === server[i])) return;
+  try {
+    localStorage.setItem(tabOrderStoreKey(), JSON.stringify(server));
+  } catch {}
+  cachedTabOrder = server;
+  buildTabs(server);
 }
 
 function saveTabOrder(keys) {
@@ -22721,6 +22737,7 @@ if ('serviceWorker' in navigator) {
 }
 
 window.addEventListener('reave-admin-background-polls-armed', () => {
+  void applyServerTabOrder();
   if (document.hidden) return;
   syncEmailPoll();
   syncInboxBadgePoll();

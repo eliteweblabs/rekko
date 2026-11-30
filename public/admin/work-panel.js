@@ -39,7 +39,7 @@ import {
   mountContactAvatars,
 } from './admin-ui.js?v=20260825h';
 import { openReaveShareSheet } from './chat-panel.js?v=20260824a';
-import { escHtml, adminFetch, readAdminJson, readApiJson, linkifyPlainText, sidebarAuthorIconHtml, ensureContactAuthorIconsReady, resolveContactAuthorName, resolveContactBrandIconUrl, contactAuthorDisplayParts, contactAuthorDisplayLabel, contactAuthorDisplayHtml, mountPanelSkeleton, skeletonHtml, emailInboxEnabled } from './shared.js?v=20261031a';
+import { escHtml, adminFetch, readAdminJson, readApiJson, linkifyPlainText, sidebarAuthorIconHtml, ensureContactAuthorIconsReady, resolveContactAuthorName, resolveContactBrandIconUrl, contactAuthorDisplayParts, contactAuthorDisplayLabel, contactAuthorDisplayHtml, mountPanelSkeleton, skeletonHtml, emailInboxEnabled, whenAdminBackgroundPollsArmed, adminBackgroundPollsPending } from './shared.js?v=20261130a';
 import { postTitle, postLower, postNew, postTitleLabel } from './post-alias.js?v=20260805a';
 import { clientState, clientMapController } from './clients-panel.js?v=20261101a';
 import { mountListFilterTabs } from './filter-tabs.js?v=20260813a';
@@ -976,6 +976,7 @@ function mountWorkTimerBar(host, slug, opts = {}) {
       cleanup();
       return;
     }
+    if (adminBackgroundPollsPending()) return;
     try {
       const res = await fetch('/api/work/timer', { cache: 'no-store' });
       const data = await res.json();
@@ -1011,8 +1012,11 @@ function mountWorkTimerBar(host, slug, opts = {}) {
     }
   }
 
-  void loadTimer();
-  pollId = setInterval(() => void loadTimer(), 15000);
+  void whenAdminBackgroundPollsArmed().then(() => {
+    if (!bar.isConnected) return;
+    void loadTimer();
+    pollId = setInterval(() => void loadTimer(), 15000);
+  });
 }
 
 function projectTitleFromTimer(timer) {
@@ -1251,6 +1255,7 @@ function mountHeaderTimerHook() {
   };
 
   async function loadTimer() {
+    if (adminBackgroundPollsPending()) return;
     try {
       const res = await adminFetch('/api/work/timer');
       const data = await res.json();
@@ -1362,9 +1367,11 @@ function mountHeaderTimerHook() {
     if (!document.hidden) void loadTimer();
   });
 
-  if (lastJob) renderTip();
-  void loadTimer();
-  pollId = setInterval(() => void loadTimer(), 15000);
+  void whenAdminBackgroundPollsArmed().then(() => {
+    if (!wrap.isConnected) return;
+    void loadTimer();
+    pollId = setInterval(() => void loadTimer(), 15000);
+  });
 }
 
 function mountWorkTimeSection(pane, slug, opts = {}) {

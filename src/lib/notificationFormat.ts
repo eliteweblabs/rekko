@@ -303,6 +303,7 @@ const TRANSACTIONAL_EMAIL_SUBDOMAINS = new Set([
   'notifications',
   'notify',
   'messaging',
+  'message',
   'e',
   'm',
   'noreply',
@@ -312,18 +313,34 @@ const TRANSACTIONAL_EMAIL_SUBDOMAINS = new Set([
 const SIMPLE_ICONS_CDN = (slug: string) =>
   `https://cdn.jsdelivr.net/npm/simple-icons@v16/icons/${slug}.svg`;
 
+/**
+ * Simple Icons slugs that exist in v16. Amazon, Microsoft, and LinkedIn were
+ * removed from the pack — those hosts use the favicon proxy instead.
+ */
 const KNOWN_SENDER_BRAND_DOMAINS: Record<string, string> = {
   'apple.com': 'apple',
-  'amazon.com': 'amazon',
   'google.com': 'google',
-  'microsoft.com': 'microsoft',
   'paypal.com': 'paypal',
   'stripe.com': 'stripe',
-  'linkedin.com': 'linkedin',
   'instagram.com': 'instagram',
   'facebook.com': 'facebook',
   'meta.com': 'meta',
+  'fedex.com': 'fedex',
+  'atlassian.com': 'atlassian',
+  'atlassian.net': 'atlassian',
 };
+
+function knownSenderBrandSlug(domain: string): string | null {
+  let host = domain;
+  while (host) {
+    const slug = KNOWN_SENDER_BRAND_DOMAINS[host];
+    if (slug) return slug;
+    const parts = host.split('.');
+    if (parts.length <= 2) return null;
+    host = parts.slice(1).join('.');
+  }
+  return null;
+}
 
 /** Registrable brand domain for favicon lookup — null for personal inboxes or unparseable senders. */
 export function brandDomainFromSenderEmail(from: string): string | null {
@@ -343,9 +360,10 @@ export function brandDomainFromSenderEmail(from: string): string | null {
 export function senderFaviconUrl(from: string, size = 64): string | null {
   const domain = brandDomainFromSenderEmail(from);
   if (!domain) return null;
-  const slug = KNOWN_SENDER_BRAND_DOMAINS[domain];
+  const slug = knownSenderBrandSlug(domain);
   if (slug) return SIMPLE_ICONS_CDN(slug);
-  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=${size}`;
+  const sz = size > 0 ? size : 64;
+  return `/api/brand-icon?domain=${encodeURIComponent(domain)}&sz=${sz}`;
 }
 
 /** Human label for the sender line on dashboard review alerts. */

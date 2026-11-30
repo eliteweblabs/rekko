@@ -799,6 +799,25 @@ function installAdminBackgroundPollArming() {
   else window.addEventListener('clerk-loaded', arm, { once: true });
 }
 
+/** True only during the boot window before the session probe finishes. */
+export function adminBackgroundPollsPending() {
+  return serverHasStaffSession() && !adminBackgroundPollsArmed;
+}
+
+/** Resolves once boot is allowed to hit authenticated APIs (after the session probe). */
+export function whenAdminBackgroundPollsArmed() {
+  if (typeof window === 'undefined') return Promise.resolve();
+  if (!adminBackgroundPollsPending()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => resolve();
+    window.addEventListener('reave-admin-background-polls-armed', done, { once: true });
+    if (!adminBackgroundPollsPending()) {
+      window.removeEventListener('reave-admin-background-polls-armed', done);
+      resolve();
+    }
+  });
+}
+
 /** Back off background polls while redeploying, session healing, or before Clerk is ready. */
 export function shouldSkipAdminBackgroundPoll() {
   if (staleRecoverySheetOpen) return true;
@@ -1120,6 +1139,7 @@ const TRANSACTIONAL_EMAIL_SUBDOMAINS = new Set([
   'notifications',
   'notify',
   'messaging',
+  'message',
   'e',
   'm',
   'noreply',
@@ -1152,19 +1172,40 @@ export function brandDomainFromSenderEmail(from) {
 const SIMPLE_ICONS_CDN = (slug) =>
   `https://cdn.jsdelivr.net/npm/simple-icons@v16/icons/${slug}.svg`;
 
-/** High-signal senders — Simple Icons before Google favicon (clearer at inbox row size). */
+/**
+ * Simple Icons slugs that exist in v16. Amazon, Microsoft, and LinkedIn were
+ * removed from the pack (their CDN urls 404). Those hosts use /api/brand-icon.
+ */
 const KNOWN_SENDER_BRAND_DOMAINS = {
   'apple.com': 'apple',
-  'amazon.com': 'amazon',
   'google.com': 'google',
-  'microsoft.com': 'microsoft',
   'paypal.com': 'paypal',
   'stripe.com': 'stripe',
-  'linkedin.com': 'linkedin',
   'instagram.com': 'instagram',
   'facebook.com': 'facebook',
   'meta.com': 'meta',
+  'fedex.com': 'fedex',
+  'atlassian.com': 'atlassian',
+  'atlassian.net': 'atlassian',
 };
+
+function knownSenderBrandSlug(domain) {
+  let host = domain;
+  while (host) {
+    const slug = KNOWN_SENDER_BRAND_DOMAINS[host];
+    if (slug) return slug;
+    const parts = host.split('.');
+    if (parts.length <= 2) return null;
+    host = parts.slice(1).join('.');
+  }
+  return null;
+}
+
+/** Same-origin mark. Google's favicon host 404s for unindexed sites and the console logs it. */
+function senderBrandIconUrl(domain, size = 64) {
+  const sz = Number(size) > 0 ? Number(size) : 64;
+  return `/api/brand-icon?domain=${encodeURIComponent(domain)}&sz=${sz}`;
+}
 
 /** Brands inferred from notification copy when sender favicon / CRM icon are unavailable. */
 const NOTIFICATION_CONTENT_BRANDS = [
@@ -1204,7 +1245,7 @@ function contentBrandIconUrl(item) {
   const brand = brandFromNotificationContent(item);
   if (!brand) return null;
   if (brand.faviconDomain) {
-    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(brand.faviconDomain)}&sz=64`;
+    return senderBrandIconUrl(brand.faviconDomain, 64);
   }
   return SIMPLE_ICONS_CDN(brand.slug);
 }
@@ -1224,9 +1265,9 @@ export function senderInitialsFromEmail(from) {
 export function senderFaviconUrl(from, size = 64) {
   const domain = brandDomainFromSenderEmail(from);
   if (!domain) return null;
-  const slug = KNOWN_SENDER_BRAND_DOMAINS[domain];
+  const slug = knownSenderBrandSlug(domain);
   if (slug) return SIMPLE_ICONS_CDN(slug);
-  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=${size}`;
+  return senderBrandIconUrl(domain, size);
 }
 
 /** Best icon for a dashboard notification — CRM contact, sender favicon, content brand, or null (initials). */

@@ -64,6 +64,7 @@
     "backfill:resend-inbound": "node --import ./scripts/ts-extensionless-resolve.mjs --experimental-strip-types scripts/backfill-resend-inbound.ts",
     "sweep:legacy-domain": "node --import ./scripts/ts-extensionless-resolve.mjs --experimental-strip-types scripts/sweep-legacy-domain-data.ts",
     "check:email-safe-fonts": "node --import ./scripts/ts-extensionless-resolve.mjs --experimental-strip-types scripts/verify-email-safe-fonts.ts",
+    "check:inbox-resource-noise": "node --import ./scripts/ts-extensionless-resolve.mjs --experimental-strip-types scripts/verify-inbox-resource-noise.ts",
     "check:email-original-recipient": "node --import ./scripts/ts-extensionless-resolve.mjs --experimental-strip-types scripts/verify-email-original-recipient.ts",
     "check:email-compose-images": "node --import ./scripts/ts-extensionless-resolve.mjs --experimental-strip-types scripts/verify-email-compose-images.ts",
     "check:email-shortcodes": "node --import ./scripts/ts-extensionless-resolve.mjs --experimental-strip-types scripts/verify-email-shortcodes.ts",
