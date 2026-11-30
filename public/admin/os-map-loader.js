@@ -13610,39 +13610,61 @@ function applyEmailInboxFilterForEvent(ev) {
 
 async function openEmailFromDeepLink(id) {
   if (!id) return false;
-  const knownDraft = (emailState.draftEvents || []).some((d) => d.id === id);
-  if (knownDraft) return openDraftEvent(id, { fromDeepLink: true });
-  const knownScheduled = (emailState.scheduledEvents || []).some((d) => d.id === id);
-  if (knownScheduled) return openScheduledEvent(id, { fromDeepLink: true });
+
+  // Deep links (?email=, push, alerts) refer to inbound mail far more often than drafts.
+  // Resolve inbox before compose folders so a stale draft resume doesn't open instead.
   let ev = emailState.allEvents.find((e) => e.id === id);
   if (!ev) {
-    const openedDraft = await openDraftEvent(id, { fromDeepLink: true });
-    if (openedDraft) return true;
-    const openedScheduled = await openScheduledEvent(id, { fromDeepLink: true });
-    if (openedScheduled) return true;
     try {
-      const res = await fetch(`/api/email/inbox/${encodeURIComponent(id)}`, { cache: 'no-store' });
-      const data = await readApiJson(res);
-      if (data.event) {
+      const res = await adminFetch(`/api/email/inbox/${encodeURIComponent(id)}`, {
+        cache: 'no-store',
+      });
+      const data = await readAdminJson(res, 'Inbox message');
+      if (res.ok && data.event) {
         ev = { ...data.event, _fullLoaded: true };
         const idx = emailState.allEvents.findIndex((e) => e.id === id);
         if (idx !== -1) emailState.allEvents[idx] = ev;
         else emailState.allEvents.unshift(ev);
       }
     } catch (e) {
+      if (e.message === 'Session expired') throw e;
       console.warn('[email] deep link fetch failed', e);
     }
   }
-  if (!ev) {
-    pendingEmailDeepLinkId = id;
-    return false;
+
+  if (ev) {
+    emailState.search = '';
+    applyEmailInboxFilterForEvent(ev);
+    openEmailEvent(id);
+    return true;
   }
-  // Deep links (dashboard notifications, push, URL) must show the target in the
-  // sidebar — clear any leftover search so the list isn't filtered away from it.
-  emailState.search = '';
-  applyEmailInboxFilterForEvent(ev);
-  openEmailEvent(id);
-  return true;
+
+  const knownDraft = (emailState.draftEvents || []).some((d) => d.id === id);
+  if (knownDraft) return openDraftEvent(id, { fromDeepLink: true });
+  const knownScheduled = (emailState.scheduledEvents || []).some((d) => d.id === id);
+  if (knownScheduled) return openScheduledEvent(id, { fromDeepLink: true });
+
+  const openedDraft = await openDraftEvent(id, { fromDeepLink: true });
+  if (openedDraft) return true;
+  const openedScheduled = await openScheduledEvent(id, { fromDeepLink: true });
+  if (openedScheduled) return true;
+
+  const sent = (emailState.sentEvents || []).find((e) => e.id === id);
+  if (sent) {
+    emailState.search = '';
+    emailState.inboxFilter = 'sent';
+    emailState.activeId = id;
+    emailState.composing = false;
+    emailState.activeDraftId = null;
+    clearEmailReplyContext();
+    getEmailPanel()?.classList.add('em-pane-active');
+    if (MAP?.type === 'email') syncAdminTabUrl('email', { emailId: id });
+    renderEmailPanel();
+    return true;
+  }
+
+  pendingEmailDeepLinkId = id;
+  return false;
 }
 
 function syncAdminDeepLinkUrl(url) {
@@ -17904,9 +17926,12 @@ async function loadEmailTab(quiet) {
   }
   const explicitDeepLink = pendingEmailDeepLinkId;
   pendingEmailDeepLinkId = null;
+  const urlEmailId = !quiet ? parseEmailDeepLinkFromUrl() : null;
+  if (urlEmailId) rememberOpenEmailDraft(null);
   const deepLinkId =
     explicitDeepLink ||
-    (!quiet ? parseEmailDeepLinkFromUrl() || rememberedOpenEmailDraft() : null);
+    urlEmailId ||
+    (!quiet && !urlEmailId ? rememberedOpenEmailDraft() : null);
   let openedFromDeepLink = false;
   if (deepLinkId) {
     openedFromDeepLink = await openEmailFromDeepLink(deepLinkId);
@@ -21989,7 +22014,10 @@ function renderEmailPane() {
   }
 
   const ev = emailState.allEvents.find((e) => e.id === emailState.activeId);
-  if (!ev || !isActiveEmailInCurrentFilter()) {
+  const visibleInList = ev && isActiveEmailInCurrentFilter();
+  if (ev && !isEmailMailFolder(emailState.inboxFilter) && !visibleInList) {
+    // Deep-linked or fetched messages may not be in the cached list yet — still show detail.
+  } else if (!ev || !visibleInList) {
     if (emailState.activeId) emailState.activeId = null;
     appendEmptyDetailPane(pane, {
       mapKey: 'email',
