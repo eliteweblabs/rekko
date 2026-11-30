@@ -49,6 +49,7 @@ import {
   composeTrace,
   registerComposeTraceShellState,
 } from './chat-compose-trace.js';
+import { isChatViewportNearBottom, shouldDeferChatThreadSync } from './chat-viewport.js';
 import { postTitle, postLower } from './post-alias.js?v=20260805a';
 import { mountListFilterTabs } from './filter-tabs.js?v=20260813a';
 import { queueUndoableDelete, filterHiddenUntilCommit } from './shake-undo.js?v=20260824a';
@@ -1082,11 +1083,104 @@ function chatHistoryTruncationFromApi(data) {
   return { messagesTotal: data.messages_total, messagesShown: shown };
 }
 
+function postChatTurnTelemetry(threadId, event, detail) {
+  composeTrace(`telemetry.${event}`, { threadId, ...detail }, 'warn', { snap: true });
+  if (!threadId || typeof fetch === 'undefined') return;
+  void fetch(`/api/chats/${encodeURIComponent(threadId)}/telemetry`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ event, detail: detail ?? undefined }),
+  }).catch(() => {});
+}
+
 function applyChatThreadPayload(data) {
+  const prevCount = chatState.messages.length;
   chatState.messages = data.thread?.messages || [];
   chatState.title = data.thread?.title ?? '';
   chatState.linkedJobs = data.thread?.linked_jobs || [];
   chatState.historyTruncation = chatHistoryTruncationFromApi(data);
+  if (chatState.activeId) {
+    postChatTurnTelemetry(chatState.activeId, 'thread_messages_loaded', {
+      count: chatState.messages.length,
+      prevCount,
+      messages_truncated: Boolean(data.messages_truncated),
+      messages_total: data.messages_total ?? null,
+      historyTruncation: chatState.historyTruncation,
+    });
+  }
+}
+
+function chatStoredMessagesEqual(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].role !== b[i].role || a[i].content !== b[i].content) return false;
+  }
+  return true;
+}
+
+async function fetchChatThreadPayload(id, opts = {}) {
+  const url = new URL(`/api/chats/${encodeURIComponent(id)}`, window.location.origin);
+  if (opts.full) url.searchParams.set('full', '1');
+  const res = await fetch(url.toString(), { cache: 'no-store' });
+  return readApiJson(res);
+}
+
+function syncChatMessagesToReactIfReady(opts = {}) {
+  const force = opts.force === true;
+  const host = getChatPanel()?.querySelector('#ch-thread-root');
+  if (host && window.__reaveAgentChat?.syncMessages) {
+    window.__reaveAgentChat.update?.(host, { historyTruncation: chatState.historyTruncation });
+    window.__reaveAgentChat.syncMessages(host, chatState.messages, { force });
+    return true;
+  }
+  return false;
+}
+
+function flushDeferredChatRefresh() {
+  const pending = chatState.deferredThreadRefresh;
+  if (!pending || !chatState.activeId) return;
+  if (shouldDeferChatThreadSync()) return;
+  chatState.deferredThreadRefresh = null;
+  const beforeMessages = chatState.messages;
+  applyChatThreadPayload(pending);
+  if (chatStoredMessagesEqual(beforeMessages, chatState.messages)) return;
+  syncChatMessagesToReactIfReady({ force: true });
+}
+
+async function loadFullChatHistory() {
+  if (!chatState.activeId || !chatState.historyTruncation || chatState.loadingFullHistory) return;
+  chatState.loadingFullHistory = true;
+  try {
+    const data = await fetchChatThreadPayload(chatState.activeId, { full: true });
+    applyChatThreadPayload(data);
+    syncChatMessagesToReactIfReady({ force: true });
+    postChatTurnTelemetry(chatState.activeId, 'thread_full_history_loaded', {
+      count: chatState.messages.length,
+      messages_total: data.messages_total ?? chatState.messages.length,
+    });
+  } catch {
+    /* keep capped slice */
+  } finally {
+    chatState.loadingFullHistory = false;
+  }
+}
+
+function bindChatViewportHooks() {
+  if (chatState.viewportHooksBound) return;
+  chatState.viewportHooksBound = true;
+  document.addEventListener(
+    'scroll',
+    (e) => {
+      const t = e.target;
+      if (!(t instanceof HTMLElement)) return;
+      if (!t.matches('#ch-thread-root .aui-viewport, .aui-root--focus .aui-viewport')) return;
+      if (isChatViewportNearBottom()) flushDeferredChatRefresh();
+    },
+    { capture: true, passive: true },
+  );
+  window.addEventListener('reave:chat-viewport-bottom', () => {
+    flushDeferredChatRefresh();
+  });
 }
 
 let chatState = {
@@ -1112,6 +1206,10 @@ let chatState = {
   // Thread ids with an in-flight agent run (own tab + polled background runs
   // in other threads/tabs) — drives the sidebar "working…" spinner.
   runningIds: new Set(),
+  /** GET /api/chats/:id payload held while the user reads older messages (avoid runtime.reset). */
+  deferredThreadRefresh: null,
+  loadingFullHistory: false,
+  viewportHooksBound: false,
   /** Sidebar shown; pane waits on GET /api/chats/:id + React bundle. */
   paneLoading: false,
   /** Guard — only one automatic refetch when shell has title but no messages. */
@@ -1467,6 +1565,7 @@ function formatChatDate(iso) {
 
 async function loadChatsTabImpl(opts = {}) {
   const endLoad = traceStart('chat:load-tab', { keepSession: opts.keepSession === true });
+  bindChatViewportHooks();
   const root = getChatPanel();
   if (!root) {
     endLoad({ skipped: 'no-root' });
@@ -2259,6 +2358,7 @@ function mountChatThreadRoot(threadHost) {
     pendingAutoSend,
     autoFocusComposer,
     getModel: getAgentModelForChat,
+    onLoadFullHistory: () => loadFullChatHistory(),
     onComposeFocus: (focused) => {
       if (focused) {
         setChatComposeSession(true);
@@ -2304,13 +2404,27 @@ function mountChatThreadRoot(threadHost) {
           cache: 'no-store',
         });
         const data = await readApiJson(res);
+        if (shouldDeferChatThreadSync()) {
+          chatState.deferredThreadRefresh = data;
+          postChatTurnTelemetry(chatState.activeId, 'thread_refresh_deferred', {
+            reason: 'reading_history',
+            messageCount: data.thread?.messages?.length ?? 0,
+          });
+          composeTrace('shell.refresh-messages-deferred', { threadId: chatState.activeId }, 'info', {
+            snap: true,
+          });
+          return;
+        }
+        chatState.deferredThreadRefresh = null;
+        const beforeMessages = chatState.messages;
         applyChatThreadPayload(data);
+        if (chatStoredMessagesEqual(beforeMessages, chatState.messages)) {
+          composeTrace('shell.refresh-messages-unchanged', { threadId: chatState.activeId }, 'info');
+          return;
+        }
         if (chatState.messages.length) chatState.refetchAttemptedId = null;
-        const host = getChatPanel()?.querySelector('#ch-thread-root');
-        if (host && window.__reaveAgentChat?.syncMessages) {
+        if (syncChatMessagesToReactIfReady()) {
           composeTrace('shell.sync-messages', { count: chatState.messages.length }, 'warn', { snap: true });
-          window.__reaveAgentChat.update?.(host, { historyTruncation: chatState.historyTruncation });
-          window.__reaveAgentChat.syncMessages(host, chatState.messages);
           return;
         }
         composeTrace('shell.refresh-messages-render-pane', {}, 'error', { snap: true });

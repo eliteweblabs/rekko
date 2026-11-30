@@ -46,7 +46,7 @@
     "addons",
     "vapi"
   ],
-  "homepageVoice": false,
+  "homepageVoice": true,
   "chatFocusSkin": true,
   "homepageTemplate": "login",
   "siteContentKey": "levineslaw",

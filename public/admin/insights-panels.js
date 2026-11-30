@@ -79,6 +79,8 @@ let analyticsLoadGen = 0;
 let analyticsSearch = '';
 let analyticsMeta = null;
 let analyticsDetail = null;
+/** Apex domains removed from the Sites fleet grid (persisted site fleet hidden). */
+let analyticsSiteFleetHidden = new Set();
 
 function parseAnalyticsSiteFromUrl() {
   try {
@@ -821,11 +823,24 @@ function analyticsRoot() {
   return document.getElementById('analytics-panel');
 }
 
+function syncAnalyticsSiteFleetHiddenFromPayload(hiddenState) {
+  const sites = hiddenState?.sites;
+  const next = new Set();
+  if (sites && typeof sites === 'object') {
+    for (const siteId of Object.keys(sites)) {
+      const norm = String(siteId || '').trim();
+      if (norm) next.add(norm);
+    }
+  }
+  analyticsSiteFleetHidden = next;
+}
+
 function filteredAnalyticsAccounts() {
   const q = analyticsSearch.trim().toLowerCase();
   const rows = Array.isArray(analyticsAccounts) ? analyticsAccounts : [];
-  if (!q) return rows;
-  return rows.filter((row) => {
+  const visible = rows.filter((row) => !analyticsSiteFleetHidden.has(row.siteId));
+  if (!q) return visible;
+  return visible.filter((row) => {
     const hay = [
       row.siteId,
       row.label,
@@ -1409,12 +1424,15 @@ async function loadAnalyticsTab(opts = {}) {
     const range = String(analyticsRangeDays);
     const liteParams = new URLSearchParams({ view: 'accounts', range, lite: '1' });
 
-    const [liteResult, statusRes] = await Promise.all([
+    const [liteResult, statusRes, hiddenRes] = await Promise.all([
       fetchAnalyticsJson(liteParams),
       fetch('/api/admin/analytic-audit/status', { cache: 'no-store' }),
+      fetch('/api/admin/sites/hidden', { cache: 'no-store' }),
     ]);
     const statusData = await statusRes.json().catch(() => ({}));
+    const hiddenData = await hiddenRes.json().catch(() => ({}));
     analyticsStatus = statusData?.ok ? statusData : null;
+    if (hiddenData?.ok) syncAnalyticsSiteFleetHiddenFromPayload(hiddenData.hidden);
     void syncAnalyticsAccountMenu(analyticsStatus);
 
     const { res: liteRes, data: liteData } = liteResult;

@@ -133,10 +133,13 @@ function parseChatDocs(body: Record<string, unknown>): ChatDocAttachment[] {
   return out;
 }
 
-function priorTurns(messages: { role: string; content: string }[]): ChatTurn[] {
+function priorTurns(
+  messages: { role: string; content: string; agent_usage?: ChatTurn['agent_usage'] }[],
+): ChatTurn[] {
   const turns = messages.map((m) => ({
     role: m.role as 'user' | 'assistant',
     content: m.content,
+    ...(m.agent_usage ? { agent_usage: m.agent_usage } : {}),
   }));
   const cap = historyCap();
   if (cap == null) return turns;
@@ -275,11 +278,15 @@ export async function GET(context: APIContext): Promise<Response> {
   const linked_jobs = await listJobsForItem('chat', id);
   let messages = thread.messages;
   let messages_truncated = false;
+  const wantFull = context.url.searchParams.get('full') === '1';
   // Deploy-failure repair threads can grow huge — cap what the browser renders.
+  // ?full=1 loads the entire thread when the user explicitly scrolls up (not on every poll).
   const cap =
-    isDeployFailureTitle(thread.title) || messages.length > CHAT_UI_MESSAGE_CAP * 2
-      ? CHAT_UI_MESSAGE_CAP
-      : null;
+    wantFull
+      ? null
+      : isDeployFailureTitle(thread.title) || messages.length > CHAT_UI_MESSAGE_CAP * 2
+        ? CHAT_UI_MESSAGE_CAP
+        : null;
   if (cap != null && messages.length > cap) {
     messages = messages.slice(-cap);
     messages_truncated = true;
