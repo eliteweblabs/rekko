@@ -25,7 +25,8 @@ const LS_PERSIST_KEY = 'reave:debug-log-buffer';
 const MAX_MEMORY = 400;
 const MAX_PERSIST = 120;
 const HUD_MAX_ROWS = 200;
-const SINK_MAX_LINES = 16;
+const SINK_MAX_LINES = 6;
+const SINK_MSG_MAX = 100;
 const WATCHDOG_GAP_MS = 250;
 const CONSOLE_ARM_BANNER = '[reave:debug] ARMED — traces stream here and in the on-page strip (select text to copy).';
 
@@ -400,6 +401,12 @@ function formatCopySinkLine(entry) {
   return `${entry.at} [${entry.channel}] ${entry.message}${detail}`;
 }
 
+function shortenSinkLineForBar(line) {
+  const trimmed = String(line || '').trim();
+  if (trimmed.length <= SINK_MSG_MAX) return trimmed;
+  return `${trimmed.slice(0, SINK_MSG_MAX - 1)}…`;
+}
+
 function ensureCopySink() {
   if (typeof document === 'undefined') return null;
   if (debugCopySinkEl) return debugCopySinkEl;
@@ -409,15 +416,12 @@ function ensureCopySink() {
   root.className = 'reave-debug-copy-sink';
   root.hidden = true;
 
-  const label = document.createElement('div');
-  label.className = 'reave-debug-copy-sink-label';
-  label.textContent = 'Live trace — select text to copy (also in DevTools console)';
-
   const pre = document.createElement('pre');
   pre.id = 'reave-debug-copy-sink-text';
   pre.setAttribute('spellcheck', 'false');
+  pre.title = 'Select to copy recent breadcrumbs (also in DevTools console)';
 
-  root.append(label, pre);
+  root.appendChild(pre);
   document.body.appendChild(root);
   debugCopySinkEl = root;
   return root;
@@ -426,8 +430,10 @@ function ensureCopySink() {
 function renderCopySink() {
   const pre = document.getElementById('reave-debug-copy-sink-text');
   if (!pre) return;
-  pre.textContent = copySinkLines.join('\n');
-  pre.scrollTop = pre.scrollHeight;
+  const bar = copySinkLines.map(shortenSinkLineForBar);
+  pre.textContent = bar.join(' ◆ ');
+  pre.dataset.fullTrace = copySinkLines.join('\n');
+  pre.scrollLeft = pre.scrollWidth;
 }
 
 /** @param {{ at: string; level: DebugLevel; channel: string; message: string; detail?: Record<string, unknown> }} entry */
@@ -460,22 +466,19 @@ function announceDebugArmedToConsole() {
 
 function syncDebugChrome() {
   const armed = isDebugModeArmed();
-  const expanded = isDebugPanelExpanded();
   if (debugDrawerEl) {
-    debugDrawerEl.hidden = !armed;
-    debugDrawerEl.setAttribute('aria-hidden', armed ? 'false' : 'true');
-    debugDrawerEl.classList.toggle('is-armed', armed);
-    debugDrawerEl.classList.toggle('is-expanded', expanded);
-    debugDrawerEl.classList.toggle('is-collapsed', armed && !expanded);
+    debugDrawerEl.hidden = true;
+    debugDrawerEl.setAttribute('aria-hidden', 'true');
   }
   const sink = ensureCopySink();
   if (sink) {
     sink.hidden = !armed;
     sink.setAttribute('aria-hidden', armed ? 'false' : 'true');
+    document.documentElement.classList.toggle('reave-debug-crumb-on', armed);
   }
   debugDrawerToggleBtn?.classList.toggle('is-debug-armed', armed);
-  debugDrawerToggleBtn?.classList.toggle('is-debug-panel-open', expanded);
-  debugDrawerToggleBtn?.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  debugDrawerToggleBtn?.classList.remove('is-debug-panel-open');
+  debugDrawerToggleBtn?.setAttribute('aria-expanded', armed ? 'true' : 'false');
 }
 
 function ensureDebugDrawer() {
@@ -670,11 +673,9 @@ export function isDebugDrawerOpen() {
 }
 
 export function setDebugModeArmed(armed) {
-  ensureDebugDrawer();
-  if (!debugDrawerEl) return;
   if (armed) {
+    ensureCopySink();
     armDebugCaptureSession();
-    hydrateDebugLogBody();
     hydrateCopySink();
     announceDebugArmedToConsole();
     startMainThreadWatchdog();
@@ -720,14 +721,9 @@ export function toggleDebugPanelExpanded() {
   setDebugPanelExpanded(!isDebugPanelExpanded());
 }
 
-/** Footer DBG: arm capture first; later clicks peek the dock without blocking the app. */
+/** Footer DBG toggles breadcrumb bar + capture on/off. */
 export function onFooterDebugBtnClick() {
-  if (!isDebugModeArmed()) {
-    setDebugModeArmed(true);
-    setDebugPanelExpanded(false);
-    return;
-  }
-  setDebugPanelExpanded(!isDebugPanelExpanded());
+  toggleDebugModeArmed();
 }
 
 /** @deprecated use setDebugPanelExpanded / setDebugModeArmed */
@@ -749,7 +745,6 @@ function restoreDebugModeFromSession() {
   try {
     if (sessionStorage.getItem(LS_DRAWER_SESSION) !== '1') return;
     setDebugModeArmed(true);
-    setDebugPanelExpanded(sessionStorage.getItem(LS_DRAWER_OPEN) === '1');
   } catch {
     /* ignore */
   }
@@ -765,7 +760,7 @@ function ensureHudShell() {
   const inFooter = Boolean(mount);
   if (!inFooter && !shouldShowDebugHud()) return null;
 
-  ensureDebugDrawer();
+  if (!inFooter) ensureDebugDrawer();
 
   const hud = document.createElement('div');
   hud.id = 'reave-debug-log-hud';
@@ -804,7 +799,7 @@ function ensureHudShell() {
   const btn = document.createElement('button');
   btn.type = 'button';
   if (inFooter) {
-    btn.title = 'Arm live trace strip + console (arm before reproducing a freeze)';
+    btn.title = 'Toggle debug breadcrumbs bar + console (tap before reproducing a freeze)';
     btn.className = 'footer-nav-btn reave-debug-log-hud-btn';
   } else {
     btn.title = 'Debug/trace log — hover to expand; double-click to copy';

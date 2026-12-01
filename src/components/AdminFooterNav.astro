@@ -541,56 +541,43 @@ function footerBtnHidden(button: PrimaryAdminFooterButton): boolean | undefined 
 
   .reave-debug-copy-sink {
     position: fixed;
-    left: max(0.35rem, env(safe-area-inset-left, 0px));
-    right: max(0.35rem, env(safe-area-inset-right, 0px));
-    bottom: calc(
-      var(--admin-footer-nav-total-h, 4.25rem) + var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + 0.25rem
-    );
-    z-index: 2098;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1999;
     pointer-events: auto;
     -webkit-user-select: text;
     user-select: text;
-    border-radius: 10px;
-    border: 1px solid rgba(147, 197, 253, 0.4);
-    background: rgba(15, 23, 42, 0.94);
+    border-top: 1px solid rgba(147, 197, 253, 0.35);
+    background: rgba(15, 23, 42, 0.96);
     color: #e2e8f0;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
-    max-width: 52rem;
-    margin: 0 auto;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .reave-debug-copy-sink[hidden] {
     display: none !important;
   }
 
-  .reave-debug-copy-sink-label {
-    padding: 0.28rem 0.55rem 0.2rem;
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: #93c5fd;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.22);
-    pointer-events: none;
-  }
-
   .reave-debug-copy-sink pre {
     margin: 0;
-    padding: 0.4rem 0.55rem 0.45rem;
-    max-height: 6.75rem;
-    overflow: auto;
-  overscroll-behavior: contain;
+    padding: 0.32rem 0.5rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
     font:
-      500 0.64rem/1.35 ui-monospace,
+      500 0.62rem/1.25 ui-monospace,
       SFMono-Regular,
       Menlo,
       monospace;
-    white-space: pre-wrap;
-    word-break: break-word;
+    white-space: nowrap;
     -webkit-user-select: text;
     user-select: text;
     cursor: text;
+  }
+
+  html.reave-debug-crumb-on .admin-footer-nav {
+    bottom: 1.35rem;
   }
 
   .reave-debug-log-hud-btn.is-debug-armed {
