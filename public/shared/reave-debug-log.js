@@ -21,6 +21,8 @@ const LS_FORCE_SESSION = 'reave:debug-log-force';
 const LS_DRAWER_SESSION = 'reave:debug-drawer-active';
 /** Panel expanded (non-modal dock); capture can run while this is closed. */
 const LS_DRAWER_OPEN = 'reave:debug-drawer-open';
+/** User turned off footer capture via DBG — default is on until this is set. */
+const LS_CAPTURE_OFF = 'reave:debug-capture-off';
 const LS_PERSIST_KEY = 'reave:debug-log-buffer';
 const MAX_MEMORY = 400;
 const MAX_PERSIST = 120;
@@ -395,6 +397,25 @@ function disarmDebugCaptureSession() {
   }
 }
 
+function persistCaptureOffPreference(off) {
+  try {
+    if (off) localStorage.setItem(LS_CAPTURE_OFF, '1');
+    else localStorage.removeItem(LS_CAPTURE_OFF);
+  } catch {
+    /* ignore */
+  }
+}
+
+function shouldDefaultDebugCaptureOnBoot() {
+  if (!hudMountEl()) return false;
+  if (globalDisabled()) return false;
+  try {
+    return localStorage.getItem(LS_CAPTURE_OFF) !== '1';
+  } catch {
+    return true;
+  }
+}
+
 function formatCopySinkLine(entry) {
   const detail =
     entry.detail && Object.keys(entry.detail).length ? ` ${JSON.stringify(entry.detail)}` : '';
@@ -674,6 +695,7 @@ export function isDebugDrawerOpen() {
 
 export function setDebugModeArmed(armed) {
   if (armed) {
+    persistCaptureOffPreference(false);
     ensureCopySink();
     armDebugCaptureSession();
     hydrateCopySink();
@@ -682,6 +704,7 @@ export function setDebugModeArmed(armed) {
     syncDebugChrome();
     getDebugLog('debug-mode', { enabled: () => true }).event('debug capture armed');
   } else {
+    persistCaptureOffPreference(true);
     stopMainThreadWatchdog();
     disarmDebugCaptureSession();
     clearCopySink();
@@ -959,6 +982,9 @@ export function clearPersistedDebugLog() {
 function bootFooterDebugHud() {
   if (!hudMountEl()) return;
   ensureHudShell();
+  if (shouldDefaultDebugCaptureOnBoot() && !isDebugModeArmed()) {
+    setDebugModeArmed(true);
+  }
 }
 
 if (typeof window !== 'undefined') {
