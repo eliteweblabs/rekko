@@ -27,7 +27,7 @@ const LS_PERSIST_KEY = 'reave:debug-log-buffer';
 const MAX_MEMORY = 400;
 const MAX_PERSIST = 120;
 const HUD_MAX_ROWS = 200;
-const SINK_MAX_LINES = 6;
+const SINK_MAX_LINES = 10;
 const SINK_MSG_MAX = 100;
 const WATCHDOG_GAP_MS = 250;
 const CONSOLE_ARM_BANNER = '[reave:debug] ARMED — traces stream here and in the on-page strip (select text to copy).';
@@ -1000,6 +1000,7 @@ if (typeof window !== 'undefined') {
     auth: getAuthDebugLog,
     exportAll: exportAllDebugText,
     copyAll: copyAllDebugText,
+    copyBreadcrumbs: copyBreadcrumbsToClipboard,
     clearPersisted: clearPersistedDebugLog,
     ensureHud: ensureHudShell,
     arm: () => setDebugModeArmed(true),
