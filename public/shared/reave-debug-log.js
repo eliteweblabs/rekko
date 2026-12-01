@@ -11,17 +11,23 @@
  * PWA refresh channel also follows pwa-refresh-debug rules (standalone PWA by default).
  *
  * Console: window.__reaveDebugLog.copyAll() | .exportAll() | .get('pwa-refresh').entries()
+ *
+ * Footer DBG arms capture and shows a selectable on-page trace strip + console echo
+ * (for copying after a main-thread freeze — arm *before* reproducing).
  */
 
 const LS_ENABLE_KEY = 'reave:debug-log';
 const LS_FORCE_SESSION = 'reave:debug-log-force';
 const LS_DRAWER_SESSION = 'reave:debug-drawer-active';
+/** Panel expanded (non-modal dock); capture can run while this is closed. */
 const LS_DRAWER_OPEN = 'reave:debug-drawer-open';
 const LS_PERSIST_KEY = 'reave:debug-log-buffer';
 const MAX_MEMORY = 400;
 const MAX_PERSIST = 120;
 const HUD_MAX_ROWS = 200;
+const SINK_MAX_LINES = 16;
 const WATCHDOG_GAP_MS = 250;
+const CONSOLE_ARM_BANNER = '[reave:debug] ARMED — traces stream here and in the on-page strip (select text to copy).';
 
 /** @typedef {'debug' | 'info' | 'warn' | 'error' | 'event' | 'trace'} DebugLevel */
 
@@ -240,10 +246,12 @@ export class ReaveDebugLog {
     }
 
     const line = formatConsoleLine(entry);
-    if (level === 'error') console.error(line, detail || '');
-    else if (level === 'warn') console.warn(line, detail || '');
-    else if (level === 'debug') console.debug(line, detail || '');
-    else console.info(line, detail || '');
+    const withTs = `${entry.at} ${line}`;
+    const sinkActive = debugDrawerSessionActive() || readGlobalForceEnable();
+    if (level === 'error') console.error(sinkActive ? `[reave:debug] ${withTs}` : line, detail || '');
+    else if (level === 'warn') console.warn(sinkActive ? `[reave:debug] ${withTs}` : line, detail || '');
+    else if (level === 'debug') console.debug(sinkActive ? `[reave:debug] ${withTs}` : line, detail || '');
+    else console.info(sinkActive ? `[reave:debug] ${withTs}` : line, detail || '');
 
     if (this.hudEnabled) appendHudRow(entry);
   }
@@ -353,6 +361,10 @@ let hudReady = false;
 let debugDrawerEl = null;
 /** @type {HTMLButtonElement | null} */
 let debugDrawerToggleBtn = null;
+/** @type {HTMLElement | null} */
+let debugCopySinkEl = null;
+/** @type {string[]} */
+let copySinkLines = [];
 let watchdogRaf = 0;
 let watchdogLastFrame = 0;
 
@@ -360,7 +372,7 @@ function debugLogBodyEl() {
   return document.querySelector('[data-debug-log-body]');
 }
 
-function enableDebugDrawerSession() {
+function armDebugCaptureSession() {
   try {
     sessionStorage.setItem(LS_DRAWER_SESSION, '1');
     sessionStorage.setItem(LS_FORCE_SESSION, '1');
@@ -372,25 +384,122 @@ function enableDebugDrawerSession() {
   window.__reaveDiag?.installFetchTrace?.();
 }
 
+function disarmDebugCaptureSession() {
+  try {
+    sessionStorage.removeItem(LS_DRAWER_SESSION);
+    sessionStorage.removeItem(LS_FORCE_SESSION);
+    sessionStorage.removeItem(LS_DRAWER_OPEN);
+  } catch {
+    /* ignore */
+  }
+}
+
+function formatCopySinkLine(entry) {
+  const detail =
+    entry.detail && Object.keys(entry.detail).length ? ` ${JSON.stringify(entry.detail)}` : '';
+  return `${entry.at} [${entry.channel}] ${entry.message}${detail}`;
+}
+
+function ensureCopySink() {
+  if (typeof document === 'undefined') return null;
+  if (debugCopySinkEl) return debugCopySinkEl;
+
+  const root = document.createElement('div');
+  root.id = 'reave-debug-copy-sink';
+  root.className = 'reave-debug-copy-sink';
+  root.hidden = true;
+
+  const label = document.createElement('div');
+  label.className = 'reave-debug-copy-sink-label';
+  label.textContent = 'Live trace — select text to copy (also in DevTools console)';
+
+  const pre = document.createElement('pre');
+  pre.id = 'reave-debug-copy-sink-text';
+  pre.setAttribute('spellcheck', 'false');
+
+  root.append(label, pre);
+  document.body.appendChild(root);
+  debugCopySinkEl = root;
+  return root;
+}
+
+function renderCopySink() {
+  const pre = document.getElementById('reave-debug-copy-sink-text');
+  if (!pre) return;
+  pre.textContent = copySinkLines.join('\n');
+  pre.scrollTop = pre.scrollHeight;
+}
+
+/** @param {{ at: string; level: DebugLevel; channel: string; message: string; detail?: Record<string, unknown> }} entry */
+function appendCopySinkLine(entry) {
+  if (!isDebugModeArmed()) return;
+  ensureCopySink();
+  copySinkLines.push(formatCopySinkLine(entry));
+  while (copySinkLines.length > SINK_MAX_LINES) copySinkLines.shift();
+  renderCopySink();
+}
+
+function hydrateCopySink() {
+  copySinkLines = collectHudEntries().slice(-SINK_MAX_LINES).map(formatCopySinkLine);
+  renderCopySink();
+}
+
+function clearCopySink() {
+  copySinkLines = [];
+  renderCopySink();
+}
+
+function announceDebugArmedToConsole() {
+  try {
+    console.warn(CONSOLE_ARM_BANNER);
+    console.info('[reave:debug] Filter console with: reave:debug');
+  } catch {
+    /* ignore */
+  }
+}
+
+function syncDebugChrome() {
+  const armed = isDebugModeArmed();
+  const expanded = isDebugPanelExpanded();
+  if (debugDrawerEl) {
+    debugDrawerEl.hidden = !armed;
+    debugDrawerEl.setAttribute('aria-hidden', armed ? 'false' : 'true');
+    debugDrawerEl.classList.toggle('is-armed', armed);
+    debugDrawerEl.classList.toggle('is-expanded', expanded);
+    debugDrawerEl.classList.toggle('is-collapsed', armed && !expanded);
+  }
+  const sink = ensureCopySink();
+  if (sink) {
+    sink.hidden = !armed;
+    sink.setAttribute('aria-hidden', armed ? 'false' : 'true');
+  }
+  debugDrawerToggleBtn?.classList.toggle('is-debug-armed', armed);
+  debugDrawerToggleBtn?.classList.toggle('is-debug-panel-open', expanded);
+  debugDrawerToggleBtn?.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+}
+
 function ensureDebugDrawer() {
   if (typeof document === 'undefined') return null;
   if (debugDrawerEl) return debugDrawerEl;
 
   const root = document.createElement('div');
   root.id = 'reave-debug-drawer';
-  root.className = 'reave-debug-drawer';
+  root.className = 'reave-debug-drawer is-collapsed';
   root.hidden = true;
   root.setAttribute('aria-hidden', 'true');
-
-  const backdrop = document.createElement('button');
-  backdrop.type = 'button';
-  backdrop.className = 'reave-debug-drawer-backdrop';
-  backdrop.setAttribute('aria-label', 'Close debug log');
-  backdrop.addEventListener('click', () => setDebugDrawerOpen(false));
 
   const panel = document.createElement('aside');
   panel.className = 'reave-debug-drawer-panel';
   panel.setAttribute('aria-label', 'Debug feed');
+
+  const collapsedTab = document.createElement('button');
+  collapsedTab.type = 'button';
+  collapsedTab.className = 'reave-debug-drawer-tab';
+  collapsedTab.title = 'Show debug feed';
+  collapsedTab.setAttribute('aria-label', 'Expand debug feed');
+  collapsedTab.innerHTML =
+    '<span class="reave-debug-drawer-tab-label">LOG</span><span class="reave-debug-drawer-tab-pulse" aria-hidden="true"></span>';
+  collapsedTab.addEventListener('click', () => setDebugPanelExpanded(true));
 
   const header = document.createElement('div');
   header.className = 'reave-debug-drawer-header';
@@ -414,13 +523,19 @@ function ensureDebugDrawer() {
     }, 1600);
   });
 
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'reave-debug-drawer-action';
-  closeBtn.textContent = 'Close';
-  closeBtn.addEventListener('click', () => setDebugDrawerOpen(false));
+  const collapseBtn = document.createElement('button');
+  collapseBtn.type = 'button';
+  collapseBtn.className = 'reave-debug-drawer-action';
+  collapseBtn.textContent = 'Hide';
+  collapseBtn.addEventListener('click', () => setDebugPanelExpanded(false));
 
-  actions.append(copyBtn, closeBtn);
+  const stopBtn = document.createElement('button');
+  stopBtn.type = 'button';
+  stopBtn.className = 'reave-debug-drawer-action reave-debug-drawer-action--stop';
+  stopBtn.textContent = 'Stop';
+  stopBtn.addEventListener('click', () => setDebugModeArmed(false));
+
+  actions.append(copyBtn, collapseBtn, stopBtn);
   header.append(title, actions);
 
   const scroll = document.createElement('div');
@@ -431,13 +546,13 @@ function ensureDebugDrawer() {
   body.dataset.debugLogBody = '1';
   scroll.appendChild(body);
 
-  panel.append(header, scroll);
-  root.append(backdrop, panel);
+  panel.append(collapsedTab, header, scroll);
+  root.appendChild(panel);
   document.body.appendChild(root);
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && isDebugDrawerOpen()) {
+    if (e.key === 'Escape' && isDebugPanelExpanded()) {
       e.preventDefault();
-      setDebugDrawerOpen(false);
+      setDebugPanelExpanded(false);
     }
   });
   debugDrawerEl = root;
@@ -537,48 +652,104 @@ function stopMainThreadWatchdog() {
   watchdogRaf = 0;
 }
 
-export function isDebugDrawerOpen() {
-  return Boolean(debugDrawerEl && !debugDrawerEl.hidden);
+export function isDebugModeArmed() {
+  return debugDrawerSessionActive();
 }
 
-export function setDebugDrawerOpen(open) {
+export function isDebugPanelExpanded() {
+  try {
+    return sessionStorage.getItem(LS_DRAWER_OPEN) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** @deprecated use isDebugPanelExpanded */
+export function isDebugDrawerOpen() {
+  return isDebugModeArmed() && isDebugPanelExpanded();
+}
+
+export function setDebugModeArmed(armed) {
   ensureDebugDrawer();
   if (!debugDrawerEl) return;
-  if (open) {
-    enableDebugDrawerSession();
+  if (armed) {
+    armDebugCaptureSession();
     hydrateDebugLogBody();
-    debugDrawerEl.hidden = false;
-    debugDrawerEl.setAttribute('aria-hidden', 'false');
-    debugDrawerToggleBtn?.classList.add('is-debug-drawer-open');
-    debugDrawerToggleBtn?.setAttribute('aria-expanded', 'true');
+    hydrateCopySink();
+    announceDebugArmedToConsole();
     startMainThreadWatchdog();
-    try {
-      sessionStorage.setItem(LS_DRAWER_OPEN, '1');
-    } catch {
-      /* ignore */
-    }
-    getDebugLog('debug-mode', { enabled: () => true }).event('debug drawer open');
+    syncDebugChrome();
+    getDebugLog('debug-mode', { enabled: () => true }).event('debug capture armed');
   } else {
-    debugDrawerEl.hidden = true;
-    debugDrawerEl.setAttribute('aria-hidden', 'true');
-    debugDrawerToggleBtn?.classList.remove('is-debug-drawer-open');
-    debugDrawerToggleBtn?.setAttribute('aria-expanded', 'false');
     stopMainThreadWatchdog();
+    disarmDebugCaptureSession();
+    clearCopySink();
+    syncDebugChrome();
     try {
-      sessionStorage.removeItem(LS_DRAWER_OPEN);
+      console.info('[reave:debug] stopped');
     } catch {
       /* ignore */
     }
   }
 }
 
-export function toggleDebugDrawer() {
-  setDebugDrawerOpen(!isDebugDrawerOpen());
+export function setDebugPanelExpanded(expanded) {
+  if (!isDebugModeArmed()) {
+    if (expanded) setDebugModeArmed(true);
+    else return;
+  }
+  ensureDebugDrawer();
+  try {
+    if (expanded) sessionStorage.setItem(LS_DRAWER_OPEN, '1');
+    else sessionStorage.removeItem(LS_DRAWER_OPEN);
+  } catch {
+    /* ignore */
+  }
+  hydrateDebugLogBody();
+  syncDebugChrome();
+  if (expanded) {
+    getDebugLog('debug-mode', { enabled: () => true }).event('debug panel expanded');
+  }
 }
 
-function restoreDebugDrawerFromSession() {
+export function toggleDebugModeArmed() {
+  setDebugModeArmed(!isDebugModeArmed());
+}
+
+export function toggleDebugPanelExpanded() {
+  setDebugPanelExpanded(!isDebugPanelExpanded());
+}
+
+/** Footer DBG: arm capture first; later clicks peek the dock without blocking the app. */
+export function onFooterDebugBtnClick() {
+  if (!isDebugModeArmed()) {
+    setDebugModeArmed(true);
+    setDebugPanelExpanded(false);
+    return;
+  }
+  setDebugPanelExpanded(!isDebugPanelExpanded());
+}
+
+/** @deprecated use setDebugPanelExpanded / setDebugModeArmed */
+export function setDebugDrawerOpen(open) {
+  if (open) {
+    setDebugModeArmed(true);
+    setDebugPanelExpanded(true);
+  } else {
+    setDebugPanelExpanded(false);
+  }
+}
+
+/** @deprecated */
+export function toggleDebugDrawer() {
+  onFooterDebugBtnClick();
+}
+
+function restoreDebugModeFromSession() {
   try {
-    if (sessionStorage.getItem(LS_DRAWER_OPEN) === '1') setDebugDrawerOpen(true);
+    if (sessionStorage.getItem(LS_DRAWER_SESSION) !== '1') return;
+    setDebugModeArmed(true);
+    setDebugPanelExpanded(sessionStorage.getItem(LS_DRAWER_OPEN) === '1');
   } catch {
     /* ignore */
   }
@@ -633,7 +804,7 @@ function ensureHudShell() {
   const btn = document.createElement('button');
   btn.type = 'button';
   if (inFooter) {
-    btn.title = 'Debug mode — open live feed drawer';
+    btn.title = 'Arm live trace strip + console (arm before reproducing a freeze)';
     btn.className = 'footer-nav-btn reave-debug-log-hud-btn';
   } else {
     btn.title = 'Debug/trace log — hover to expand; double-click to copy';
@@ -650,7 +821,7 @@ function ensureHudShell() {
   if (inFooter) {
     btn.addEventListener('click', (e) => {
       e.preventDefault();
-      toggleDebugDrawer();
+      onFooterDebugBtnClick();
     });
   } else {
     const showPanel = () => {
@@ -675,7 +846,7 @@ function ensureHudShell() {
     hit.addEventListener('focusout', (e) => {
       if (!hit.contains(e.relatedTarget)) hidePanel();
     });
-    btn.addEventListener('click', () => toggleDebugDrawer());
+    btn.addEventListener('click', () => onFooterDebugBtnClick());
   }
 
   btn.addEventListener('dblclick', async (e) => {
@@ -689,7 +860,7 @@ function ensureHudShell() {
   hud.appendChild(hit);
   (mount || document.body)?.appendChild(hud);
   hudReady = true;
-  restoreDebugDrawerFromSession();
+  restoreDebugModeFromSession();
   return hud;
 }
 
@@ -703,7 +874,8 @@ function appendHudRow(entry) {
     body.firstElementChild?.remove();
   }
   body.appendChild(makeHudRowEl(entry));
-  if (scroll && isDebugDrawerOpen()) {
+  appendCopySinkLine(entry);
+  if (scroll && isDebugModeArmed()) {
     scroll.scrollTop = scroll.scrollHeight;
   }
   const flyout = document.querySelector('[data-debug-log-flyout]');
@@ -809,9 +981,20 @@ if (typeof window !== 'undefined') {
     copyAll: copyAllDebugText,
     clearPersisted: clearPersistedDebugLog,
     ensureHud: ensureHudShell,
-    openDrawer: () => setDebugDrawerOpen(true),
-    closeDrawer: () => setDebugDrawerOpen(false),
-    toggleDrawer: toggleDebugDrawer,
+    arm: () => setDebugModeArmed(true),
+    disarm: () => setDebugModeArmed(false),
+    toggleArm: toggleDebugModeArmed,
+    isArmed: isDebugModeArmed,
+    expandPanel: () => setDebugPanelExpanded(true),
+    collapsePanel: () => setDebugPanelExpanded(false),
+    togglePanel: toggleDebugPanelExpanded,
+    isPanelExpanded: isDebugPanelExpanded,
+    openDrawer: () => {
+      setDebugModeArmed(true);
+      setDebugPanelExpanded(true);
+    },
+    closeDrawer: () => setDebugPanelExpanded(false),
+    toggleDrawer: onFooterDebugBtnClick,
     isDrawerOpen: isDebugDrawerOpen,
     /** Full call trace API lives on window.__reaveDiag (reave-diagnostic.js). */
     diag: () => window.__reaveDiag,

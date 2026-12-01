@@ -539,44 +539,162 @@ function footerBtnHidden(button: PrimaryAdminFooterButton): boolean | undefined 
     letter-spacing: 0.02em;
   }
 
-  .reave-debug-log-hud-btn.is-debug-drawer-open {
+  .reave-debug-copy-sink {
+    position: fixed;
+    left: max(0.35rem, env(safe-area-inset-left, 0px));
+    right: max(0.35rem, env(safe-area-inset-right, 0px));
+    bottom: calc(
+      var(--admin-footer-nav-total-h, 4.25rem) + var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + 0.25rem
+    );
+    z-index: 2098;
+    pointer-events: auto;
+    -webkit-user-select: text;
+    user-select: text;
+    border-radius: 10px;
+    border: 1px solid rgba(147, 197, 253, 0.4);
+    background: rgba(15, 23, 42, 0.94);
+    color: #e2e8f0;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    max-width: 52rem;
+    margin: 0 auto;
+  }
+
+  .reave-debug-copy-sink[hidden] {
+    display: none !important;
+  }
+
+  .reave-debug-copy-sink-label {
+    padding: 0.28rem 0.55rem 0.2rem;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #93c5fd;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+    pointer-events: none;
+  }
+
+  .reave-debug-copy-sink pre {
+    margin: 0;
+    padding: 0.4rem 0.55rem 0.45rem;
+    max-height: 6.75rem;
+    overflow: auto;
+  overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    font:
+      500 0.64rem/1.35 ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      monospace;
+    white-space: pre-wrap;
+    word-break: break-word;
+    -webkit-user-select: text;
+    user-select: text;
+    cursor: text;
+  }
+
+  .reave-debug-log-hud-btn.is-debug-armed {
     color: var(--brand, #93c5fd);
     background: rgba(147, 197, 253, 0.14);
+  }
+
+  .reave-debug-log-hud-btn.is-debug-panel-open {
+    box-shadow: inset 0 0 0 1px rgba(147, 197, 253, 0.45);
   }
 
   .reave-debug-drawer[hidden] {
     display: none !important;
   }
 
+  /* Non-modal dock — no backdrop; the app stays clickable outside the strip. */
   .reave-debug-drawer {
     position: fixed;
-    inset: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
     z-index: 2105;
-    pointer-events: auto;
-  }
-
-  .reave-debug-drawer-backdrop {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: rgba(15, 23, 42, 0.42);
-    cursor: default;
+    pointer-events: none;
   }
 
   .reave-debug-drawer-panel {
     position: absolute;
     top: 0;
     right: 0;
-    width: min(26rem, 100vw);
     height: 100%;
     display: flex;
     flex-direction: column;
-    background: var(--card, rgba(15, 23, 42, 0.98));
+    pointer-events: auto;
+    background: var(--card, rgba(15, 23, 42, 0.94));
     color: var(--text, #e2e8f0);
     border-left: 1px solid var(--panel-border, rgba(148, 163, 184, 0.35));
-    box-shadow: -16px 0 48px rgba(0, 0, 0, 0.35);
+    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.28);
+    transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .reave-debug-drawer.is-collapsed .reave-debug-drawer-panel {
+    width: 2.35rem;
+  }
+
+  .reave-debug-drawer.is-expanded .reave-debug-drawer-panel {
+    width: min(22rem, 42vw);
+  }
+
+  .reave-debug-drawer-tab {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0.65rem 0.2rem;
+    border: 0;
+    background: transparent;
+    color: var(--brand, #93c5fd);
+    cursor: pointer;
+    font:
+      700 0.58rem/1.1 ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      monospace;
+    letter-spacing: 0.08em;
+  }
+
+  .reave-debug-drawer.is-collapsed .reave-debug-drawer-tab {
+    display: flex;
+  }
+
+  .reave-debug-drawer.is-collapsed .reave-debug-drawer-header,
+  .reave-debug-drawer.is-collapsed .reave-debug-drawer-scroll {
+    display: none;
+  }
+
+  .reave-debug-drawer-tab-label {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    transform: rotate(180deg);
+  }
+
+  .reave-debug-drawer-tab-pulse {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 999px;
+    background: #4ade80;
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55);
+    animation: reave-debug-pulse 1.6s ease-out infinite;
+  }
+
+  @keyframes reave-debug-pulse {
+    0% {
+      box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55);
+    }
+    70% {
+      box-shadow: 0 0 0 6px rgba(74, 222, 128, 0);
+    }
+    100% {
+      box-shadow: 0 0 0 0 rgba(74, 222, 128, 0);
+    }
   }
 
   .reave-debug-drawer-header {
@@ -616,6 +734,11 @@ function footerBtnHidden(button: PrimaryAdminFooterButton): boolean | undefined 
     background: rgba(148, 163, 184, 0.1);
     color: inherit;
     cursor: pointer;
+  }
+
+  .reave-debug-drawer-action--stop {
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fecaca;
   }
 
   .reave-debug-drawer-scroll {
