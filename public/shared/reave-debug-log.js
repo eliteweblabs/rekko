@@ -428,6 +428,35 @@ function shortenSinkLineForBar(line) {
   return `${trimmed.slice(0, SINK_MSG_MAX - 1)}…`;
 }
 
+function breadcrumbsExportText() {
+  return copySinkLines.join('\n');
+}
+
+async function copyBreadcrumbsToClipboard() {
+  const text = breadcrumbsExportText();
+  if (!text) return false;
+  try {
+    await navigator.clipboard.writeText(text);
+    debugCopySinkEl?.classList.add('is-copied');
+    window.setTimeout(() => debugCopySinkEl?.classList.remove('is-copied'), 700);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function copySinkTrackEl() {
+  return document.getElementById('reave-debug-copy-sink-track');
+}
+
+function makeCrumbChip(line, animateIn) {
+  const chip = document.createElement('span');
+  chip.className = `reave-debug-crumb-chip${animateIn ? ' reave-debug-crumb-chip--new' : ''}`;
+  chip.textContent = shortenSinkLineForBar(line);
+  chip.title = line;
+  return chip;
+}
+
 function ensureCopySink() {
   if (typeof document === 'undefined') return null;
   if (debugCopySinkEl) return debugCopySinkEl;
@@ -436,44 +465,70 @@ function ensureCopySink() {
   root.id = 'reave-debug-copy-sink';
   root.className = 'reave-debug-copy-sink';
   root.hidden = true;
+  root.title = 'Tap to copy breadcrumbs to clipboard';
 
-  const pre = document.createElement('pre');
-  pre.id = 'reave-debug-copy-sink-text';
-  pre.setAttribute('spellcheck', 'false');
-  pre.title = 'Select to copy recent breadcrumbs (also in DevTools console)';
+  const track = document.createElement('div');
+  track.id = 'reave-debug-copy-sink-track';
+  track.className = 'reave-debug-copy-sink-track';
+  track.setAttribute('role', 'log');
+  track.setAttribute('aria-live', 'polite');
+  track.setAttribute('aria-relevant', 'additions');
+  root.appendChild(track);
 
-  root.appendChild(pre);
+  root.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    void copyBreadcrumbsToClipboard();
+  });
+
   document.body.appendChild(root);
   debugCopySinkEl = root;
   return root;
 }
 
-function renderCopySink() {
-  const pre = document.getElementById('reave-debug-copy-sink-text');
-  if (!pre) return;
-  const bar = copySinkLines.map(shortenSinkLineForBar);
-  pre.textContent = bar.join(' ◆ ');
-  pre.dataset.fullTrace = copySinkLines.join('\n');
-  pre.scrollLeft = pre.scrollWidth;
+/**
+ * @param {boolean} [fullRebuild]
+ * @param {boolean} [animateNew]
+ */
+function renderCopySink(fullRebuild = true, animateNew = false) {
+  ensureCopySink();
+  const track = copySinkTrackEl();
+  if (!track) return;
+
+  if (fullRebuild) {
+    track.replaceChildren();
+    for (const line of copySinkLines) {
+      track.appendChild(makeCrumbChip(line, false));
+    }
+  } else if (animateNew && copySinkLines.length) {
+    track.insertBefore(makeCrumbChip(copySinkLines[0], true), track.firstChild);
+    while (track.childElementCount > SINK_MAX_LINES) {
+      track.lastElementChild?.remove();
+    }
+  }
+
+  track.scrollTo({ left: 0, behavior: animateNew ? 'smooth' : 'auto' });
 }
 
 /** @param {{ at: string; level: DebugLevel; channel: string; message: string; detail?: Record<string, unknown> }} entry */
 function appendCopySinkLine(entry) {
   if (!isDebugModeArmed()) return;
   ensureCopySink();
-  copySinkLines.push(formatCopySinkLine(entry));
-  while (copySinkLines.length > SINK_MAX_LINES) copySinkLines.shift();
-  renderCopySink();
+  copySinkLines.unshift(formatCopySinkLine(entry));
+  while (copySinkLines.length > SINK_MAX_LINES) copySinkLines.pop();
+  renderCopySink(false, true);
 }
 
 function hydrateCopySink() {
-  copySinkLines = collectHudEntries().slice(-SINK_MAX_LINES).map(formatCopySinkLine);
-  renderCopySink();
+  copySinkLines = collectHudEntries()
+    .slice(-SINK_MAX_LINES)
+    .map(formatCopySinkLine)
+    .reverse();
+  renderCopySink(true, false);
 }
 
 function clearCopySink() {
   copySinkLines = [];
-  renderCopySink();
+  renderCopySink(true, false);
 }
 
 function announceDebugArmedToConsole() {
