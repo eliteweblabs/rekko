@@ -18,6 +18,10 @@ import {
   splitQuotedReplyBody,
 } from './emailReply';
 import {
+  normalizeEmailDraftRecipients,
+  type EmailDraftRecipient,
+} from './emailDraftStore';
+import {
   ensureOutboundMessageId,
   getOutboundEmail,
   type ProjectOutboundEmailRecord,
@@ -75,6 +79,7 @@ function plainComposeEmail(opts: {
 
 export type AdminComposeMail = {
   to: string[];
+  toRecipients: EmailDraftRecipient[];
   subject: string;
   text: string;
   html?: string;
@@ -115,7 +120,9 @@ export async function buildAdminComposeEmail(
   const requireRecipient = opts.requireRecipient !== false;
   const requireSubject = opts.requireSubject !== false;
 
-  const to = normalizeList(body.to);
+  const toRecipients = normalizeEmailDraftRecipients(body.toRecipients ?? []);
+  let to = toRecipients.map((r) => r.email).filter(Boolean);
+  if (!to.length) to = normalizeList(body.to);
   const subject = String(body.subject ?? '').trim();
   const html = String(body.html ?? '').trim() || undefined;
   const text = String(body.text ?? body.body ?? '').trim();
@@ -245,6 +252,9 @@ export async function buildAdminComposeEmail(
     ok: true,
     mail: {
       to,
+      toRecipients: toRecipients.length
+        ? toRecipients
+        : to.map((email) => ({ email, name: '', uid: null as string | null })),
       subject,
       text: sendText,
       html: sendHtml,

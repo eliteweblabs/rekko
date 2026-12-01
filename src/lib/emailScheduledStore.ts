@@ -536,7 +536,9 @@ export async function cancelScheduledEmailToDraft(
 export function scheduledEmailToComposeBody(row: ScheduledEmailRecord): Record<string, unknown> {
   return {
     to: row.to.map((r) => r.email),
+    toRecipients: row.to,
     cc: row.cc.map((r) => r.email),
+    ccRecipients: row.cc,
     from: row.from || undefined,
     subject: row.subject,
     text: row.body,

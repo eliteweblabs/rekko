@@ -37,7 +37,11 @@ export async function deliverAdminComposeMail(
       ? 'admin_followup'
       : 'admin_compose';
 
+  const soleRecipient = mail.to.length === 1;
+
   for (const toEmail of mail.to) {
+    const recipient =
+      mail.toRecipients.find((r) => r.email.toLowerCase() === toEmail.toLowerCase()) ?? null;
     await logOutboundEmailForProject({
       toEmail,
       subject: mail.subject,
@@ -45,7 +49,8 @@ export async function deliverAdminComposeMail(
       sentBy: userId,
       source: outboundSource,
       jobSlug: mail.jobSlug,
-      contactUid: mail.contactUid,
+      contactUid: recipient?.uid || (soleRecipient ? mail.contactUid : null),
+      recipientName: recipient?.name || null,
       bodyText: mail.text,
       bodyHtml: mail.html
         ? rewriteComposeHtmlForPreview(mail.html, mail.attachments)

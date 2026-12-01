@@ -512,6 +512,87 @@ function contactFromResolve(data: unknown): { uid: string; name: string } | null
   };
 }
 
+/** Best-effort contact fields when we only know the outbound recipient address. */
+export function extractContactFromOutboundRecipient(input: {
+  email: string;
+  name?: string;
+}): ExtractedEmailContact {
+  const email = String(input.email || '')
+    .trim()
+    .toLowerCase();
+  const hint = String(input.name || '').trim();
+  const localName = nameFromEmailLocal(email);
+  const domainCompany = companyFromEmailDomain(email);
+
+  let firstName = '';
+  let lastName = '';
+  if (hint && looksLikePersonName(hint)) {
+    const parsed = parsePersonName(hint);
+    firstName = parsed.firstName;
+    lastName = parsed.lastName;
+  }
+
+  const displayName = hint || localName || domainCompany || email;
+  return {
+    email,
+    firstName,
+    lastName,
+    displayName,
+    company: domainCompany,
+    phone: null,
+    website: null,
+  };
+}
+
+/**
+ * Ensure a contact exists for an outbound To address (compose, share, agent send).
+ * Creates one when resolve finds no match.
+ */
+export async function ensureContactForOutboundEmail(input: {
+  email: string;
+  name?: string;
+  existingContactUid?: string | null;
+}): Promise<{ ok: true; uid: string; created: boolean } | null> {
+  if (!isContactApiConfigured()) return null;
+
+  const email = String(input.email || '')
+    .trim()
+    .toLowerCase();
+  if (!email.includes('@')) return null;
+
+  if (input.existingContactUid?.trim()) {
+    return { ok: true, uid: input.existingContactUid.trim(), created: false };
+  }
+
+  const extracted = extractContactFromOutboundRecipient({ email, name: input.name });
+  const displayName = preferredContactName(extracted);
+
+  const resolved = await resolveContact({ email, name: displayName });
+  if (resolved.ok) {
+    const hit = contactFromResolve(resolved.data);
+    if (hit) {
+      return { ok: true, uid: hit.uid, created: false };
+    }
+  }
+
+  const created = await createContact({
+    name: displayName,
+    email,
+    company: extracted.company ?? undefined,
+    notes: 'Added automatically from outbound email.',
+  });
+  if (!created.ok) {
+    console.warn('[email] outbound auto-create contact failed', email, created.error);
+    return null;
+  }
+
+  return {
+    ok: true,
+    uid: created.data.uid,
+    created: true,
+  };
+}
+
 export async function ensureContactForMeetingEmail(input: {
   from: string;
   bodyText?: string;

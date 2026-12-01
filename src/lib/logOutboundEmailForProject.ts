@@ -2,7 +2,7 @@
  * Resolve a project to log when sending outbound mail without an explicit job slug.
  */
 
-import { resolveContact } from './contactApi';
+import { ensureContactForOutboundEmail } from './emailContactExtract';
 import { recordProjectOutboundEmail } from './projectOutboundEmail';
 import { storeListWork, storeReadWork } from './workStore';
 
@@ -14,11 +14,12 @@ export async function logOutboundEmailForProject(opts: {
   source: string;
   jobSlug?: string | null;
   contactUid?: string | null;
+  recipientName?: string | null;
   bodyText?: string | null;
   bodyHtml?: string | null;
   threadReferencesSeed?: string | null;
 }): Promise<void> {
-  const toEmail = opts.toEmail.trim();
+  const toEmail = opts.toEmail.trim().toLowerCase();
   if (!toEmail.includes('@')) return;
 
   let jobSlug = opts.jobSlug?.trim() || null;
@@ -35,13 +36,15 @@ export async function logOutboundEmailForProject(opts: {
     }
   }
 
+  if (!contactUid) {
+    const ensured = await ensureContactForOutboundEmail({
+      email: toEmail,
+      name: opts.recipientName?.trim() || undefined,
+    });
+    if (ensured?.ok) contactUid = ensured.uid;
+  }
+
   if (!jobSlug) {
-    if (!contactUid) {
-      const contactRes = await resolveContact({ email: toEmail });
-      if (contactRes.ok) {
-        contactUid = (contactRes.data as { contact?: { uid?: string } }).contact?.uid ?? null;
-      }
-    }
     if (contactUid) {
       const jobs = (await storeListWork({ contact_uid: contactUid })).filter(
         (j) => j.status !== 'archived',
