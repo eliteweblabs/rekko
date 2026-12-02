@@ -4,7 +4,7 @@ Marketing on **`eliteweblabs/levineslaw`** (Astro). Staff OS on Reave (`INSTALL_
 
 ## Apex routing
 
-`levineslaw.com` and `www.levineslaw.com` are custom domains on the **Reave** service (port 8080). That is the only public node. Staff routes are served by Reave. Law-office pages are still rendered by the Astro service and fetched on the private network (`CLIENT_SITE_UPSTREAM`, default `http://levineslaw.railway.internal:4321`). See `src/lib/clientSiteProxy.ts`.
+`levineslaw.com` and `www.levineslaw.com` are custom domains on the **Reave** service (port 8080). That is the only public node. Staff routes and the law-office pages (home, practice areas, about, contact, testimonials, podcast, terms, privacy) are rendered by Reave from `config/sites/levineslaw-content.json`. Blog posts, videos, writers, and `/api/contact` are still fetched from the Astro service on the private network (`CLIENT_SITE_UPSTREAM`, default `http://levineslaw.railway.internal:4321`). See `src/lib/clientSiteProxy.ts`.
 
 Do not put the apex custom domain on the Astro service. Railway routes `Host: levineslaw.com` to whichever service owns it, so a public redirect between the two services loops.
 

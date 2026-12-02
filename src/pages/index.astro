@@ -16,12 +16,16 @@ import { BARBERS_EDGE, getBarbersEdgeBarber } from "../lib/barbersEdge";
 import { getSiteContent, resolveHomepageTemplate } from "../lib/siteContent";
 import { isReaveMarketingHost, resolvePublicHost } from "../lib/requestHost";
 import { serverEnv } from "../lib/serverEnv";
+import { installConfigSlug } from "../lib/installConfig";
+import LawHome from "../components/levineslaw/LawHome.astro";
 
 export const prerender = false;
 
+const isLevinesLaw = installConfigSlug() === "levineslaw";
+
 /** Dedicated barber/marketing site on another Railway service — send `/` there, keep `/admin` on this app. */
 const clientWebsite = serverEnv("PUBLIC_CLIENT_WEBSITE_URL")?.trim();
-if (clientWebsite) {
+if (!isLevinesLaw && clientWebsite) {
   try {
     const target = new URL(clientWebsite);
     if (target.protocol === "https:" || target.protocol === "http:") {
@@ -35,7 +39,7 @@ if (clientWebsite) {
 const requestHost = resolvePublicHost(Astro.request);
 const siteContent = getSiteContent();
 const homepageTemplate = resolveHomepageTemplate(siteContent, { requestHost });
-const isLogin = homepageTemplate === "login";
+const isLogin = !isLevinesLaw && homepageTemplate === "login";
 if (isLogin) {
   let signedInUserId: string | null = null;
   try {
@@ -57,7 +61,9 @@ const isReaveGrandOpening =
 ---
 
 {
-  isReaveGrandOpening ? (
+  isLevinesLaw ? (
+    <LawHome />
+  ) : isReaveGrandOpening ? (
     <GrandOpeningPage />
   ) : isLogin ? (
     <HomeLoginPage />

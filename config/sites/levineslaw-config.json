@@ -1,0 +1,45 @@
+{
+  "key": "levineslaw",
+  "pages": [
+    "/",
+    "/practice-areas",
+    "/personal-bankruptcy",
+    "/tax-relief",
+    "/foreclosure",
+    "/wage-garnishment",
+    "/attorney-profile/barry-r-levine-esq",
+    "/client-testimonials",
+    "/podcast-episodes",
+    "/contact-us",
+    "/thank-you",
+    "/terms-of-use",
+    "/privacy-policy",
+    "/card",
+    "/blogs",
+    "/videos"
+  ],
+  "nav": {
+    "links": [
+      { "href": "/", "label": "Home" },
+      { "href": "/attorney-profile/barry-r-levine-esq/", "label": "About" },
+      { "href": "/practice-areas/", "label": "Practice Areas" },
+      { "href": "/client-testimonials/", "label": "Testimonials" },
+      { "href": "/videos/", "label": "Videos" },
+      { "href": "/podcast-episodes/", "label": "Podcast" },
+      { "href": "/blogs/", "label": "Blog" },
+      { "href": "/contact-us/", "label": "Contact" }
+    ],
+    "groups": [],
+    "showDemoCta": false,
+    "showSignIn": true
+  },
+  "homepage": {
+    "heroHeadlineHtml": "Providing Clear Solutions For Your Financial Confusion For Forty-Five Years!",
+    "showHeroDemo": false,
+    "showDialogue": false,
+    "showIntegrations": false,
+    "showFeatures": false,
+    "showContact": true,
+    "showLegalLinks": true
+  }
+}

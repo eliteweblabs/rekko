@@ -1,0 +1,33 @@
+---
+import LevinesLawLayout from "../layouts/LevinesLawLayout.astro";
+import PageHero from "../components/levineslaw/PageHero.astro";
+import { levinesLawContent } from "../lib/levinesLawContent";
+import { installConfigSlug } from "../lib/installConfig";
+if (installConfigSlug() !== "levineslaw") {
+  return new Response("Not found", { status: 404 });
+}
+
+
+export const prerender = false;
+
+const { site, testimonials } = levinesLawContent();
+---
+
+<LevinesLawLayout title={`Client Testimonials · ${site.name}`} path="/client-testimonials/">
+  <main>
+    <PageHero title="Client Testimonials" kicker="5 Star Reviews" />
+    <section class="mx-auto max-w-6xl px-4 py-16">
+      <div class="grid gap-5 md:grid-cols-2">
+        {
+          testimonials.map((item) => (
+            <figure class="border border-plum/15 bg-wash p-6">
+              <blockquote class="leading-relaxed">“{item.quote}”</blockquote>
+              <figcaption class="mt-4 text-[12px] font-semibold uppercase tracking-[0.12em] text-plum">{item.name}</figcaption>
+            </figure>
+          ))
+        }
+      </div>
+      <a class="cta-gold mt-10 inline-block px-6 py-3 text-[12px]" href="/contact-us/">Request A Case Evaluation</a>
+    </section>
+  </main>
+</LevinesLawLayout>

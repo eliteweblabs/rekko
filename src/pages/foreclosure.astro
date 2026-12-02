@@ -1,0 +1,36 @@
+---
+import LevinesLawLayout from "../layouts/LevinesLawLayout.astro";
+import PageHero from "../components/levineslaw/PageHero.astro";
+import CaseEvaluationForm from "../components/levineslaw/CaseEvaluationForm.astro";
+import { levinesLawContent } from "../lib/levinesLawContent";
+import { installConfigSlug } from "../lib/installConfig";
+if (installConfigSlug() !== "levineslaw") {
+  return new Response("Not found", { status: 404 });
+}
+
+
+export const prerender = false;
+
+const { site, foreclosure } = levinesLawContent();
+---
+
+<LevinesLawLayout title={`${foreclosure.title} · ${site.name}`} path="/foreclosure/">
+  <main>
+    <PageHero title={foreclosure.title} kicker="Practice Areas" />
+    <section class="mx-auto grid max-w-6xl gap-10 px-4 py-16 lg:grid-cols-[1fr_22rem]">
+      <article class="prose-legal">
+        {
+          foreclosure.faqs.map((faq) => (
+            <>
+              <h2>{faq.q}</h2>
+              {faq.a.map((p) => <p>{p}</p>)}
+            </>
+          ))
+        }
+      </article>
+      <aside class="border border-plum/15 bg-wash p-6 self-start">
+        <CaseEvaluationForm />
+      </aside>
+    </section>
+  </main>
+</LevinesLawLayout>

@@ -33,7 +33,7 @@ import { applyPublicHtmlEdgeCache } from "./lib/edgeCacheHeaders";
 import "./lib/processDrain";
 // Start calendar reminder polling on boot — do not rely on dashboard traffic alone.
 import { ensureCalendarReminderScheduler } from "./lib/calendarReminderScheduler";
-import { proxyToClientSite, shouldProxyToClientSite } from "./lib/clientSiteProxy";
+import { levinesLawLegacyRedirect, proxyToClientSite, shouldProxyToClientSite } from "./lib/clientSiteProxy";
 
 ensureCalendarReminderScheduler();
 
@@ -431,6 +431,11 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
   }
   if (isClerkFrontendProxyPath(pathname)) {
     return applySecurityHeaders(await proxyClerkFrontendApi(context.request));
+  }
+  const lawLegacy = levinesLawLegacyRedirect(pathname);
+  if (lawLegacy) {
+    const target = new URL(lawLegacy, context.request.url);
+    return applySecurityHeaders(permanentRedirectResponse(context.request, target.toString()));
   }
   if (shouldProxyToClientSite(pathname)) {
     return proxyToClientSite(context.request);

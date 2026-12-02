@@ -1,0 +1,30 @@
+---
+import LevinesLawLayout from "../layouts/LevinesLawLayout.astro";
+import PageHero from "../components/levineslaw/PageHero.astro";
+import { levinesLawContent } from "../lib/levinesLawContent";
+import { installConfigSlug } from "../lib/installConfig";
+if (installConfigSlug() !== "levineslaw") {
+  return new Response("Not found", { status: 404 });
+}
+
+
+export const prerender = false;
+
+const site = levinesLawContent().site;
+---
+
+<LevinesLawLayout title={`Thank You · ${site.name}`} path="/thank-you/">
+  <main>
+    <PageHero title="Thank You" kicker="Message received" />
+    <section class="prose-legal mx-auto max-w-2xl px-4 py-16 text-center">
+      <p class="text-lg">Thank you for contacting The Law Office of Barry R. Levine.</p>
+      <p class="mt-4 text-muted">We will review your message and be in touch as soon as possible.</p>
+      <p class="mt-8">
+        <a class="cta-gold inline-block px-6 py-3 text-[12px]" href={`tel:${site.phoneTel}`}>Call {site.phone}</a>
+      </p>
+      <p class="mt-6">
+        <a href="/">Return to home</a>
+      </p>
+    </section>
+  </main>
+</LevinesLawLayout>

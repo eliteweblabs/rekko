@@ -1,0 +1,51 @@
+---
+import LevinesLawLayout from "../../layouts/LevinesLawLayout.astro";
+import PageHero from "../../components/levineslaw/PageHero.astro";
+import { levinesLawContent } from "../../lib/levinesLawContent";
+import { installConfigSlug } from "../../lib/installConfig";
+if (installConfigSlug() !== "levineslaw") {
+  return new Response("Not found", { status: 404 });
+}
+
+
+export const prerender = false;
+
+const { site, about, testimonials } = levinesLawContent();
+---
+
+<LevinesLawLayout title={`About ${about.title} · ${site.name}`} description={about.intro[0]} path="/attorney-profile/barry-r-levine-esq/">
+  <main>
+    <PageHero kicker="About Attorney" title={about.title} />
+    <section class="mx-auto grid max-w-6xl gap-10 px-4 py-16 md:grid-cols-[18rem_1fr]">
+      <img src="/images/barry-levine.png" alt="Attorney Barry R. Levine" width="480" height="480" class="w-full object-cover" />
+      <div class="prose-legal">
+        <h2 class="!mt-0">About Barry R. Levine</h2>
+        {about.intro.map((p) => <p>{p}</p>)}
+        <h3>Education</h3>
+        <ul>{about.education.map((item) => <li>{item}</li>)}</ul>
+        <h3>Current Employment Position</h3>
+        <p>{about.position}</p>
+        <h3>Practice Areas</h3>
+        <ul>{about.areas.map((item) => <li>{item}</li>)}</ul>
+        <h3>Bar Admissions</h3>
+        <ul>{about.admissions.map((item) => <li>{item}</li>)}</ul>
+      </div>
+    </section>
+    <section class="bg-wash">
+      <div class="mx-auto max-w-6xl px-4 py-16">
+        <h2 class="font-serif text-3xl font-bold text-plum-deep">What Clients Say</h2>
+        <div class="mt-8 grid gap-5 md:grid-cols-2">
+          {
+            testimonials.slice(0, 2).map((item) => (
+              <figure class="border border-plum/15 bg-white p-6">
+                <blockquote class="leading-relaxed">“{item.quote}”</blockquote>
+                <figcaption class="mt-4 text-[12px] font-semibold uppercase tracking-[0.12em] text-plum">{item.name}</figcaption>
+              </figure>
+            ))
+          }
+        </div>
+        <a class="cta-gold mt-8 inline-block px-6 py-3 text-[12px]" href="/contact-us/">Get Help Now</a>
+      </div>
+    </section>
+  </main>
+</LevinesLawLayout>

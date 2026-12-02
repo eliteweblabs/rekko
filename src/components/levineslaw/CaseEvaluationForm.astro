@@ -1,0 +1,66 @@
+---
+import { levinesLawContent } from "../../lib/levinesLawContent";
+
+interface Props {
+  heading?: string;
+}
+const site = levinesLawContent().site;
+const heading = Astro.props.heading ?? "Request A Case Evaluation";
+---
+
+<form class="grid gap-4" action="/api/contact/" method="post" data-contact-form>
+  <h2 class="font-serif text-2xl font-bold text-plum-deep">{heading}</h2>
+  <p class="text-sm text-muted">
+    Or call <a class="font-semibold text-plum" href={`tel:${site.phoneTel}`}>{site.phone}</a> for a personalized case evaluation.
+  </p>
+  <label class="grid gap-1 text-sm font-semibold">
+    Name
+    <input class="border border-plum/20 bg-white px-3 py-2.5 font-normal" type="text" name="name" required autocomplete="name" />
+  </label>
+  <label class="grid gap-1 text-sm font-semibold">
+    Email
+    <input class="border border-plum/20 bg-white px-3 py-2.5 font-normal" type="email" name="email" required autocomplete="email" />
+  </label>
+  <label class="grid gap-1 text-sm font-semibold">
+    Phone
+    <input class="border border-plum/20 bg-white px-3 py-2.5 font-normal" type="tel" name="phone" required autocomplete="tel" />
+  </label>
+  <label class="grid gap-1 text-sm font-semibold">
+    I Need Help With
+    <select class="border border-plum/20 bg-white px-3 py-2.5 font-normal" name="matter" required>
+      <option value="">I need help with</option>
+      {site.matters.map((matter) => <option value={matter}>{matter}</option>)}
+    </select>
+  </label>
+  <label class="grid gap-1 text-sm font-semibold">
+    How Can We Help You?
+    <textarea class="min-h-28 border border-plum/20 bg-white px-3 py-2.5 font-normal" name="message" required></textarea>
+  </label>
+  <button class="cta-gold px-6 py-3 text-[12px]" type="submit">Get Help Now</button>
+  <p class="hidden text-sm font-semibold text-plum" data-form-status></p>
+</form>
+
+<script>
+  const form = document.querySelector("[data-contact-form]");
+  if (form instanceof HTMLFormElement) {
+    const status = form.querySelector("[data-form-status]");
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!(status instanceof HTMLElement)) return;
+      status.classList.remove("hidden");
+      status.textContent = "Sending…";
+      const body = new FormData(form);
+      try {
+        const res = await fetch("/api/contact/", { method: "POST", body });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          status.textContent = data.error || "Please check the form and try again.";
+          return;
+        }
+        window.location.assign("/thank-you/");
+      } catch {
+        status.textContent = "We could not send the form. Please call (978) 922-8440.";
+      }
+    });
+  }
+</script>

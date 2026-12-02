@@ -1,0 +1,44 @@
+---
+import LevinesLawLayout from "../layouts/LevinesLawLayout.astro";
+import PageHero from "../components/levineslaw/PageHero.astro";
+import CaseEvaluationForm from "../components/levineslaw/CaseEvaluationForm.astro";
+import { levinesLawContent } from "../lib/levinesLawContent";
+import { installConfigSlug } from "../lib/installConfig";
+if (installConfigSlug() !== "levineslaw") {
+  return new Response("Not found", { status: 404 });
+}
+
+
+export const prerender = false;
+
+const { site, taxRelief } = levinesLawContent();
+---
+
+<LevinesLawLayout title={`${taxRelief.title} · ${site.name}`} path="/tax-relief/">
+  <main>
+    <PageHero title={taxRelief.title} kicker="Practice Areas" />
+    <section class="mx-auto grid max-w-6xl gap-10 px-4 py-16 lg:grid-cols-[1fr_22rem]">
+      <article class="prose-legal">
+        {taxRelief.intro.map((p) => <p>{p}</p>)}
+        <h2>{taxRelief.strugglingTitle}</h2>
+        <ul>{taxRelief.strugglingItems.map((item) => <li>{item}</li>)}</ul>
+        <p>{taxRelief.strugglingCta}</p>
+        <h2>{taxRelief.solutionsTitle}</h2>
+        {taxRelief.solutionsIntro.map((p) => <p>{p}</p>)}
+        <h3>{taxRelief.offerTitle}</h3>
+        {taxRelief.offer.map((p) => <p>{p}</p>)}
+        <h3>{taxRelief.installmentTitle}</h3>
+        {taxRelief.installment.map((p) => <p>{p}</p>)}
+        <h3>{taxRelief.penaltyTitle}</h3>
+        {taxRelief.penalty.map((p) => <p>{p}</p>)}
+        <h2>{taxRelief.lawyersTitle}</h2>
+        {taxRelief.lawyers.map((p) => <p>{p}</p>)}
+        <h2>{taxRelief.closeTitle}</h2>
+        <p>{taxRelief.close}</p>
+      </article>
+      <aside class="border border-plum/15 bg-wash p-6 self-start">
+        <CaseEvaluationForm />
+      </aside>
+    </section>
+  </main>
+</LevinesLawLayout>

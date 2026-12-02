@@ -1,0 +1,143 @@
+---
+import LevinesLawLayout from "../../layouts/LevinesLawLayout.astro";
+import CaseEvaluationForm from "./CaseEvaluationForm.astro";
+import OfficeAddressLink from "./OfficeAddressLink.astro";
+import {
+  formatLawPostDate,
+  levinesLawContent,
+  listLevinesLawPosts,
+} from "../../lib/levinesLawContent";
+
+const { site, barryQuote, books, hero, practiceAreas, testimonials, welcome, whyFile } = levinesLawContent();
+const posts = listLevinesLawPosts(3);
+---
+
+<LevinesLawLayout title={`${site.name} · Beverly, MA Bankruptcy Attorney`} path="/">
+  <main>
+    <section class="relative overflow-hidden bg-plum-deep text-white">
+      <div class="scales-watermark" aria-hidden="true"></div>
+      <div class="relative mx-auto max-w-6xl px-4 py-16 md:py-24">
+        <h1 class="font-serif max-w-3xl text-3xl font-bold leading-tight md:text-5xl">{hero.headline}</h1>
+        <a class="cta-gold mt-8 inline-block px-6 py-3 text-[12px]" href="/contact-us/">Request A Case Evaluation</a>
+      </div>
+    </section>
+
+    <section class="bg-wash">
+      <div class="mx-auto max-w-4xl px-4 py-14 text-center">
+        <p class="text-[12px] font-semibold uppercase tracking-[0.18em] text-plum">{barryQuote.eyebrow}</p>
+        <blockquote class="font-serif mt-4 text-xl leading-relaxed text-plum-deep md:text-2xl">
+          “{barryQuote.text}”
+        </blockquote>
+      </div>
+    </section>
+
+    <section class="mx-auto grid max-w-6xl gap-10 px-4 py-16 md:grid-cols-[1.2fr_0.8fr]">
+      <div class="prose-legal">
+        <h2 class="font-serif !mt-0 text-3xl">{welcome.title}</h2>
+        {welcome.paragraphs.map((p) => <p>{p}</p>)}
+        <h3>{welcome.covidTitle}</h3>
+        <p>{welcome.covid}</p>
+        <h3>{welcome.foreclosureTitle}</h3>
+        <p>{welcome.foreclosure}</p>
+      </div>
+      <aside class="space-y-4">
+        <img src="/images/barry-levine.png" alt="Attorney Barry R. Levine" width="480" height="480" class="w-full object-cover" />
+        {
+          books.map((book) => (
+            <a class="flex items-center gap-3 border border-plum/15 bg-wash p-3 hover:border-gold" href={book.href}>
+              <img src={book.image} alt="" width="72" height="96" class="h-20 w-14 object-cover" />
+              <span>
+                <span class="block font-serif font-bold text-plum-deep">{book.title}</span>
+                <span class="text-sm text-plum">Learn more</span>
+              </span>
+            </a>
+          ))
+        }
+      </aside>
+    </section>
+
+    <section class="bg-plum text-white">
+      <div class="mx-auto max-w-6xl px-4 py-16">
+        <h2 class="font-serif text-3xl font-bold">Our Practice Areas</h2>
+        <div class="mt-8 grid gap-4 sm:grid-cols-2">
+          {
+            practiceAreas.map((area) => (
+              <a class="border border-white/15 bg-plum-deep/50 p-6 hover:border-gold" href={area.href}>
+                <h3 class="font-serif text-xl font-bold text-gold">{area.title}</h3>
+                <p class="mt-2 text-sm leading-relaxed text-white/85">{area.blurb}</p>
+              </a>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="bg-wash">
+      <div class="mx-auto grid max-w-6xl gap-10 px-4 py-16 lg:grid-cols-[1fr_22rem]">
+        <div class="prose-legal">
+          <h2 class="font-serif !mt-0 text-3xl">{whyFile.title}</h2>
+          {whyFile.paragraphs.map((p) => <p>{p}</p>)}
+        </div>
+        <div class="border border-plum/15 bg-white p-6">
+          <CaseEvaluationForm />
+        </div>
+      </div>
+    </section>
+
+    <section class="mx-auto max-w-6xl px-4 py-16">
+      <div class="flex items-end justify-between gap-4">
+        <h2 class="font-serif text-3xl font-bold text-plum-deep">Client Testimonials</h2>
+        <a class="text-[12px] font-semibold uppercase tracking-[0.14em] text-plum" href="/client-testimonials/">Read More</a>
+      </div>
+      <div class="mt-8 grid gap-5 md:grid-cols-3">
+        {
+          testimonials.slice(0, 6).map((item) => (
+            <figure class="border border-plum/15 bg-wash p-5">
+              <blockquote class="text-sm leading-relaxed">“{item.quote}”</blockquote>
+              <figcaption class="mt-4 text-[12px] font-semibold uppercase tracking-[0.12em] text-plum">{item.name}</figcaption>
+            </figure>
+          ))
+        }
+      </div>
+    </section>
+
+    <section class="bg-wash">
+      <div class="mx-auto max-w-6xl px-4 py-16">
+        <div class="flex items-end justify-between gap-4">
+          <h2 class="font-serif text-3xl font-bold text-plum-deep">From The Blog</h2>
+          <a class="text-[12px] font-semibold uppercase tracking-[0.14em] text-plum" href="/blogs/">See All</a>
+        </div>
+        <div class="mt-8 grid gap-5 md:grid-cols-3">
+          {
+            posts.map((post) => (
+              <a class="border border-plum/15 bg-white p-5 hover:border-gold" href={`/${post.slug}/`}>
+                <p class="text-[12px] uppercase tracking-[0.12em] text-muted">{formatLawPostDate(post.date)}</p>
+                <h3 class="font-serif mt-2 text-xl font-bold text-plum-deep">{post.title}</h3>
+                <p class="mt-2 line-clamp-4 text-sm text-muted">{post.excerpt}</p>
+              </a>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+
+    <section id="map" class="bg-plum-deep">
+      <div class="mx-auto max-w-6xl px-4 py-12">
+        <div class="mb-6 flex flex-wrap items-end justify-between gap-4 text-white">
+          <div>
+            <h2 class="font-serif text-3xl font-bold">Get Directions</h2>
+            <OfficeAddressLink class="mt-2 block text-white/80 underline-offset-2 hover:text-gold hover:underline" />
+          </div>
+          <a class="cta-gold px-5 py-3 text-[12px]" href={site.mapsOpenUrl}>Open Map</a>
+        </div>
+        <iframe
+          title="Office location map"
+          src={site.mapsEmbed}
+          class="h-[22rem] w-full border-0"
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+        ></iframe>
+      </div>
+    </section>
+  </main>
+</LevinesLawLayout>

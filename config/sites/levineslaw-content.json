@@ -1,0 +1,504 @@
+{
+  "site": {
+    "name": "The Law Office of Barry R. Levine",
+    "shortName": "Barry R. Levine",
+    "scriptLine": "The Law Office of",
+    "attorney": "Barry R. Levine",
+    "tagline": "Providing Clear Solutions For Your Financial Confusion For Forty-Five Years!",
+    "description": "Beverly, Massachusetts bankruptcy, tax relief, foreclosure, and wage garnishment attorney Barry R. Levine. Call (978) 922-8440 for a personalized case evaluation.",
+    "url": "https://levineslaw.com",
+    "phone": "(978) 922-8440",
+    "phoneTel": "+19789228440",
+    "callCta": "Call us now for a personalized case evaluation",
+    "addressLines": [
+      "100 Cummings Center",
+      "Suite 327G",
+      "Beverly, MA 01915"
+    ],
+    "addressOneLine": "100 Cummings Center, Suite 327G, Beverly, MA 01915",
+    "mapsOpenUrl": "geo:0,0?q=100%20Cummings%20Center%2C%20Suite%20327G%2C%20Beverly%2C%20MA%2001915",
+    "mapsQuery": "100 Cummings Center Suite 327G Beverly MA 01915",
+    "mapsUrl": "https://www.google.com/maps/search/?api=1&query=100+Cummings+Center+Suite+327G+Beverly+MA+01915",
+    "mapsEmbed": "https://maps.google.com/maps?q=100%20Cummings%20Center%20Suite%20327G%20Beverly%20MA%2001915&z=16&output=embed",
+    "social": {
+      "facebook": "https://www.facebook.com/barrylevine336",
+      "linkedin": "https://www.linkedin.com/in/barry-levine-6aa32a9",
+      "youtube": "https://www.youtube.com/@barrylevine336"
+    },
+    "facebookFallback": "https://www.facebook.com/pages/category/Lawyer---Law-Firm/Law-Office-of-Barry-R-Levine-1827153800839500/",
+    "nav": [
+      {
+        "href": "/",
+        "label": "Home"
+      },
+      {
+        "href": "/attorney-profile/barry-r-levine-esq/",
+        "label": "About"
+      },
+      {
+        "href": "/practice-areas/",
+        "label": "Practice Areas",
+        "children": [
+          {
+            "href": "/personal-bankruptcy/",
+            "label": "Personal Bankruptcy"
+          },
+          {
+            "href": "/tax-relief/",
+            "label": "Tax Relief"
+          },
+          {
+            "href": "/foreclosure/",
+            "label": "Foreclosure"
+          },
+          {
+            "href": "/wage-garnishment/",
+            "label": "Wage Garnishment"
+          }
+        ]
+      },
+      {
+        "href": "/client-testimonials/",
+        "label": "Testimonials"
+      },
+      {
+        "href": "/videos/",
+        "label": "Videos"
+      },
+      {
+        "href": "/podcast-episodes/",
+        "label": "Podcast"
+      },
+      {
+        "href": "/blogs/",
+        "label": "Blog"
+      },
+      {
+        "href": "/contact-us/",
+        "label": "Contact"
+      }
+    ],
+    "matters": [
+      "Personal Bankruptcy",
+      "Tax Relief",
+      "Foreclosure",
+      "Wage Garnishment"
+    ]
+  },
+  "about": {
+    "title": "Barry R. Levine, Esq.",
+    "intro": [
+      "Mr. Levine is a graduate of New England Law | Boston (formerly the New England School of Law). Mr. Levine has acted as outside counsel to a number of small businesses in a variety of endeavors along with individuals experiencing financial difficulties. He is experienced in corporate work, the drafting of legal agreements and real estate transactions.",
+      "Over the course of his legal career, Mr. Levine has represented hundreds of individuals. He has successfully shepherded them through their difficult financial times and enjoyed getting them back on the road to financial well-being.",
+      "If there is one thing of significance that Mr. Levine has learned in his years of practice, it is that preparing for the bad times in advance is a better course to take than waiting until it hits the fan. When you turn to our legal team, you can depend on us to move quickly to find the legal solutions that work best for you. We will use the law to stop creditor harassment and lessen your debt burden."
+    ],
+    "education": [
+      "New England Law | Boston – formerly known as New England School of Law, J.D.",
+      "Binghamton University – formerly known as SUNY Binghamton, B.A."
+    ],
+    "position": "Sole Practitioner",
+    "areas": [
+      "Personal Bankruptcy",
+      "Tax Relief",
+      "Foreclosure",
+      "Asset Seizure",
+      "Wage Garnishment"
+    ],
+    "admissions": [
+      "Massachusetts, 1980",
+      "U.S. District Court District of Massachusetts, 1980",
+      "U.S. Supreme Court, 1985"
+    ]
+  },
+  "barryQuote": {
+    "eyebrow": "Attorney Barry Levine Says",
+    "text": "Even if you’re facing bankruptcy and even though it may seem so, it’s not the end of the world, and your life will not be destroyed. It is also my intention to address the information overload available on the Internet and clarify the many misconceptions about bankruptcy. A thorough understanding of the available options is the first step toward finding a resolution."
+  },
+  "books": [
+    {
+      "title": "Personal Bankruptcy Through The Looking Glass",
+      "href": "/podcast-episodes/",
+      "image": "/images/book-looking-glass.jpg"
+    },
+    {
+      "title": "Have Your Business Travel The Route That Best For You",
+      "href": "/practice-areas/",
+      "image": "/images/book-business.jpg"
+    }
+  ],
+  "foreclosure": {
+    "title": "Foreclosure",
+    "faqs": [
+      {
+        "q": "What Can Someone Expect In Regards To Foreclosures In 2021?",
+        "a": [
+          "From what I know, they are starting up again. There’s not much you can do aside from trying to cut a deal with the bank or file a bankruptcy if you have to."
+        ]
+      },
+      {
+        "q": "How Much Time Does Someone Have To Answer A Foreclosure Notice?",
+        "a": [
+          "It depends on where the process is, if they are starting fresh, it can take some time. A foreclosure sale is not something that occurs immediately. The day before the sale date is usually the targeted filing date to stop the foreclosure sale."
+        ]
+      },
+      {
+        "q": "Will I Have Any Chance To Save My Home Once A Lender Begins Foreclosure Proceedings?",
+        "a": [
+          "It all depends on the lender, your cash flow, the arrears, and what you intend to do. When faced with foreclosure, some people decide it’s time to sell the house, which is a viable option. Everything is a matter of time. If the foreclosing lender will give you the time to accomplish that, then anything is possible. It depends on what their intentions are."
+        ]
+      },
+      {
+        "q": "Can I Still Save My Home If I Have Stopped Making Payments On My Mortgage?",
+        "a": [
+          "Absolutely. It’s a matter of if you go into a mortgage modification, which I don’t get involved with, where they consider doing something on your payments, but very often, people don’t get approved for it or you submit the same forms over and over again. When that client comes into Chapter 13, he will have to pay his mortgage arrears, which, let’s say is $22,000, and, at the same time, make his current mortgage payments following the filing. So it is possible. Many Chapter 13s I file are because debtors have run into mortgage arrears, can’t do a mortgage modification, or the bank won’t cut some deal with them. So, they are forced into Chapter 13 and now can pay their mortgage arrears over 60 months."
+        ]
+      },
+      {
+        "q": "Is Bankruptcy An Effective Foreclosure Defense?",
+        "a": [
+          "Absolutely. The filing of bankruptcy through an automatic stay stops a foreclosure in its tracks. The only time it’s not automatic is if you are a serial filer. I once had a client who was a very frequent filer, and this goes back a very long time. The first time I encountered this guy was when I had parked my sailboat across from his 60-foot yacht. That was up in Gloucester in his Marina, but he lost it all, and he was losing his house, and first I filed a Chapter 7 for him and then for his wife. They both took advantage of the automatic stay, delaying it, and then I filed a Chapter 13 for him, which got dismissed. I filed a Chapter 13 for her, which ultimately got denied as well. At that point in time, there was no more filing that I was going to do.",
+          "I was done, and eventually, the creditor had somebody standing by in the bankruptcy court for when he would come down to file his case. The court ultimately entered a permanent voiding of the automatic stay, and they eventually moved him out with a Deputy Sherriff.",
+          "If you file a Chapter 13, it’s your right to dismiss it. The second time you file a Chapter 13, if you are filing it to stop a foreclosure, the stay is only in effect for 30 days, and you have to request the court to extend the automatic stay within the 30 days. A client came to consult with me. He had an attorney, and the attorney filed for him his 3rd Chapter 13 within the year. We learned that the third time, an automatic stay does not go into effect if you file a Chapter 13, and the attorney should have filed a Chapter 7, which doesn’t have that limitation. But the automatic stay is probably the best unless you can get some forbearance agreement entered into the bank. A forbearance agreement is an agreement with the bank on which you agree to complete terms in a certain amount of time. I’m going to refinance, I’m going to sell, I’m going to catch you up, and in the meantime, I’m going to pay you X number of dollars a month, and please forbear from foreclosing for whatever time.",
+          "For more information on Foreclosure Proceedings In The Year 2021, an initial consultation is your best next step. Get the information and legal answers you’re seeking by calling (978) 922-8440 today."
+        ]
+      }
+    ]
+  },
+  "hero": {
+    "headline": "Providing Clear Solutions For Your Financial Confusion For Forty-Five Years!"
+  },
+  "personalBankruptcy": {
+    "title": "Personal Bankruptcy",
+    "faqs": [
+      {
+        "q": "How many different chapters of bankruptcy are available in Massachusetts and how do I know which one to file?",
+        "a": [
+          "There are four types, known as chapters, of bankruptcy. They all have the same goal: relieving troublesome debt for individuals and businesses that have become overwhelmed. The number of options that are available for people and businesses who feel that they may need to file bankruptcy can be difficult to understand and should be thoroughly explained to you by your Beverly, MA bankruptcy lawyer.",
+          "The chapters of bankruptcy and their primary focuses are as follows:",
+          "Chapter 7 Bankruptcy: debt liquidation bankruptcy. The most familiar type of bankruptcy, in a Chapter 7 you will be expected to give up all your property with the exception of specific exemptions. If you would like to maximize the property you are able to retain ownership of, working closely with an experienced bankruptcy 7 lawyer in Beverly, MA is your best bet.",
+          "Chapter 11 Bankruptcy: commercial bankruptcy. Chapter 11 bankruptcy is used almost entirely by companies rather than individual people. It is not impossible, however, for a person with a very large amount of debt to file a Chapter 11. If you are of the belief that you may be eligible for a Chapter 11 bankruptcy, do not wait to contact a bankruptcy 11 lawyer.",
+          "Chapter 12 Bankruptcy: family farmer bankruptcy. The requirements for a Chapter 12 bankruptcy are strict and limited to those who qualify as family farmers. Always search for a highly skilled bankruptcy lawyer before attempting a Chapter 12.",
+          "Chapter 13 Bankruptcy: debt reorganization bankruptcy. In a Chapter 13, your Beverly, bankruptcy 13 lawyer would be expected to get the court to approve your repayment plan for your outstanding debts, which should be sustainable for you at your current income level.",
+          "Most bankruptcies that are filed by individuals and couples are Chapter 7 and Chapter 13 bankruptcies. Regardless of which type of bankruptcy you are planning to file, it is of the utmost importance to consult a reputable bankruptcy lawyer in Beverly, MA."
+        ]
+      },
+      {
+        "q": "Will filing bankruptcy end creditor harassment?",
+        "a": [
+          "Bankruptcy does end creditor harassment. You will be granted an automatic stay the very moment your bankruptcy is filed. You will not have to appear in court to ask for it; it is automatic and creditors are required to obey it. Your automatic stay will stop their phone calls and letters; there will be no more constant harassment. The automatic stay puts you in control of your debt. If any creditor contacts you within a few days of bankruptcy filing, give them your bankruptcy case number. The automatic stay covers:"
+        ]
+      }
+    ],
+    "stayCovers": [
+      "Garnishments",
+      "Debt collection lawsuits",
+      "Repossession",
+      "Foreclosure",
+      "Eviction",
+      "Utility shutoffs",
+      "Loss of driver’s license as an uninsured motorist",
+      "Collection on overpayment of public benefits"
+    ],
+    "chapter11": {
+      "title": "What Is A Chapter 11 Bankruptcy?",
+      "paragraphs": [
+        "Chapter 11 is a provision of the bankruptcy code that allows individuals, corporations, LLCs, and partnerships to reorganize their debts when they are having financial problems. What a Chapter 11 allows them to do is to keep operating, and in so doing, get a sense of whether the business can survive financially. There is no free ride in a Chapter 11; the debtor needs to be able to maintain its ongoing expenses while simultaneously being able to propose a plan that will repay its creditors. The ultimate goal of a Chapter 11 is for the debtor to propose a plan of reorganization which provides for the manner in which its creditors will get paid, and a disclosure statement that addresses how they got to where they are and how they plan to get out of it along with financial information sufficient to allow the debtor’s creditors to determine if the debtor’s plan is viable."
+      ]
+    }
+  },
+  "podcast": {
+    "title": "Podcast Episodes",
+    "intro": "Guest appearance, bankruptcy topics, and practical tips. Click through to listen on YouTube or open the full episode page.",
+    "episodes": [
+      {
+        "title": "Helping People Get Debt Free — Episode 476",
+        "blurb": "Guest appearance, bankruptcy topics, and practical tips.",
+        "href": "https://www.youtube.com/@barrylevine336"
+      },
+      {
+        "title": "Why Bankruptcy Might Be the Smartest Choice You Can Make – Episode 140",
+        "blurb": "Practical discussion of when bankruptcy is the right option.",
+        "href": "https://www.youtube.com/@barrylevine336"
+      }
+    ]
+  },
+  "practiceAreas": [
+    {
+      "href": "/personal-bankruptcy/",
+      "title": "Personal Bankruptcy",
+      "blurb": "Chapter 7, 11, 12, and 13 options for individuals and families in Beverly and across Massachusetts — including the automatic stay that stops creditor harassment."
+    },
+    {
+      "href": "/tax-relief/",
+      "title": "Tax Relief",
+      "blurb": "Offers in compromise, installment agreements, and penalty relief for delinquent taxes, liens, levies, and wage garnishments."
+    },
+    {
+      "href": "/foreclosure/",
+      "title": "Foreclosure",
+      "blurb": "Stopping a foreclosure sale, Chapter 13 arrears plans, forbearance, and what happens after a foreclosure auction."
+    },
+    {
+      "href": "/wage-garnishment/",
+      "title": "Wage Garnishment",
+      "blurb": "How garnishments work in Massachusetts, the limits on what can be taken, and how bankruptcy can stop collection."
+    }
+  ],
+  "privacy": {
+    "title": "Privacy Policy",
+    "paragraphs": [
+      "Your privacy is very important to us. Accordingly, we have developed this Policy in order for you to understand how we collect, use, communicate and disclose and make use of personal information. The following outlines our privacy policy.",
+      "Before or at the time of collecting personal information, we will identify the purposes for which information is being collected.",
+      "We will collect and use of personal information solely with the objective of fulfilling those purposes specified by us and for other compatible purposes, unless we obtain the consent of the individual concerned or as required by law.",
+      "We will only retain personal information as long as necessary for the fulfillment of those purposes.",
+      "We will collect personal information by lawful and fair means and, where appropriate, with the knowledge or consent of the individual concerned.",
+      "Personal data should be relevant to the purposes for which it is to be used, and, to the extent necessary for those purposes, should be accurate, complete, and up-to-date.",
+      "We will protect personal information by reasonable security safeguards against loss or theft, as well as unauthorized access, disclosure, copying, use or modification.",
+      "We will make readily available to customers information about our policies and practices relating to the management of personal information.",
+      "We are committed to conducting our business in accordance with these principles in order to ensure that the confidentiality of personal information is protected and maintained."
+    ]
+  },
+  "taxRelief": {
+    "title": "Experienced Massachusetts Tax Relief Attorney",
+    "intro": [
+      "I have focused my entire 40-year career on helping debtors find financial relief. As an experienced tax attorney, I have saved clients hundreds, even thousands of dollars with my in-depth knowledge of legal codes and tax regulations.",
+      "Following interesting cases by top tax lawyers and writing about financial relief, I keep current on what is happening locally and nationally to best serve my clients in the North Shore area."
+    ],
+    "strugglingTitle": "Are you struggling with tax debt?",
+    "strugglingItems": [
+      "Delinquent taxes",
+      "Back taxes",
+      "Wage garnishments",
+      "Tax liens or levies"
+    ],
+    "strugglingCta": "Contact my office for a free personalized case evaluation. Call (978) 922-8440 today.",
+    "solutionsTitle": "Tax Relief Solutions",
+    "solutionsIntro": [
+      "The best tax relief lawyer will tell you that a thorough understanding of your tax relief options is the best solution for your problems. I work with each client to get a full scope of your tax issues and the effects on your life—then I set to work to find the best solution to meet your needs.",
+      "Below I break down the different options that may suit your tax relief case. To see if you qualify for any of these options, speak with an experienced tax resolution attorney."
+    ],
+    "offerTitle": "Offer in Compromise",
+    "offer": [
+      "An offer in compromise is an option allowing you to settle your tax debt for less than the total balance. To qualify, you must not already have an open bankruptcy proceeding.",
+      "The IRS will consider your circumstances, including your income, expenses, asset equity, and ability to pay.",
+      "Generally, they approve an offer in compromise if the amount offered aligns with the maximum they can expect to collect within a reasonable amount of time.",
+      "The IRS will return your application if you have not filed all required tax returns or made any of the required estimated payments. In such a case, any amount included with the application will be applied to your balance due."
+    ],
+    "installmentTitle": "Installment Agreement",
+    "installment": [
+      "If you owe a significant amount and cannot pay in one lump sum, you may qualify to make incremental tax payments over several months or years with an approved plan. Paying over time can be a more affordable option to meet your tax obligation while avoiding garnishments, levies, and liens.",
+      "There is no guarantee the IRS will approve an installment agreement, but most applications are approved for balances totaling $10,000 or less. With more than $10,000 owed, you may still qualify for an installment agreement, but the IRS will require additional information before approving your request."
+    ],
+    "penaltyTitle": "Penalty Relief",
+    "penalty": [
+      "If you can demonstrate you are unable to meet your tax commitments due to life circumstances that are out of your hands, the IRS may grant penalty relief. To qualify for relief, you must show you have made all efforts to comply with pertinent tax laws.",
+      "Penalty relief does not save you from interest owed. If approved, your interest charge will reflect the reduced amount you owe."
+    ],
+    "lawyersTitle": "What Do the Best Tax Resolution Lawyers Do to Save You Money?",
+    "lawyers": [
+      "A skilled IRS attorney will review your case and establish the best plan of action to mitigate your tax problems. They will communicate with the IRS on your behalf and negotiate tax settlements. If needed, they can also represent you in court.",
+      "When hiring a tax attorney to address your tax issues, verify they have experience handling your particular type of case. To best save you money, a qualified attorney must know the ins and outs of your tax predicament."
+    ],
+    "closeTitle": "Tax Resolutions, Beverly, MA",
+    "close": "Contact The Law Office of Barry R. Levine to schedule a personalized tax relief consultation. I will dig into the details of your case and provide a legal strategy to alleviate the severe tax burden you’re experiencing. Waiting to settle your tax obligations usually only costs you more. Don’t wait, call today."
+  },
+  "terms": {
+    "title": "Terms Of Use",
+    "sections": [
+      {
+        "title": "1. Terms",
+        "paragraphs": [
+          "By accessing this web site, you are agreeing to be bound by these web site Terms and Conditions of Use, all applicable laws and regulations, and agree that you are responsible for compliance with any applicable local laws. If you do not agree with any of these terms, you are prohibited from using or accessing this site. The materials contained in this web site are protected by applicable copyright and trade mark law."
+        ]
+      },
+      {
+        "title": "2. Use License",
+        "paragraphs": [
+          "Permission is granted to temporarily download one copy of the materials (information or software) on The Law Office Of Barry R. Levine web site for personal, non-commercial transitory viewing only. This is the grant of a license, not a transfer of title, and under this license you may not:"
+        ],
+        "bullets": [
+          "modify or copy the materials",
+          "use the materials for any commercial purpose, or for any public display (commercial or non-commercial)",
+          "attempt to decompile or reverse engineer any software contained on The Law Office Of Barry R. Levine web site",
+          "remove any copyright or other proprietary notations from the materials or",
+          "transfer the materials to another person or “mirror” the materials on any other server."
+        ],
+        "after": [
+          "This license shall automatically terminate if you violate any of these restrictions and may be terminated by The Law Office Of Barry R. Levine at any time. Upon terminating your viewing of these materials or upon the termination of this license, you must destroy any downloaded materials in your possession whether in electronic or printed format."
+        ]
+      },
+      {
+        "title": "3. Disclaimer",
+        "paragraphs": [
+          "The materials on The Law Office Of Barry R. Levine web site are provided “as is”. The Law Office Of Barry R. Levine makes no warranties, expressed or implied, and hereby disclaims and negates all other warranties, including without limitation, implied warranties or conditions of merchantability, fitness for a particular purpose, or non-infringement of intellectual property or other violation of rights. Further, The Law Office Of Barry R. Levine does not warrant or make any representations concerning the accuracy, likely results, or reliability of the use of the materials on its Internet web site or otherwise relating to such materials or on any sites linked to this site."
+        ]
+      },
+      {
+        "title": "4. Limitations",
+        "paragraphs": [
+          "In no event shall The Law Office Of Barry R. Levine or its suppliers be liable for any damages (including, without limitation, damages for loss of data or profit, or due to business interruption,) arising out of the use or inability to use the materials on The Law Office Of Barry R. Levine Internet site, even if The Law Office Of Barry R. Levine or a The Law Office Of Barry R. Levine authorized representative has been notified orally or in writing of the possibility of such damage. Because some jurisdictions do not allow limitations on implied warranties, or limitations of liability for consequential or incidental damages, these limitations may not apply to you."
+        ]
+      },
+      {
+        "title": "5. Revisions and Errata",
+        "paragraphs": [
+          "The materials appearing on The Law Office Of Barry R. Levine web site could include technical, typographical, or photographic errors. The Law Office Of Barry R. Levine does not warrant that any of the materials on its web site are accurate, complete, or current. The Law Office Of Barry R. Levine may make changes to the materials contained on its web site at any time without notice. The Law Office Of Barry R. Levine does not, however, make any commitment to update the materials."
+        ]
+      },
+      {
+        "title": "6. Links",
+        "paragraphs": [
+          "The Law Office Of Barry R. Levine has not reviewed all of the sites linked to its Internet web site and is not responsible for the contents of any such linked site. The inclusion of any link does not imply endorsement by The Law Office Of Barry R. Levine of the site. Use of any such linked web site is at the user’s own risk."
+        ]
+      },
+      {
+        "title": "7. Site Terms of Use Modifications",
+        "paragraphs": [
+          "The Law Office Of Barry R. Levine may revise these terms of use for its web site at any time without notice. By using this web site you are agreeing to be bound by the then current version of these Terms and Conditions of Use."
+        ]
+      },
+      {
+        "title": "8. Governing Law",
+        "paragraphs": [
+          "Any claim relating to The Law Office Of Barry R. Levine web site shall be governed by the laws of the State of Massachusetts without regard to its conflict of law provisions."
+        ]
+      }
+    ]
+  },
+  "testimonials": [
+    {
+      "quote": "The first time we met, I called him Mr. Levine. He immediately responded by telling me that Mr. Levine was his father, please call me ‘Barry.’ We hit it off immediately. He is unlike any other lawyer I've ever worked with. Practical. Responsive. Creative. Funny. Entertaining. He gets the job done!",
+      "name": "FB, Beverly."
+    },
+    {
+      "quote": "Barry's tag line says it all: Providing clear solutions for your financial confusion for over 38 years. We were terrified. Bankruptcy! Barry was a calming influence and got us through the process intact. He saved our house. My wife thinks he saved our family. All I know is that I'm glad Barry was on our side.",
+      "name": "MA, Peabody"
+    },
+    {
+      "quote": "We can not say enough about the support and guidance we received from Barry and Kathy during this trying time. Kathy not only worked hard for our best interest she also helped to ground us and explain to us the process. Barry is a one of a kind and certainly knows his stuff. We already have referred to and will continue to refer without question!",
+      "name": "Janice D."
+    },
+    {
+      "quote": "Great experience! Barry and Kathy helped us through a difficult time, walked us through the process and made us feel at ease with what we were going through. Definitely recommend!",
+      "name": "Christina H."
+    },
+    {
+      "quote": "I was having a tough time and going through a divorce and closing my business all while trying to file bankruptcy so I could start over and Barry was the best thing that ever happened to me. I couldnt recommend him more he was really a life saver and was so laid back it actually made me feel better. I wish I could give him more than 5 stars",
+      "name": "Alan T."
+    },
+    {
+      "quote": "Barry and Kathy are the BEST legal team in the area to handle any bankruptcy related cases. I filed with Barry after being served notice to appear in court for an unpaid debt and he and Kathy took care of EVERYTHING. They were quick to answer all of my questions and concerns regarding the actions being taken. I can say that when I started the process I was nervous and confused but after about 20 minutes speaking with Barry I knew I was in good hands and left the office feeling relaxed and confident about my decisions! Additionally, their fee's are extremely reasonable compared to other local attorneys! I would happily recommend going to see Barry and Kathy if you are faced with any financial trouble related to bankruptcy! Barry saved me, and for that I thank you!!!",
+      "name": "Riley F."
+    },
+    {
+      "quote": "(Kathy) and Barry have been so patient with me. Bankruptcy was the worst and most overwhelming experience I could have ever imagined. The only positive experience was choosing Barry and (Kathy) to represent me. I will be forever grateful for your kindness.",
+      "name": "Ellen A."
+    }
+  ],
+  "videos": {
+    "title": "Videos",
+    "intro": "Watch Attorney Barry Levine on YouTube @barrylevine336. Titles below are from the current levineslaw.com video library.",
+    "channel": "https://www.youtube.com/@barrylevine336",
+    "groups": [
+      {
+        "title": "General Videos",
+        "items": [
+          "Law Office of Barry R. Levine, Beverly — Wonderful Five Star Review by Mustafa Yilmaz",
+          "Law Office of Barry R. Levine, Beverly — Outstanding 5 Star Review by Courtney Barsanti Gibbs"
+        ]
+      },
+      {
+        "title": "Personal Bankruptcy",
+        "items": [
+          "Bankruptcy Through the Looking Glass — Episode 6",
+          "Bankruptcy Through the Looking Glass — Episode 5",
+          "Bankruptcy Through the Looking Glass — Episode 4",
+          "Barry Levine Video Production 2022 — Sound and Vision Media, Boston, MA",
+          "How Filing Chapter 7 Bankruptcy Affects Wage Garnishment",
+          "The Assets You May Be Able to Keep in a Chapter 7 Bankruptcy",
+          "The Debts You Must List When Pursuing Bankruptcy",
+          "The Chapter 13 Bankruptcy Timeline — Attorney Barry Levine Explains What to Expect",
+          "What Will You Lose Filing Chapter 13 Bankruptcy in Massachusetts? The Assets That Are Protected",
+          "Chapter 13: How Filing for Bankruptcy Affects Medical and Student Loans"
+        ]
+      },
+      {
+        "title": "Foreclosure",
+        "items": [
+          "Behind on a Mortgage: What to Consider Before You Walk Away",
+          "Explaining a Deed in Lieu of Foreclosure — Understanding the Basics with Attorney Barry Levine",
+          "How to Save Your Home After Stopping Mortgage Payments — Is It Still Possible?",
+          "Foreclosed On: The Chances of Saving the Home After Proceedings Have Begun"
+        ]
+      }
+    ]
+  },
+  "wageGarnishment": {
+    "title": "Wage Garnishment",
+    "faqs": [
+      {
+        "q": "What Exactly Is A Wage Garnishment?",
+        "a": [
+          "A wage garnishment is something that occurs generally after the filing a lawsuit and the issuance of a judgment. It’s usually a post-judgment remedy where the creditor seeks a court order allowing it to “garnish” money directly from the debtor’s paycheck. Debtors are entitled to contest the garnishments, but it is typically an exercise in futility. After all, a court of competent jurisdiction has already issued a judgment on the issue. A wage garnishment is a severe remedy, but creditors, in order to get paid, will do what they have to collect. If there is any solace to being in this situation, a wage garnishment is usually so far down the line, that there could be so many steps that a debtor could have taken to avoid it or lessen its impact."
+        ]
+      },
+      {
+        "q": "Can Creditors Withdraw For Their Bank Accounts Without Authorization Of The Debtor?",
+        "a": [
+          "With respect to a wage garnishment or any other bank attachment of an account, they do not occur in a vacuum. A lawsuit has been filed and the judge presiding over the proceeding, after hearing evidence, has issued an order for a wage garnishment or bank attachment. Nowadays, wage garnishments are something that usually occurs at the end of a case once a judgment has issued. There was a time that wage garnishments were allowed at an early stage of a case, but it has been decades. On the other hand, bank attachments in decades past were often granted on ex-parte meaning the debtor didn’t know their bank account had been attached until checks stop clearing. These days, judges have decided that ex-parte bank attachments require a notice to the debtor. So now, rather than the account being attached without notice, with notice, the debtor empties the account so that when the bank attachment is allowed and processed it attaches to nothing. Logic no!"
+        ]
+      },
+      {
+        "q": "Do All Creditors Need a Court Order to Garnish Wages",
+        "a": [
+          "Usually, a general creditor, such as a credit card company, bank or medical practitioner needs to file a lawsuit and receive a judgment before they can attempt to garnish wages. Every rule, however, has exceptions. In certain instances, your wages can be garnished by the taxing authorities to collect unpaid income taxes. Domestic support matters such as court ordered child support and child support arrears. In certain circumstances defaulted student loans can be collected through a wage garnishment. Here are limits in Massachusetts on the following:"
+        ]
+      }
+    ],
+    "childSupport": [
+      "Since 1988, all court orders for child support include an automatic income withholding order. The other parent can also get a wage garnishment order from the court if you get behind in child support payments.",
+      "Federal law limits what can be taken from your paycheck for this type of wage garnishment. Up to 50% of your disposable earnings may be garnished to pay child support if you are currently supporting a spouse or a child who isn’t the subject of the order. If you aren’t supporting a spouse or child, up to 60% of your earnings may be taken. An additional five percent may be garnished for support payments over 12 weeks in arrears."
+    ],
+    "studentLoans": [
+      "If you are in default on a federal student loan, the U.S. Department of Education or any entity collecting for this agency can garnish your wages without first getting a court judgment – this is called an administrative garnishment. The most that the Department of Education can garnish is 15% of your disposable income, but not more than 30 times the minimum wage."
+    ],
+    "unpaidTaxes": [
+      "The federal government can garnish your wages if you owe back taxes, even without a court judgment. The amount it can garnish depends on how many dependents you have and your deduction rate.",
+      "States and local governments may also be able to garnish your wages to collect unpaid state and local taxes."
+    ],
+    "multiple": [
+      "Sometimes, there is justice. If you have more than one garnishment, the total amount that can be garnished is limited to 15%. For example, if the federal government is garnishing 15% of your income to repay defaulted student loans and your employer receives a second wage garnishment order, the second creditor must wait until the first garnishment ends (or until the first garnishment takes less than 15% of your gross wages)."
+    ],
+    "maximumTitle": "What Is The Maximum Amount That Can Be Garnished From A Paycheck?",
+    "maximum": [
+      "There are limits to how much money can be garnished from your paycheck. The idea is that you should have enough left to pay for living expenses.",
+      "Federal law places limits on wage garnishment amounts. However, Massachusetts imposes even stricter limits. In Massachusetts, the most that can be garnished from your wages is:",
+      "15% of your gross wages (that is, before taxes or other deductions are taken out) or your disposable income less 50 times the greater of the federal ($7.25/hour) or the Massachusetts hourly minimum wage ($8.00/hour as of January 2012) per week.",
+      "These limits do not apply to garnishments for domestic support, meaning child support or alimony.",
+      "Example. You earn gross wages in the amount of $1,000 per week. 15% of your gross wages is $150 and your disposable earnings less 50 times the Massachusetts minimum wage of $8.00 (because Massachusetts’ minimum wage is currently higher than the federal minimum wage) is equal to $600. Your creditor can garnish up to $150 of your wages per week."
+    ],
+    "protectTitle": "Is There Any Way I Can Protect My Account From Creditors Looking To Garnish My Paycheck?",
+    "protect": [
+      "When they think about it, businesses often will set up an account, the payroll account, and run the all of their expenses through a payroll account because in theory a payroll account is exempt from creditor attachments. However, if you have claims out there, it’s possible that a creditor can attach the money to your bank account. As I said, my experience is that it usually occurs with notice, so it’s a lot less effective. But anything is possible, and again, don’t leave more money in the account if you have a creditor chasing you. You are better off keeping it in a sock, especially with the interest rates being what they are."
+    ]
+  },
+  "welcome": {
+    "title": "Welcome To The Law Office Of Barry R. Levine In Beverly, MA",
+    "paragraphs": [
+      "Since being admitted to the bar almost 45 years ago, I have focused on representing debtors. In my practice, The Law Office of Barry R. Levine, I pride myself on assisting people from all walks of life in dealing with a variety of financial issues.",
+      "Most of my clients consider bankruptcy after a job loss, demotion, failure of a small business or catastrophic medical event. I have represented retirees who have run out of money while living on Social Security benefits; individuals whose self-owned business have failed, with personal financial difficulties as a result; recent college graduates who couldn’t find immediate employment and accrued a significant amount of credit card debt as a result. My typical client comes from all walks of life and every economic stratum.",
+      "In almost all cases, credit card companies will treat their customers very nicely, but the bottom line is that it’s very difficult for a person who has no job, work prospects or income to pay 26 percent interest to a credit card company."
+    ],
+    "covidTitle": "How Are Businesses Impacted By COVID-19 In Beverly, MA?",
+    "covid": "Huge, well-known corporations like J.C. Penney, Hertz, Gold’s Gym, and Chisholm have all declared bankruptcy during the COVID-19 pandemic. Economists are expecting the crisis for businesses in Massachusetts and across the country to become even worse as the year continues. Despite the government support and loans that have been offered, it may already be too late for many American companies. If you fear that your business is in dire need of financial assistance, immediately contact a bankruptcy lawyer to discuss your options.",
+    "foreclosureTitle": "What Is A Foreclosure Wage Garnishment?",
+    "foreclosure": "When your house is foreclosed upon and sold at foreclosure auction, your mortgage lender may later contact you to inform you that you still owe them money. If the foreclosure sale did not bring in enough money to pay off your mortgage loan and you do not pay off the difference, the lender can take you to court to get a deficiency judgment against you. If you do not pay this judgement, your wages may end up being garnished. A foreclosure wage garnishment attorney is essential when facing this scenario in Beverly, Massachusetts."
+  },
+  "whyFile": {
+    "title": "Why File For Bankruptcy?",
+    "paragraphs": [
+      "Most people file for bankruptcy because they ultimately have no other choice—they have a mountain of credit card debt, they have missed too many mortgage payments, or they are facing foreclosure. The only way to stop a foreclosure from moving forward and the only way to eliminate credit card debt is by filing for bankruptcy. While many are concerned about the negative impact of bankruptcy on their credit score, most people who need to file for bankruptcy already have poor credit, and bankruptcy will actually give them a fresh start for rebuilding good credit.",
+      "There are also positive consequences associated with filing for bankruptcy. Your discharge in bankruptcy, which I will explain in detail in Chapter 5, is the beginning of your journey to financial rebirth."
+    ]
+  }
+}

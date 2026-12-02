@@ -9,6 +9,34 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { installConfigSlug } from './installConfig';
 
+/** Public pages this service renders from config/sites/levineslaw-content.json. */
+const LAW_OFFICE_PAGES = new Set([
+  '/',
+  '/practice-areas',
+  '/personal-bankruptcy',
+  '/tax-relief',
+  '/foreclosure',
+  '/wage-garnishment',
+  '/attorney-profile/barry-r-levine-esq',
+  '/client-testimonials',
+  '/podcast-episodes',
+  '/contact-us',
+  '/thank-you',
+  '/terms-of-use',
+  '/privacy-policy',
+]);
+
+const LAW_LEGACY_REDIRECTS: Record<string, string> = {
+  '/contact': '/contact-us/',
+  '/testimonials': '/client-testimonials/',
+  '/privacy': '/privacy-policy/',
+  '/terms': '/terms-of-use/',
+  '/about': '/attorney-profile/barry-r-levine-esq/',
+  '/podcast': '/podcast-episodes/',
+  '/foreclosures': '/foreclosure/',
+  '/blog': '/blogs/',
+};
+
 const STAFF_PREFIXES = [
   '/admin',
   '/__clerk',
@@ -57,9 +85,16 @@ function reaveHasStaticFile(pathname: string): boolean {
   return roots.some((root) => existsSync(join(root, rel)));
 }
 
+export function levinesLawLegacyRedirect(pathname: string): string | null {
+  if (installConfigSlug() !== 'levineslaw') return null;
+  const path = pathname.replace(/\/$/, '') || '/';
+  return LAW_LEGACY_REDIRECTS[path] ?? null;
+}
+
 export function shouldProxyToClientSite(pathname: string): boolean {
   if (installConfigSlug() !== 'levineslaw') return false;
   const path = pathname.replace(/\/$/, '') || '/';
+  if (LAW_OFFICE_PAGES.has(path)) return false;
   if (path === '/writers' || path.startsWith('/writers/')) return true;
   if (path === '/api/contact' || path.startsWith('/api/contact/')) return true;
   if (path === '/api/writers' || path.startsWith('/api/writers/')) return true;

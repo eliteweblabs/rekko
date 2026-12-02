@@ -1,0 +1,28 @@
+---
+import { levinesLawContent } from "../../lib/levinesLawContent";
+
+interface Props {
+  class?: string;
+  multiline?: boolean;
+}
+
+const site = levinesLawContent().site;
+const { class: className = "", multiline = false } = Astro.props;
+const label = `Open ${site.addressOneLine} in Maps`;
+---
+
+<a href={site.mapsOpenUrl} class={className} aria-label={label}>
+  {
+    multiline ? (
+      <>
+        {site.addressLines[0]}
+        <br />
+        {site.addressLines[1]}
+        <br />
+        {site.addressLines[2]}
+      </>
+    ) : (
+      site.addressOneLine
+    )
+  }
+</a>

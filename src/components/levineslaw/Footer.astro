@@ -1,0 +1,46 @@
+---
+import OfficeAddressLink from "./OfficeAddressLink.astro";
+import { levinesLawContent } from "../../lib/levinesLawContent";
+
+const site = levinesLawContent().site;
+---
+
+<footer class="bg-plum-deep text-white">
+  <div class="mx-auto grid max-w-6xl gap-10 px-4 py-12 md:grid-cols-3">
+    <div>
+      <p class="font-script text-2xl text-gold">{site.scriptLine}</p>
+      <p class="font-serif text-xl font-bold">{site.attorney}</p>
+      <OfficeAddressLink class="mt-4 block text-sm leading-relaxed text-white/80 underline-offset-2 hover:text-gold hover:underline" />
+      <a class="mt-3 inline-block font-serif text-xl text-gold hover:text-white" href={`tel:${site.phoneTel}`}>
+        {site.phone}
+      </a>
+    </div>
+    <div>
+      <h2 class="text-[12px] font-semibold uppercase tracking-[0.16em] text-gold">Office</h2>
+      <ul class="mt-3 space-y-2 text-sm text-white/85">
+        <li><a class="hover:text-gold" href="/attorney-profile/barry-r-levine-esq/">About Attorney</a></li>
+        <li><a class="hover:text-gold" href="/practice-areas/">Practice Areas</a></li>
+        <li><a class="hover:text-gold" href="/contact-us/">Request A Case Evaluation</a></li>
+        <li><a class="hover:text-gold" href={site.mapsOpenUrl}>Get Directions</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2 class="text-[12px] font-semibold uppercase tracking-[0.16em] text-gold">Follow Us On</h2>
+      <ul class="mt-3 space-y-2 text-sm text-white/85">
+        <li><a class="hover:text-gold" href={site.social.facebook} target="_blank" rel="noreferrer">Facebook</a></li>
+        <li><a class="hover:text-gold" href={site.social.linkedin} target="_blank" rel="noreferrer">LinkedIn</a></li>
+        <li><a class="hover:text-gold" href={site.social.youtube} target="_blank" rel="noreferrer">YouTube @barrylevine336</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="border-t border-white/10">
+    <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-5 text-[12px] uppercase tracking-[0.12em] text-white/65 sm:flex-row sm:justify-between">
+      <p>Copyright © {new Date().getFullYear()}, {site.name}. All Rights Reserved.</p>
+      <p class="flex gap-4">
+        <a class="hover:text-gold" href="/privacy-policy/">Privacy Policy</a>
+        <a class="hover:text-gold" href="/terms-of-use/">Terms Of Use</a>
+        <a class="hover:text-gold" href="/contact-us/">Contact Us</a>
+      </p>
+    </div>
+  </div>
+</footer>
