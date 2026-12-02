@@ -4,9 +4,9 @@ Marketing on **`eliteweblabs/levineslaw`** (Astro). Staff OS on Reave (`INSTALL_
 
 ## Apex routing
 
-`levineslaw.com` and `www.levineslaw.com` are custom domains on the **Astro** service. Staff paths are proxied to Reave on the private network (`REAVE_UPSTREAM` on the Astro service, default `http://reave.railway.internal:8080`). See `levineslaw/src/lib/reaveProxy.ts`.
+`levineslaw.com` and `www.levineslaw.com` are custom domains on the **Reave** service (port 8080). That is the only public node. Staff routes are served by Reave. Law-office pages are still rendered by the Astro service and fetched on the private network (`CLIENT_SITE_UPSTREAM`, default `http://levineslaw.railway.internal:4321`). See `src/lib/clientSiteProxy.ts`.
 
-A redirect from Astro to `https://levineslaw.com/admin` loops. A Cloudflare worker that fetches the public Railway URL also fails: Railway overwrites `X-Forwarded-Host`, and `Host: levineslaw.com` is routed back to the service that owns the domain.
+Do not put the apex custom domain on the Astro service. Railway routes `Host: levineslaw.com` to whichever service owns it, so a public redirect between the two services loops.
 
 **Path rules (summary)**
 
@@ -24,14 +24,14 @@ Blog writers use **`/writers/login/`**, not `/admin`.
 | `INSTALL_CONFIG` | `levineslaw` |
 | `COMPANY_DOMAIN` | `levineslaw.com` |
 | `PUBLIC_SITE_DOMAIN` | `levineslaw.com` |
-| `PUBLIC_CLIENT_WEBSITE_URL` | `https://levineslaw.com` |
+| `CLIENT_SITE_UPSTREAM` | `http://levineslaw.railway.internal:4321` (default; set only to override) |
 | `PUBLIC_VAPI_PUBLIC_KEY` / `PUBLIC_VAPI_ASSISTANT_ID` | Unchanged |
 
 Clerk proxy: `https://levineslaw.com/__clerk`.
 
 Legacy **`app.levineslaw.com`** → **301** `levineslaw.com` (Reave middleware).
 
-Do **not** attach `levineslaw.com` as a Railway custom domain on both services once the Worker is live — only the Worker should be the public apex.
+Cloudflare: proxied CNAME for `@` and `www` to the Railway target on **this** service. Do not leave them on the Astro service target.
 
 ## Astro Railway (`levineslaw`)
 
@@ -41,7 +41,7 @@ Do **not** attach `levineslaw.com` as a Railway custom domain on both services o
 | `PUBLIC_CMSPEAK_URL` | CMSpeak production URL |
 | `PUBLIC_CLERK_PROXY_URL` | `/writers/__clerk` |
 
-NFC: **`https://levineslaw.com/card`** (Worker → Reave).
+NFC: **`https://levineslaw.com/card`** (Reave).
 
 ## Vapi
 
