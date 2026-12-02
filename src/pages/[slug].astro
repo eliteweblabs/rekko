@@ -1,0 +1,61 @@
+---
+/**
+ * Levine blog posts keep their WordPress URLs at /{slug}/.
+ * Every other install 404s. Dedicated routes win over this file.
+ */
+export const prerender = false;
+
+import LevinesLawLayout from "../layouts/LevinesLawLayout.astro";
+import PageHero from "../components/levineslaw/PageHero.astro";
+import { installConfigSlug } from "../lib/installConfig";
+import {
+  formatLawPostDate,
+  getLevinesLawPost,
+  levinesLawContent,
+  renderLawPostHtml,
+} from "../lib/levinesLawContent";
+
+const RESERVED = new Set([
+  "api",
+  "admin",
+  "blogs",
+  "blog",
+  "card",
+  "writers",
+  "videos",
+  "video",
+  "contact",
+  "about",
+  "privacy",
+  "terms",
+]);
+
+if (installConfigSlug() !== "levineslaw") {
+  return new Response("Not found", { status: 404 });
+}
+
+const slug = (Astro.params.slug ?? "").trim().toLowerCase();
+if (!slug || RESERVED.has(slug)) {
+  return new Response("Not found", { status: 404 });
+}
+
+const post = getLevinesLawPost(slug);
+if (!post || !post.published) {
+  return new Response("Not found", { status: 404 });
+}
+
+const site = levinesLawContent().site;
+const html = renderLawPostHtml(post.bodyMarkdown);
+---
+
+<LevinesLawLayout title={`${post.title} · ${site.name}`} description={post.excerpt} path={`/${post.slug}/`}>
+  <main>
+    <PageHero title={post.title} kicker={formatLawPostDate(post.date)} />
+    <article class="prose-legal wp-content mx-auto max-w-3xl px-4 py-16">
+      <Fragment set:html={html} />
+      <p class="mt-10">
+        <a href="/blogs/">← Back to the blog</a>
+      </p>
+    </article>
+  </main>
+</LevinesLawLayout>

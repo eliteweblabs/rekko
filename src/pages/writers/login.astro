@@ -1,0 +1,13 @@
+---
+export const prerender = false;
+
+import { installConfigSlug } from "../../lib/installConfig";
+
+if (installConfigSlug() !== "levineslaw") {
+  return new Response("Not found", { status: 404 });
+}
+
+const next = Astro.url.searchParams.get("redirect_url")?.trim() || "/writers/";
+const safe = next.startsWith("/writers") && !next.startsWith("//") ? next : "/writers/";
+return Astro.redirect(`/admin/login/?redirect_url=${encodeURIComponent(safe)}`);
+---

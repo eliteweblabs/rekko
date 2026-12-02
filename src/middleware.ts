@@ -33,7 +33,9 @@ import { applyPublicHtmlEdgeCache } from "./lib/edgeCacheHeaders";
 import "./lib/processDrain";
 // Start calendar reminder polling on boot — do not rely on dashboard traffic alone.
 import { ensureCalendarReminderScheduler } from "./lib/calendarReminderScheduler";
-import { levinesLawLegacyRedirect, proxyToClientSite, shouldProxyToClientSite } from "./lib/clientSiteProxy";
+import { levinesLawLegacyRedirect } from "./lib/clientSiteProxy";
+import { installConfigSlug } from "./lib/installConfig";
+import { knownLevinesLawPostSlugs } from "./lib/levinesLawContent";
 
 ensureCalendarReminderScheduler();
 
@@ -63,6 +65,15 @@ function isAdminHotReloadAsset(pathname: string): boolean {
   if (pathname === "/admin/copy" || pathname === "/admin/copy/") return true;
   if (pathname === "/admin/login" || pathname === "/admin/login/") return true;
   return pathname.startsWith("/admin/") && pathname.endsWith(".js");
+}
+
+/** Blog posts and the writers CMS are not listed in the marketing allowlist. */
+function isLevinesLawContentPath(normalizedPath: string): boolean {
+  if (installConfigSlug() !== "levineslaw") return false;
+  if (normalizedPath === "/writers" || normalizedPath.startsWith("/writers/")) return true;
+  const slug = normalizedPath.replace(/^\//, "");
+  if (!slug || slug.includes("/")) return false;
+  return knownLevinesLawPostSlugs().has(slug);
 }
 
 function isProtectedAdminPath(pathname: string): boolean {
@@ -366,7 +377,7 @@ const appHandler = async (
       normalizedPath !== "/dealer-map" &&
       normalizedPath !== "/test" &&
       normalizedPath !== "/rate-your-experience";
-    if (isMarketingLike) {
+    if (isMarketingLike && !isLevinesLawContentPath(normalizedPath)) {
       return featureBlockedResponse();
     }
   }
@@ -436,9 +447,6 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
   if (lawLegacy) {
     const target = new URL(lawLegacy, context.request.url);
     return applySecurityHeaders(permanentRedirectResponse(context.request, target.toString()));
-  }
-  if (shouldProxyToClientSite(pathname)) {
-    return proxyToClientSite(context.request);
   }
 
   const host = publicHostFromRequest(context.request);

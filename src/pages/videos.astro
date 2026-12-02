@@ -1,0 +1,40 @@
+---
+export const prerender = false;
+
+import LevinesLawLayout from "../layouts/LevinesLawLayout.astro";
+import PageHero from "../components/levineslaw/PageHero.astro";
+import { installConfigSlug } from "../lib/installConfig";
+import { levinesLawContent, listLevinesLawVideos } from "../lib/levinesLawContent";
+
+if (installConfigSlug() !== "levineslaw") {
+  return new Response("Not found", { status: 404 });
+}
+
+const site = levinesLawContent().site;
+const videos = listLevinesLawVideos();
+---
+
+<LevinesLawLayout title={`Videos · ${site.name}`} path="/videos/">
+  <main>
+    <PageHero title="Videos" kicker="Video library" />
+    <section class="mx-auto max-w-6xl px-4 py-16">
+      <p class="max-w-3xl leading-relaxed text-muted">
+        Watch Attorney Barry Levine explain bankruptcy, foreclosure, and wage garnishment.
+      </p>
+      <a class="cta-gold mt-6 inline-block px-6 py-3 text-[12px]" href={site.social.youtube} target="_blank" rel="noreferrer">
+        YouTube @barrylevine336
+      </a>
+      <ul class="mt-12 divide-y divide-plum/10 border border-plum/15">
+        {
+          videos.map((video) => (
+            <li>
+              <a class="block px-4 py-3 hover:bg-wash hover:text-plum" href={`/video/${video.slug}/`}>
+                {video.title}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+  </main>
+</LevinesLawLayout>

@@ -1,0 +1,100 @@
+---
+export const prerender = false;
+
+import LevinesLawLayout from "../../../layouts/LevinesLawLayout.astro";
+import { installConfigSlug } from "../../../lib/installConfig";
+import { getLevinesLawPost, normalizeLawPostSlug } from "../../../lib/levinesLawContent";
+
+if (installConfigSlug() !== "levineslaw") {
+  return new Response("Not found", { status: 404 });
+}
+
+const slug = normalizeLawPostSlug(Astro.params.slug ?? "");
+const { userId } = Astro.locals.auth();
+if (!userId) {
+  return Astro.redirect(`/writers/login/?redirect_url=/writers/posts/${slug}/`);
+}
+
+const post = slug ? getLevinesLawPost(slug) : null;
+if (!post) {
+  return new Response("Not found", { status: 404 });
+}
+
+const dateInput = post.date.slice(0, 10);
+---
+
+<LevinesLawLayout title={`Edit · ${post.title}`}>
+  <main class="mx-auto max-w-3xl px-4 py-16">
+    <h1 class="font-serif text-3xl font-bold text-plum-deep">Edit post</h1>
+    <form class="mt-8 grid gap-5" id="post-form">
+      <label class="grid gap-1 text-sm font-semibold">
+        Title
+        <input class="border border-plum/20 px-3 py-2 font-normal" id="title" name="title" value={post.title} required />
+      </label>
+      <label class="grid gap-1 text-sm font-semibold">
+        URL slug
+        <input class="border border-plum/20 px-3 py-2 font-mono text-sm font-normal" id="slug" name="slug" value={post.slug} required />
+      </label>
+      <label class="grid gap-1 text-sm font-semibold">
+        Publish date
+        <input class="border border-plum/20 px-3 py-2 font-normal" id="date" type="date" name="date" value={dateInput} />
+      </label>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="published" id="published" checked={post.published} />
+        Published
+      </label>
+      <label class="grid gap-1 text-sm font-semibold">
+        Excerpt
+        <textarea class="border border-plum/20 px-3 py-2 font-normal" id="excerpt" name="excerpt" rows="2">{post.excerpt}</textarea>
+      </label>
+      <label class="grid gap-1 text-sm font-semibold">
+        Body
+        <textarea class="border border-plum/20 px-3 py-2 font-mono text-sm font-normal" id="bodyMarkdown" name="bodyMarkdown" rows="16" required>{post.bodyMarkdown}</textarea>
+      </label>
+      <p class="text-sm text-red-700" id="form-err" hidden></p>
+      <div class="flex flex-wrap gap-3">
+        <button class="cms-login-btn px-5 py-2 text-sm font-semibold" type="submit">Save changes</button>
+        {post.published && <a class="px-5 py-2 text-sm underline" href={`/${post.slug}/`}>View live</a>}
+        <button class="px-5 py-2 text-sm text-red-800 underline" type="button" id="delete-post">Delete</button>
+      </div>
+    </form>
+  </main>
+</LevinesLawLayout>
+
+<script define:vars={{ originalSlug: post.slug }}>
+  document.getElementById("post-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!(form instanceof HTMLFormElement)) return;
+    const errEl = document.getElementById("form-err");
+    if (errEl) errEl.hidden = true;
+    const fd = new FormData(form);
+    const res = await fetch(`/api/writers/posts/${originalSlug}/`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: fd.get("title"),
+        slug: fd.get("slug"),
+        excerpt: fd.get("excerpt"),
+        bodyMarkdown: fd.get("bodyMarkdown"),
+        date: fd.get("date") ? new Date(String(fd.get("date"))).toISOString() : new Date().toISOString(),
+        published: fd.get("published") === "on",
+      }),
+    });
+    if (!res.ok) {
+      if (errEl) {
+        errEl.textContent = (await res.text()) || "Save failed";
+        errEl.hidden = false;
+      }
+      return;
+    }
+    const data = await res.json();
+    if (data.post.slug !== originalSlug) window.location.assign(`/writers/posts/${data.post.slug}/`);
+    else window.location.reload();
+  });
+  document.getElementById("delete-post")?.addEventListener("click", async () => {
+    if (!confirm("Delete this post?")) return;
+    const res = await fetch(`/api/writers/posts/${originalSlug}/`, { method: "DELETE" });
+    if (res.ok) window.location.assign("/writers/");
+  });
+</script>

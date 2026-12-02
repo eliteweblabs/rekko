@@ -1,0 +1,57 @@
+---
+export const prerender = false;
+
+import LevinesLawLayout from "../../layouts/LevinesLawLayout.astro";
+import { installConfigSlug } from "../../lib/installConfig";
+import { formatLawPostDate, listAllLevinesLawPosts } from "../../lib/levinesLawContent";
+
+if (installConfigSlug() !== "levineslaw") {
+  return new Response("Not found", { status: 404 });
+}
+
+const { userId } = Astro.locals.auth();
+if (!userId) {
+  return Astro.redirect("/writers/login/");
+}
+
+const posts = listAllLevinesLawPosts();
+---
+
+<LevinesLawLayout title="Blog posts">
+  <main class="mx-auto max-w-4xl px-4 py-16">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 class="font-serif text-3xl font-bold text-plum-deep">Blog posts</h1>
+        <p class="mt-1 text-sm text-muted">Published posts use the same URLs as the public site: /{'{slug}'}/</p>
+      </div>
+      <a class="cms-login-btn inline-block px-4 py-2 text-sm font-semibold" href="/writers/posts/new/">New post</a>
+    </div>
+    <ul class="mt-8 divide-y divide-plum/10 border border-plum/10 bg-white">
+      {
+        posts.map((post) => (
+          <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
+            <div>
+              <p class="text-xs uppercase tracking-wide text-muted">{formatLawPostDate(post.date)}</p>
+              <a class="font-serif text-xl font-bold hover:text-gold" href={`/writers/posts/${post.slug}/`}>
+                {post.title}
+              </a>
+              <p class="text-sm text-muted">
+                /{post.slug}/ · {post.published ? "Published" : "Draft"}
+              </p>
+            </div>
+            <div class="flex gap-3 text-sm">
+              {post.published && (
+                <a class="text-plum underline" href={`/${post.slug}/`}>
+                  View
+                </a>
+              )}
+              <a class="text-plum underline" href={`/writers/posts/${post.slug}/`}>
+                Edit
+              </a>
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+  </main>
+</LevinesLawLayout>

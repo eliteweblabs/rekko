@@ -1,0 +1,97 @@
+---
+export const prerender = false;
+
+import LevinesLawLayout from "../../../layouts/LevinesLawLayout.astro";
+import { installConfigSlug } from "../../../lib/installConfig";
+
+if (installConfigSlug() !== "levineslaw") {
+  return new Response("Not found", { status: 404 });
+}
+
+const { userId } = Astro.locals.auth();
+if (!userId) {
+  return Astro.redirect("/writers/login/?redirect_url=/writers/posts/new/");
+}
+
+const today = new Date().toISOString().slice(0, 10);
+---
+
+<LevinesLawLayout title="New post">
+  <main class="mx-auto max-w-3xl px-4 py-16">
+    <h1 class="font-serif text-3xl font-bold text-plum-deep">New blog post</h1>
+    <form class="mt-8 grid gap-5" id="post-form">
+      <label class="grid gap-1 text-sm font-semibold">
+        Title
+        <input class="border border-plum/20 px-3 py-2 font-normal" id="title" name="title" required />
+      </label>
+      <label class="grid gap-1 text-sm font-semibold">
+        URL slug
+        <input class="border border-plum/20 px-3 py-2 font-mono text-sm font-normal" id="slug" name="slug" placeholder="auto-from-title" />
+      </label>
+      <label class="grid gap-1 text-sm font-semibold">
+        Publish date
+        <input class="border border-plum/20 px-3 py-2 font-normal" id="date" type="date" name="date" value={today} />
+      </label>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="published" id="published" checked />
+        Published
+      </label>
+      <label class="grid gap-1 text-sm font-semibold">
+        Excerpt
+        <textarea class="border border-plum/20 px-3 py-2 font-normal" id="excerpt" name="excerpt" rows="2"></textarea>
+      </label>
+      <label class="grid gap-1 text-sm font-semibold">
+        Body
+        <textarea class="border border-plum/20 px-3 py-2 font-mono text-sm font-normal" id="bodyMarkdown" name="bodyMarkdown" rows="16" required></textarea>
+      </label>
+      <p class="text-sm text-red-700" id="form-err" hidden></p>
+      <button class="cms-login-btn px-5 py-2 text-sm font-semibold" type="submit">Save post</button>
+    </form>
+  </main>
+</LevinesLawLayout>
+
+<script>
+  const titleEl = document.getElementById("title");
+  const slugEl = document.getElementById("slug");
+  let slugTouched = false;
+  slugEl?.addEventListener("input", () => {
+    slugTouched = true;
+  });
+  titleEl?.addEventListener("input", () => {
+    if (slugTouched || !(slugEl instanceof HTMLInputElement) || !(titleEl instanceof HTMLInputElement)) return;
+    slugEl.value = titleEl.value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "");
+  });
+  document.getElementById("post-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!(form instanceof HTMLFormElement)) return;
+    const errEl = document.getElementById("form-err");
+    if (errEl) errEl.hidden = true;
+    const fd = new FormData(form);
+    const res = await fetch("/api/writers/posts/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: fd.get("title"),
+        slug: fd.get("slug") || fd.get("title"),
+        excerpt: fd.get("excerpt"),
+        bodyMarkdown: fd.get("bodyMarkdown"),
+        date: fd.get("date") ? new Date(String(fd.get("date"))).toISOString() : new Date().toISOString(),
+        published: fd.get("published") === "on",
+      }),
+    });
+    if (!res.ok) {
+      if (errEl) {
+        errEl.textContent = (await res.text()) || "Save failed";
+        errEl.hidden = false;
+      }
+      return;
+    }
+    const data = await res.json();
+    window.location.assign(`/writers/posts/${data.post.slug}/`);
+  });
+</script>
