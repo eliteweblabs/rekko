@@ -3,6 +3,7 @@
  * Used by scripts/sync-vapi-assistant.ts (runs before astro build on deploy).
  */
 import type { BuildBrandContext } from './vapiBuildBrand.ts';
+import { applyChatToolPrompt, mergeChatTranscriptTool } from './vapiChatTools.ts';
 
 const VAPI_API = 'https://api.vapi.ai';
 
@@ -28,6 +29,10 @@ export type VapiTemplateConfig = {
   assistantId?: string;
   firstMessage?: string;
   systemPrompt?: string;
+  /** Public-site text chat is on. */
+  webChat?: boolean;
+  /** Email the chat transcript. Omitted means on. */
+  sendTranscript?: boolean;
 };
 
 type VapiAssistant = {
@@ -271,7 +276,7 @@ async function vapiRequest<T>(
 function mergeSystemMessage(
   existing: VapiAssistant | undefined,
   systemContent: string,
-): VapiAssistant['model'] {
+): NonNullable<VapiAssistant['model']> {
   const model = { ...(existing?.model ?? {}) };
   const messages = Array.isArray(model.messages) ? [...model.messages] : [];
   const sysIdx = messages.findIndex((m) => m.role === 'system');
@@ -315,8 +320,14 @@ export async function syncVapiAssistantBrand(
   const current = existing.ok ? existing.data : undefined;
 
   const firstMessage = applyVapiBrandVariables(vapiFirstMessageTemplate(templates), brand);
-  const systemContent = applyVapiBrandVariables(vapiSystemPromptTemplate(templates), brand);
+  const chatToolsOn = templates?.webChat === true && templates?.sendTranscript !== false;
+  const systemContent = applyChatToolPrompt(
+    applyVapiBrandVariables(vapiSystemPromptTemplate(templates), brand),
+    chatToolsOn,
+  );
   const model = mergeSystemMessage(current, systemContent);
+  const nextTools = mergeChatTranscriptTool(model.tools, chatToolsOn);
+  if (nextTools) model.tools = nextTools;
 
   const patch = await vapiRequest<VapiAssistant>(`/assistant/${assistantId}`, {
     method: 'PATCH',

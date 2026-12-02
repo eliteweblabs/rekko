@@ -22,6 +22,8 @@ export type BuildVapiTemplates = {
   assistantId?: string;
   firstMessage?: string;
   systemPrompt?: string;
+  webChat?: boolean;
+  sendTranscript?: boolean;
 };
 
 const DEFAULT_NAME = 'Business OS';
@@ -149,12 +151,16 @@ async function readPostgresVapiTemplates(): Promise<BuildVapiTemplates | null> {
   });
 
   try {
+    await pool.query(`ALTER TABLE company_config ADD COLUMN IF NOT EXISTS vapi_web_chat BOOLEAN`);
+    await pool.query(`ALTER TABLE company_config ADD COLUMN IF NOT EXISTS vapi_chat_send_transcript BOOLEAN`);
     const res = await pool.query<{
       vapi_assistant_id: string | null;
       vapi_first_message: string | null;
       vapi_system_prompt: string | null;
+      vapi_web_chat: boolean | null;
+      vapi_chat_send_transcript: boolean | null;
     }>(
-      `SELECT vapi_assistant_id, vapi_first_message, vapi_system_prompt
+      `SELECT vapi_assistant_id, vapi_first_message, vapi_system_prompt, vapi_web_chat, vapi_chat_send_transcript
        FROM company_config WHERE id = 1 LIMIT 1`,
     );
     const row = res.rows[0];
@@ -163,6 +169,8 @@ async function readPostgresVapiTemplates(): Promise<BuildVapiTemplates | null> {
       assistantId: row.vapi_assistant_id?.trim() || undefined,
       firstMessage: row.vapi_first_message ?? undefined,
       systemPrompt: row.vapi_system_prompt ?? undefined,
+      webChat: row.vapi_web_chat === true,
+      sendTranscript: row.vapi_chat_send_transcript !== false,
     };
   } catch {
     return null;

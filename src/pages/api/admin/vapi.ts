@@ -27,6 +27,8 @@ function vapiTemplatesFromCompany(company: Awaited<ReturnType<typeof getCompanyC
     assistantId: company.vapiAssistantId || undefined,
     firstMessage: company.vapiFirstMessage || undefined,
     systemPrompt: company.vapiSystemPrompt || undefined,
+    webChat: company.vapiWebChat,
+    sendTranscript: company.vapiChatSendTranscript,
   };
 }
 

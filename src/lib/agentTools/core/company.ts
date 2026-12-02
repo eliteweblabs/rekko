@@ -96,6 +96,11 @@ async function handle_update_company_settings(
     const raw = args.vapiWebChat ?? args.vapi_web_chat;
     input.vapiWebChat = raw === true || raw === 'true' || raw === '1' || raw === 'on' || raw === 1;
   }
+  if (args.vapiChatSendTranscript !== undefined || args.vapi_chat_send_transcript !== undefined) {
+    const raw = args.vapiChatSendTranscript ?? args.vapi_chat_send_transcript;
+    input.vapiChatSendTranscript =
+      raw === true || raw === 'true' || raw === '1' || raw === 'on' || raw === 1;
+  }
   if (args.sync_hours_to_calcom !== undefined) input.syncHoursToCalcom = args.sync_hours_to_calcom;
   if (args.sync_hours_to_gbp !== undefined) input.syncHoursToGbp = args.sync_hours_to_gbp;
 

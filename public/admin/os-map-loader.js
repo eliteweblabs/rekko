@@ -11311,7 +11311,7 @@ function renderVapiPanel(company) {
           ) +
           profSection(
             'Web chat',
-            'Text chat fixed to the bottom of the public site. Voice stays its own widget. Emailing a transcript is a function on the assistant in Vapi.',
+            'Text chat fixed to the bottom of the public site. Voice stays its own widget. Chat tools are separate from the voice prompt.',
             `<div class="prof-field prof-contact-mobile-field">` +
               `<div class="prof-contact-mobile-toggle">` +
                 `<span class="prof-contact-mobile-toggle-label" id="vapi-web-chat-label">Enable web chat</span>` +
@@ -11321,6 +11321,16 @@ function renderVapiPanel(company) {
               `</div>` +
               `<input id="vapi-web-chat" name="vapiWebChat" type="checkbox" value="1" tabindex="-1" aria-hidden="true"${c.vapiWebChat ? ' checked' : ''} />` +
               `<span class="prof-hint">Needs <code>PUBLIC_VAPI_PUBLIC_KEY</code> and an assistant ID. The button uses the company primary color.</span>` +
+            `</div>` +
+            `<div class="prof-field prof-contact-mobile-field">` +
+              `<div class="prof-contact-mobile-toggle">` +
+                `<span class="prof-contact-mobile-toggle-label" id="vapi-chat-transcript-label">Send transcript</span>` +
+                `<button type="button" class="prof-plugin-toggle" role="switch" id="vapi-chat-transcript-switch"` +
+                  ` aria-labelledby="vapi-chat-transcript-label"` +
+                  ` aria-checked="${c.vapiChatSendTranscript !== false ? 'true' : 'false'}"></button>` +
+              `</div>` +
+              `<input id="vapi-chat-transcript" name="vapiChatSendTranscript" type="checkbox" value="1" tabindex="-1" aria-hidden="true"${c.vapiChatSendTranscript !== false ? ' checked' : ''} />` +
+              `<span class="prof-hint">Emails the chat to the primary email${c.supportEmail ? `, ${escHtml(c.supportEmail)}` : ''}. Change that address under Company.</span>` +
             `</div>`,
           ) +
           profSection(
@@ -12018,30 +12028,47 @@ function bindVapiForm(root) {
     alertEl: root.querySelector('#vapi-alert'),
     async save(payload) {
       const box = root.querySelector('#vapi-web-chat');
+      const transcriptBox = root.querySelector('#vapi-chat-transcript');
       payload.vapiWebChat = box instanceof HTMLInputElement && box.checked ? '1' : '0';
+      payload.vapiChatSendTranscript = transcriptBox instanceof HTMLInputElement && transcriptBox.checked ? '1' : '0';
+      const syncTools = root.dataset.vapiSyncTools === '1';
       const res = await fetch('/api/admin/company', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
       const json = await res.json();
-      if (res.ok) void refreshVapiPluginStatus();
-      return { ok: res.ok, error: json.error };
+      if (!res.ok) return { ok: false, error: json.error };
+      root.dataset.vapiSyncTools = '';
+      if (syncTools) {
+        const sync = await adminFetch('/api/admin/vapi', { method: 'POST' });
+        const syncJson = await sync.json().catch(() => ({}));
+        if (!sync.ok || !syncJson.ok) {
+          void refreshVapiPluginStatus();
+          return { ok: false, error: syncJson.error || 'Saved, but the assistant sync failed.' };
+        }
+      }
+      void refreshVapiPluginStatus();
+      return { ok: true };
     },
   });
 
-  const webChatSwitch = root.querySelector('#vapi-web-chat-switch');
-  const webChatBox = root.querySelector('#vapi-web-chat');
-  if (webChatSwitch instanceof HTMLButtonElement && webChatBox instanceof HTMLInputElement && !webChatSwitch.dataset.bound) {
-    webChatSwitch.dataset.bound = '1';
-    setToggleSwitch(webChatSwitch, webChatBox.checked);
-    webChatSwitch.addEventListener('click', () => {
-      const on = webChatSwitch.getAttribute('aria-checked') !== 'true';
-      setToggleSwitch(webChatSwitch, on);
-      webChatBox.checked = on;
-      webChatBox.dispatchEvent(new Event('change', { bubbles: true }));
+  const bindHiddenSwitch = (switchId, boxId) => {
+    const toggle = root.querySelector(switchId);
+    const box = root.querySelector(boxId);
+    if (!(toggle instanceof HTMLButtonElement) || !(box instanceof HTMLInputElement) || toggle.dataset.bound) return;
+    toggle.dataset.bound = '1';
+    setToggleSwitch(toggle, box.checked);
+    toggle.addEventListener('click', () => {
+      const on = toggle.getAttribute('aria-checked') !== 'true';
+      setToggleSwitch(toggle, on);
+      box.checked = on;
+      root.dataset.vapiSyncTools = '1';
+      box.dispatchEvent(new Event('change', { bubbles: true }));
     });
-  }
+  };
+  bindHiddenSwitch('#vapi-web-chat-switch', '#vapi-web-chat');
+  bindHiddenSwitch('#vapi-chat-transcript-switch', '#vapi-chat-transcript');
 
   const syncBtn = root.querySelector('#vapi-sync-btn');
   const alertEl = root.querySelector('#vapi-alert');

@@ -70,6 +70,8 @@ export type StoredCompanyConfig = {
   vapiSystemPrompt?: string | null;
   /** Public-site text chat. Null until an admin sets the toggle. */
   vapiWebChat?: boolean | null;
+  /** Email web-chat transcripts. Null means on. */
+  vapiChatSendTranscript?: boolean | null;
   /** Client portal auto-open outreach sheet; empty string = disabled. */
   portalOutreachNotice?: string | null;
   socialTwitter?: string | null;
@@ -152,6 +154,7 @@ ALTER TABLE company_config ADD COLUMN IF NOT EXISTS vapi_assistant_id TEXT;
 ALTER TABLE company_config ADD COLUMN IF NOT EXISTS vapi_first_message TEXT;
 ALTER TABLE company_config ADD COLUMN IF NOT EXISTS vapi_system_prompt TEXT;
 ALTER TABLE company_config ADD COLUMN IF NOT EXISTS vapi_web_chat BOOLEAN;
+ALTER TABLE company_config ADD COLUMN IF NOT EXISTS vapi_chat_send_transcript BOOLEAN;
 ALTER TABLE company_config ADD COLUMN IF NOT EXISTS social_twitter TEXT;
 ALTER TABLE company_config ADD COLUMN IF NOT EXISTS social_instagram TEXT;
 ALTER TABLE company_config ADD COLUMN IF NOT EXISTS social_linkedin TEXT;
@@ -357,6 +360,18 @@ function normalizeStored(raw: unknown): StoredCompanyConfig {
             o.vapi_web_chat === false
           ? false
           : null,
+    vapiChatSendTranscript:
+      o.vapiChatSendTranscript === true ||
+      o.vapiChatSendTranscript === 'true' ||
+      o.vapiChatSendTranscript === '1' ||
+      o.vapi_chat_send_transcript === true
+        ? true
+        : o.vapiChatSendTranscript === false ||
+            o.vapiChatSendTranscript === 'false' ||
+            o.vapiChatSendTranscript === '0' ||
+            o.vapi_chat_send_transcript === false
+          ? false
+          : null,
     portalOutreachNotice: typeof o.portalOutreachNotice === 'string' ? o.portalOutreachNotice : null,
     socialTwitter: str('socialTwitter') || null,
     socialInstagram: str('socialInstagram') || null,
@@ -469,6 +484,7 @@ async function readPgConfig(): Promise<StoredCompanyConfig | null> {
     vapi_first_message: string | null;
     vapi_system_prompt: string | null;
     vapi_web_chat: boolean | null;
+    vapi_chat_send_transcript: boolean | null;
     social_twitter: string | null;
     social_instagram: string | null;
     social_linkedin: string | null;
@@ -522,7 +538,7 @@ async function readPgConfig(): Promise<StoredCompanyConfig | null> {
             logo_path, logo_data, logo_media_type, logo_svg,
             logo_text_data, logo_text_media_type, logo_text_svg, header_wordmark,
             icon_path, icon_data, icon_media_type, icon_svg,
-            vapi_assistant_id, vapi_first_message, vapi_system_prompt, vapi_web_chat,
+            vapi_assistant_id, vapi_first_message, vapi_system_prompt, vapi_web_chat, vapi_chat_send_transcript,
             social_twitter, social_instagram, social_linkedin, social_facebook,
             social_youtube, social_tiktok, social_bluesky, social_threads, social_pinterest,
             social_snapchat, social_discord, social_reddit, social_github, social_twitch,
@@ -560,6 +576,7 @@ async function readPgConfig(): Promise<StoredCompanyConfig | null> {
     vapiFirstMessage: row.vapi_first_message,
     vapiSystemPrompt: row.vapi_system_prompt,
     vapiWebChat: row.vapi_web_chat,
+    vapiChatSendTranscript: row.vapi_chat_send_transcript,
     socialTwitter: row.social_twitter,
     socialInstagram: row.social_instagram,
     socialLinkedin: row.social_linkedin,
@@ -645,6 +662,7 @@ async function writePgConfig(config: StoredCompanyConfig, retried = false): Prom
        vapi_first_message = $21,
        vapi_system_prompt = $22,
        vapi_web_chat = $70,
+       vapi_chat_send_transcript = $71,
        social_twitter = $23,
        social_instagram = $24,
        social_linkedin = $25,
@@ -767,6 +785,7 @@ async function writePgConfig(config: StoredCompanyConfig, retried = false): Prom
       JSON.stringify(parseSearchKeywordLines(config.searchKeywords)),
       JSON.stringify(config.pageSeoOverrides && typeof config.pageSeoOverrides === 'object' ? config.pageSeoOverrides : {}),
       config.vapiWebChat === true,
+      config.vapiChatSendTranscript === false ? false : true,
     ],
   );
   if ((result.rowCount ?? 0) > 0) return true;

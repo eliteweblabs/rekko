@@ -221,6 +221,8 @@ export type CompanyConfig = {
   vapiSystemPrompt: string;
   /** Text chat widget fixed to the bottom of public pages. Voice is separate. */
   vapiWebChat: boolean;
+  /** Email the web-chat transcript to the company primary email. On unless turned off. */
+  vapiChatSendTranscript: boolean;
   /** Auto-open outreach note on client portal pages; empty = hidden. */
   portalOutreachNotice: string;
   socialTwitter: string;
@@ -788,6 +790,7 @@ function resolveFromStored(stored: StoredCompanyConfig | null, request?: Request
     vapiFirstMessage: stored?.vapiFirstMessage?.trim() || '',
     vapiSystemPrompt: stored?.vapiSystemPrompt?.trim() || '',
     vapiWebChat: stored?.vapiWebChat === true,
+    vapiChatSendTranscript: stored?.vapiChatSendTranscript !== false,
     portalOutreachNotice: resolvePortalOutreachNotice(stored),
     socialTwitter: trim(stored?.socialTwitter),
     socialInstagram: trim(stored?.socialInstagram),
@@ -912,6 +915,7 @@ export type CompanyConfigInput = {
   vapiFirstMessage?: string;
   vapiSystemPrompt?: string;
   vapiWebChat?: boolean | string | null;
+  vapiChatSendTranscript?: boolean | string | null;
   portalOutreachNotice?: string;
   socialTwitter?: string;
   socialInstagram?: string;
@@ -989,6 +993,10 @@ export function normalizeCompanyInput(input: CompanyConfigInput): StoredCompanyC
   if (input.vapiWebChat !== undefined) {
     const raw = input.vapiWebChat;
     out.vapiWebChat = raw === true || raw === 'true' || raw === '1' || raw === 'on';
+  }
+  if (input.vapiChatSendTranscript !== undefined) {
+    const raw = input.vapiChatSendTranscript;
+    out.vapiChatSendTranscript = raw === true || raw === 'true' || raw === '1' || raw === 'on';
   }
   if (input.portalOutreachNotice !== undefined) {
     out.portalOutreachNotice = input.portalOutreachNotice.trim() ? input.portalOutreachNotice : '';
