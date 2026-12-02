@@ -11312,7 +11312,7 @@ function renderVapiPanel(company) {
           profSection(
             'Web chat',
             'Text chat fixed to the bottom of the public site. Voice stays its own widget. Emailing a transcript is a function on the assistant in Vapi.',
-            `<div class="prof-field">` +
+            `<div class="prof-field prof-contact-mobile-field">` +
               `<div class="prof-contact-mobile-toggle">` +
                 `<span class="prof-contact-mobile-toggle-label" id="vapi-web-chat-label">Enable web chat</span>` +
                 `<button type="button" class="prof-plugin-toggle" role="switch" id="vapi-web-chat-switch"` +
