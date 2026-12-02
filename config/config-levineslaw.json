@@ -50,7 +50,6 @@
   "chatFocusSkin": true,
   "homepageTemplate": "login",
   "siteContentKey": "levineslaw",
-  "websiteRepo": "eliteweblabs/levineslaw",
   "moduleStatus": {
     "client_portal": "deployed",
     "documents": "deployed",

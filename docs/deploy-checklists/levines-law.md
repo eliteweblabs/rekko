@@ -6,7 +6,7 @@ The public site and the staff OS both run on Reave (`INSTALL_CONFIG=levineslaw`)
 
 `levineslaw.com` and `www.levineslaw.com` are custom domains on the **Reave** service (port 8080). That is the only public node. The law-office pages, blog posts, videos, writers, and the case-evaluation form all render in Reave. Page copy is `config/sites/levineslaw-content.json`. Posts are `content/levineslaw/posts`. Videos are `content/levineslaw/videos.json`. The old Astro service is not on the request path.
 
-Do not put the apex custom domain on the Astro service. Railway routes `Host: levineslaw.com` to whichever service owns it, so a public redirect between the two services loops.
+There is no second public service. Rekko is the same shape: one app service owns the domain.
 
 **Path rules (summary)**
 
@@ -31,9 +31,9 @@ Clerk proxy: `https://levineslaw.com/__clerk`.
 
 Legacy **`app.levineslaw.com`** → **301** `levineslaw.com` (Reave middleware).
 
-Cloudflare: proxied CNAME for `@` and `www` to the Railway target on **this** service. Do not leave them on the Astro service target.
+Cloudflare: proxied CNAME for `@` and `www` to the Railway target on **this** service.
 
-The old Astro Railway service (`levineslaw`) is not serving the domain. Leave it until you delete it; public traffic does not use it.
+The old Astro service (`levineslaw`) has been deleted.
 
 NFC: **`https://levineslaw.com/card`** (Reave).
 
