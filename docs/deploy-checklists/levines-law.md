@@ -2,14 +2,11 @@
 
 Marketing on **`eliteweblabs/levineslaw`** (Astro). Staff OS on Reave (`INSTALL_CONFIG=levineslaw`). **Staff land on `https://levineslaw.com/admin/`** on the company apex.
 
-## Apex router (required)
+## Apex routing
 
-Both Railway services cannot share `levineslaw.com` without an edge router. Deploy the Worker in **`levineslaw/cloudflare/apex-router.js`** (see `cloudflare/README.md` in that repo).
+`levineslaw.com` and `www.levineslaw.com` are custom domains on the **Astro** service. Staff paths are proxied to Reave on the private network (`REAVE_UPSTREAM` on the Astro service, default `http://reave.railway.internal:8080`). See `levineslaw/src/lib/reaveProxy.ts`.
 
-| Variable | Value |
-|----------|--------|
-| `ASTRO_ORIGIN` | Railway public URL for **levineslaw** |
-| `REAVE_ORIGIN` | Railway public URL for **reave** |
+A redirect from Astro to `https://levineslaw.com/admin` loops. A Cloudflare worker that fetches the public Railway URL also fails: Railway overwrites `X-Forwarded-Host`, and `Host: levineslaw.com` is routed back to the service that owns the domain.
 
 **Path rules (summary)**
 
