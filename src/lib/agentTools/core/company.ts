@@ -92,6 +92,10 @@ async function handle_update_company_settings(
   if (args.support_phone_mobile !== undefined) {
     input.supportPhoneMobile = args.support_phone_mobile;
   }
+  if (args.vapiWebChat !== undefined || args.vapi_web_chat !== undefined) {
+    const raw = args.vapiWebChat ?? args.vapi_web_chat;
+    input.vapiWebChat = raw === true || raw === 'true' || raw === '1' || raw === 'on' || raw === 1;
+  }
   if (args.sync_hours_to_calcom !== undefined) input.syncHoursToCalcom = args.sync_hours_to_calcom;
   if (args.sync_hours_to_gbp !== undefined) input.syncHoursToGbp = args.sync_hours_to_gbp;
 

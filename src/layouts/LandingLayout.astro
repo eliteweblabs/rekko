@@ -15,6 +15,7 @@ import ScrollFadeIn from "../components/ScrollFadeIn.astro";
 import { formatHtmlPageTitle, formatPwaAppTitle } from "../lib/pageTitle";
 import PlausibleScript from "../components/PlausibleScript.astro";
 import SiteVoiceWidget from "../components/SiteVoiceWidget.astro";
+import VapiWebChat from "../components/VapiWebChat.astro";
 import { isHomepageVoiceWidgetEnabled } from "../lib/vapiPlugin";
 import { getPageSeoOverride, mergePageKeywords } from "../lib/pageSeo";
 import { formatSearchKeywordsMeta, resolvePageSearchKeywords } from "../lib/searchKeywords";
@@ -248,6 +249,7 @@ const manifest = landing.manifest;
   >
     <slot />
     <SiteVoiceWidget />
+    <VapiWebChat />
     <ScrollFadeIn />
     <CookieNotice />
   </body>

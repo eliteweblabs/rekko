@@ -69,3 +69,16 @@ export function isHomepageVoiceWidgetEnabled(company?: Pick<CompanyConfig, 'vapi
   }
   return Boolean(vapiPublicKey() && resolveVapiAssistantId(company));
 }
+
+/**
+ * Text chat fixed to the bottom of public pages.
+ * Off until an admin turns on "Enable web chat". Voice uses homepageVoice instead.
+ * Transcript email and other tools stay on the Vapi assistant.
+ */
+export function isVapiWebChatEnabled(
+  company?: Pick<CompanyConfig, 'vapiAssistantId' | 'vapiWebChat'>,
+): boolean {
+  if (!isVapiAdminPluginEnabled()) return false;
+  if (company?.vapiWebChat !== true) return false;
+  return Boolean(vapiPublicKey() && resolveVapiAssistantId(company));
+}

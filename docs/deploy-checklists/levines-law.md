@@ -25,7 +25,7 @@ Blog writers sign in through **`/writers/login/`**, which uses the same Clerk si
 | `PUBLIC_SITE_DOMAIN` | `levineslaw.com` |
 | `LAW_RESEND_API_KEY` | Resend key allowed to send as the law office (falls back to `RESEND_API_KEY`) |
 | `CONTACT_FROM` | From address for case-evaluation mail |
-| `PUBLIC_VAPI_PUBLIC_KEY` / `PUBLIC_VAPI_ASSISTANT_ID` | Unchanged |
+| `PUBLIC_VAPI_PUBLIC_KEY` | Still unset. Required before the web chat button can appear. Assistant ID is stored in company settings. |
 
 Clerk proxy: `https://levineslaw.com/__clerk`.
 
@@ -39,7 +39,7 @@ NFC: **`https://levineslaw.com/card`** (Reave).
 
 ## Vapi
 
-Reave **`homepageVoice: true`** — `SiteVoiceWidget` on Reave-served paths. Vapi keys are still a later step.
+The Vapi module is already on this install. **Enable web chat** (Admin → Vapi) mounts Vapi’s text widget, fixed bottom-right, on the law pages. It needs `PUBLIC_VAPI_PUBLIC_KEY` and the assistant ID. Voice (`homepageVoice`) is a separate widget and is not on the law layout. Emailing a transcript is a function on the assistant in Vapi.
 
 ## Smoke tests
 

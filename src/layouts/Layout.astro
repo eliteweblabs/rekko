@@ -24,6 +24,7 @@ import PlausibleScript from "../components/PlausibleScript.astro";
 import OrganizationJsonLd from "../components/OrganizationJsonLd.astro";
 import BrandLcpPreload from "../components/BrandLcpPreload.astro";
 import SiteVoiceWidget from "../components/SiteVoiceWidget.astro";
+import VapiWebChat from "../components/VapiWebChat.astro";
 import "../styles/brand.css";
 
 export interface Props {
@@ -197,6 +198,7 @@ try {
 		<ScrollFadeIn />
 		<CookieNotice />
 		<SiteVoiceWidget />
+		<VapiWebChat />
 		<slot name="end" />
 	</body>
 </html>

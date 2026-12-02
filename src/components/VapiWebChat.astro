@@ -1,0 +1,42 @@
+---
+import { getCompanyConfig } from '../lib/companyConfig';
+import { isVapiWebChatEnabled, resolveVapiAssistantId, vapiPublicKey } from '../lib/vapiPlugin';
+
+const company = await getCompanyConfig(Astro.request);
+const enabled = isVapiWebChatEnabled(company);
+const publicKey = vapiPublicKey() || '';
+const assistantId = resolveVapiAssistantId(company) || '';
+const accent = company.brandPrimary || '#6a3b75';
+const fill = (raw: string) =>
+  raw
+    .replaceAll('{{companyName}}', company.name)
+    .replaceAll('{{companyDescription}}', company.description)
+    .replaceAll('{{companyDomain}}', company.domain);
+const empty = fill(company.vapiFirstMessage.trim() || 'Questions? Send us a message.');
+---
+
+{
+  enabled && (
+    <>
+      <script
+        is:inline
+        src="https://unpkg.com/@vapi-ai/client-sdk-react/dist/embed/widget.umd.js"
+        async
+      />
+      <vapi-widget
+        public-key={publicKey}
+        assistant-id={assistantId}
+        mode="chat"
+        position="bottom-right"
+        theme="light"
+        size="full"
+        base-color="#f7f3f8"
+        accent-color={accent}
+        button-base-color={accent}
+        button-accent-color="#ffffff"
+        main-label="Chat with us"
+        empty-chat-message={empty}
+      />
+    </>
+  )
+}

@@ -11286,7 +11286,7 @@ const VAPI_DEFAULT_FIRST_MESSAGE =
   'Hi! Thanks for reaching out to {{companyName}}. How can I help you today?';
 
 const VAPI_DEFAULT_SYSTEM_PROMPT =
-  `[Identity]\nYou are the voice assistant for {{companyName}}.\n\n[About]\n{{companyDescription}}\n\n[Guidelines]\n- Speak naturally and concisely.\n- You represent {{companyName}} only. Never introduce yourself as a different brand, product, or company name.\n- Website: {{companyDomain}}\n- If you do not know an answer, say so and suggest visiting {{companyDomain}} or leaving contact details.\n\n[Channel]\nYou are on the website voice widget (web call). Keep replies short enough to say aloud in one breath.`;
+  `[Identity]\nYou are the assistant for {{companyName}}.\n\n[About]\n{{companyDescription}}\n\n[Guidelines]\n- Speak naturally and concisely.\n- You represent {{companyName}} only. Never introduce yourself as a different brand, product, or company name.\n- Website: {{companyDomain}}\n- If you do not know an answer, say so and suggest visiting {{companyDomain}} or leaving contact details.\n\n[Channel]\nYou may be on a website voice call or a text chat. On a call, keep replies short enough to say aloud in one breath. In text chat, write in short paragraphs.`;
 
 function renderVapiPanel(company) {
   const c = company || {};
@@ -11298,7 +11298,7 @@ function renderVapiPanel(company) {
     `<div class="profile-panel-scroll">` +
       `<div class="prof-card">` +
         `<h1 class="prof-title">Vapi</h1>` +
-        `<p class="prof-subtitle">Voice assistant ID, greeting, and system prompt.</p>` +
+        `<p class="prof-subtitle">Assistant ID, web chat, greeting, and system prompt.</p>` +
         `<div id="vapi-alert" class="prof-alert" hidden></div>` +
         `<form id="vapi-form" class="prof-form">` +
           profSection(
@@ -11310,8 +11310,22 @@ function renderVapiPanel(company) {
             (syncBtn ? `<div class="prof-actions">${syncBtn}</div>` : ''),
           ) +
           profSection(
+            'Web chat',
+            'Text chat fixed to the bottom of the public site. Voice stays its own widget. Emailing a transcript is a function on the assistant in Vapi.',
+            `<div class="prof-field">` +
+              `<div class="prof-contact-mobile-toggle">` +
+                `<span class="prof-contact-mobile-toggle-label" id="vapi-web-chat-label">Enable web chat</span>` +
+                `<button type="button" class="prof-plugin-toggle" role="switch" id="vapi-web-chat-switch"` +
+                  ` aria-labelledby="vapi-web-chat-label"` +
+                  ` aria-checked="${c.vapiWebChat ? 'true' : 'false'}"></button>` +
+              `</div>` +
+              `<input id="vapi-web-chat" name="vapiWebChat" type="checkbox" value="1" tabindex="-1" aria-hidden="true"${c.vapiWebChat ? ' checked' : ''} />` +
+              `<span class="prof-hint">Needs <code>PUBLIC_VAPI_PUBLIC_KEY</code> and an assistant ID. The button uses the company primary color.</span>` +
+            `</div>`,
+          ) +
+          profSection(
             'Prompts',
-            'Spoken greeting and system instructions. Placeholders are filled at call time.',
+            'Greeting and system instructions. Placeholders are filled when the assistant syncs. The same prompt covers voice and text chat.',
             `<div class="prof-field"><label for="vapi-first-message">First message</label>` +
             `<textarea id="vapi-first-message" name="vapiFirstMessage" rows="3" placeholder="${escHtml(VAPI_DEFAULT_FIRST_MESSAGE)}">${escHtml(c.vapiFirstMessage || '')}</textarea>` +
             `<span class="prof-hint">Supports <code>{{companyName}}</code> — filled at call time.</span></div>` +
@@ -12003,6 +12017,8 @@ function bindVapiForm(root) {
     formSelector: '#vapi-form',
     alertEl: root.querySelector('#vapi-alert'),
     async save(payload) {
+      const box = root.querySelector('#vapi-web-chat');
+      payload.vapiWebChat = box instanceof HTMLInputElement && box.checked ? '1' : '0';
       const res = await fetch('/api/admin/company', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -12013,6 +12029,19 @@ function bindVapiForm(root) {
       return { ok: res.ok, error: json.error };
     },
   });
+
+  const webChatSwitch = root.querySelector('#vapi-web-chat-switch');
+  const webChatBox = root.querySelector('#vapi-web-chat');
+  if (webChatSwitch instanceof HTMLButtonElement && webChatBox instanceof HTMLInputElement && !webChatSwitch.dataset.bound) {
+    webChatSwitch.dataset.bound = '1';
+    setToggleSwitch(webChatSwitch, webChatBox.checked);
+    webChatSwitch.addEventListener('click', () => {
+      const on = webChatSwitch.getAttribute('aria-checked') !== 'true';
+      setToggleSwitch(webChatSwitch, on);
+      webChatBox.checked = on;
+      webChatBox.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
 
   const syncBtn = root.querySelector('#vapi-sync-btn');
   const alertEl = root.querySelector('#vapi-alert');
