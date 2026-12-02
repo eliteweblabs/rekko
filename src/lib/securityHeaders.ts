@@ -36,16 +36,35 @@ const CLERK_CAPTCHA_SRC = 'https://challenges.cloudflare.com https://*.protect.c
 
 const PLAUSIBLE_SRC = plausiblePublicOrigin() ?? '';
 
+/**
+ * CMSpeak overlay origin (`cmspeak.js`, `cmspeak.css`, and its edit API).
+ * Set per install via PUBLIC_CMSPEAK_URL; omitted from CSP when unset.
+ */
+function cmspeakCspOrigin(): string {
+  const raw = (serverEnv('PUBLIC_CMSPEAK_URL') || '').trim();
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
+    if (/[\s;,]/.test(url.origin)) return '';
+    return url.origin;
+  } catch {
+    return '';
+  }
+}
+
+const CMSPEAK_SRC = cmspeakCspOrigin();
+
 /** Deploy-wizard GitHub App manifest POSTs to github.com; client landings use Web3Forms. */
 export const CSP_FORM_ACTION = "'self' https://github.com https://api.web3forms.com";
 
 const CSP_VALUE = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' 'unsafe-eval' ${CLERK_SRC} ${CLERK_CAPTCHA_SRC}${PLAUSIBLE_SRC ? ` ${PLAUSIBLE_SRC}` : ''} https://cdn.jsdelivr.net https://api.mapbox.com https://static.cloudflareinsights.com`,
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://api.mapbox.com https://cdn.jsdelivr.net",
+  `script-src 'self' 'unsafe-inline' 'unsafe-eval' ${CLERK_SRC} ${CLERK_CAPTCHA_SRC}${PLAUSIBLE_SRC ? ` ${PLAUSIBLE_SRC}` : ''} https://cdn.jsdelivr.net https://api.mapbox.com https://static.cloudflareinsights.com${CMSPEAK_SRC ? ` ${CMSPEAK_SRC}` : ''}`,
+  `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://api.mapbox.com https://cdn.jsdelivr.net${CMSPEAK_SRC ? ` ${CMSPEAK_SRC}` : ''}`,
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https:",
-  `connect-src 'self' ${CLERK_SRC} ${CLERK_CAPTCHA_SRC}${PLAUSIBLE_SRC ? ` ${PLAUSIBLE_SRC}` : ''} https://clerk-telemetry.com https://*.clerk-telemetry.com https://cdn.jsdelivr.net https://api.vapi.ai https://*.vapi.ai wss://*.vapi.ai https://*.daily.co wss://*.daily.co https://cloudflareinsights.com https://api.mapbox.com https://*.tiles.mapbox.com https://events.mapbox.com https://*.openstreetmap.org https://nominatim.openstreetmap.org`,
+  `connect-src 'self' ${CLERK_SRC} ${CLERK_CAPTCHA_SRC}${PLAUSIBLE_SRC ? ` ${PLAUSIBLE_SRC}` : ''} https://clerk-telemetry.com https://*.clerk-telemetry.com https://cdn.jsdelivr.net https://api.vapi.ai https://*.vapi.ai wss://*.vapi.ai https://*.daily.co wss://*.daily.co https://cloudflareinsights.com https://api.mapbox.com https://*.tiles.mapbox.com https://events.mapbox.com https://*.openstreetmap.org https://nominatim.openstreetmap.org${CMSPEAK_SRC ? ` ${CMSPEAK_SRC}` : ''}`,
   "media-src 'self' blob: https:",
   "worker-src 'self' blob:",
   `frame-src 'self' ${CLERK_SRC} ${CLERK_CAPTCHA_SRC}`,
