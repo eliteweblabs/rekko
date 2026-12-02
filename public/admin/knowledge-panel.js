@@ -43,7 +43,7 @@ import { escHtml, adminFetch, readAdminJson, readApiJson, linkifyPlainText, side
 // import { attachSidebarListReorder, persistKnowledgeOrder } from './todo-panel.js?v=20260830a';
 import { confirmDiscardChanges } from './clients-panel.js?v=20260830a';
 import { destroyCourtsGateMap, mountCourtsGateMap } from './courts-gate-map.js?v=20260820a';
-import { queueUndoableDelete } from './shake-undo.js?v=20260824a';
+import { queueUndoableDelete } from './shake-undo.js?v=20261202a';
 
 /** Injected by os-map-loader via initKnowledgePanel(). */
 let shell = {};

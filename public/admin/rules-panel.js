@@ -96,7 +96,7 @@ import {
   titleFromRulePhrases,
 } from './rule-chip-editor.js?v=20260829a';
 import { NOTICE_ACTION_ICONS } from './admin-notice.js?v=20260828a';
-import { queueUndoableDelete } from './shake-undo.js?v=20260824a';
+import { queueUndoableDelete } from './shake-undo.js?v=20261202a';
 
 /** Injected by os-map-loader via initRulesPanel(). */
 let shell = {};

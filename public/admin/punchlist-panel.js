@@ -17,7 +17,7 @@ import {
 import { createPaneHeader } from './pane-header.js?v=20260821c';
 import { escHtml, adminFetch, readAdminJson, readApiJson, mountPanelSkeleton } from './shared.js?v=20260810a';
 import { mountListFilterTabs } from './filter-tabs.js?v=20260813a';
-import { queueUndoableDelete } from './shake-undo.js?v=20260824a';
+import { queueUndoableDelete } from './shake-undo.js?v=20261202a';
 
 let shell = {};
 

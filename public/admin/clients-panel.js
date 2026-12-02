@@ -38,7 +38,7 @@ import {
 } from './admin-ui.js?v=20261016a';
 import { escHtml, adminFetch, readAdminJson, readApiJson, linkifyPlainText, registerContactAuthorIcons, mountPanelSkeleton, skeletonHtml, formatPhoneInput, phoneToStorage, isValidPhone, attachPhoneFormatter, showPersonal, emailInboxEnabled } from './shared.js?v=20260811d';
 import { osConfirm } from './os-dialog.js?v=20260826a';
-import { queueUndoableDelete } from './shake-undo.js?v=20260824a';
+import { queueUndoableDelete } from './shake-undo.js?v=20261202a';
 import {
   openMediaPicker,
   brandingRasterMediaFilter,

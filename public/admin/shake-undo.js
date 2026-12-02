@@ -1,11 +1,15 @@
 /**
- * Shake-to-undo for reversible admin actions (notification dismiss, send undo).
+ * Shake-to-undo for reversible admin actions (notification dismiss, email send,
+ * email delete / archive / junk / receipt, and the same for drafts).
  *
  * Flow: optimistic UI → short undo window → commit. Shake (when motion is available)
  * or tapping Undo cancels the commit and runs the undo callback.
  *
- * Deletes use queueUndoableDelete() for optimistic hide + immediate commit only —
- * trash controls already require a second tap (confirmDelete), so no undo toast.
+ * Pass hiddenIds to keep rows out of a list refresh during the window, and
+ * replacements to keep an optimistic patched record in place of the server copy.
+ *
+ * queueUndoableDelete() is the immediate-commit path for entities whose trash
+ * control already requires a second tap (confirmDelete) and does not use this toast.
  *
  * iOS 13+ requires DeviceMotionEvent.requestPermission() from a user gesture; call
  * ensureShakePermission() from the dismiss tap/swipe before queueing.
@@ -20,7 +24,7 @@ const MOTION_PREF_KEY = 'reave-motion-permission';
 /** Ignore momentary hides (desktop PWA titlebar / permission dialogs). */
 const VISIBILITY_COMMIT_MS = 400;
 
-/** @type {{ key: string, commit: () => (void|Promise<void>), undo: () => (void|Promise<void>), timer: ReturnType<typeof setTimeout> } | null} */
+/** @type {{ key: string, commit: () => (void|Promise<void>), undo: () => (void|Promise<void>), onCommitError?: (err: unknown) => (void|Promise<void>), timer: ReturnType<typeof setTimeout>, hiddenIds: string[], replacementIds: string[] } | null} */
 let pending = null;
 let shakeListening = false;
 let lastShakeAt = 0;
@@ -211,27 +215,38 @@ function showUndoToast(onUndo) {
 
 async function flushPendingCommit() {
   if (!pending) return;
-  const { commit, timer } = pending;
-  clearTimeout(timer);
+  const current = pending;
+  clearTimeout(current.timer);
   pending = null;
   hideUndoToast();
   stopShakeListeningIfIdle();
+  let failed = null;
   try {
-    await commit();
+    await current.commit();
+  } catch (e) {
+    failed = e;
+  } finally {
+    // Drop holds before the error restore so a list refresh cannot hide the rows again.
+    releaseUndoHolds(current.hiddenIds, current.replacementIds);
+  }
+  if (!failed || typeof current.onCommitError !== 'function') return;
+  try {
+    await current.onCommitError(failed);
   } catch {
-    /* commit errors surface via their own handlers when possible */
+    /* ignore */
   }
 }
 
 async function performPendingUndo() {
   if (!pending) return;
-  const { undo, timer } = pending;
-  clearTimeout(timer);
+  const current = pending;
+  clearTimeout(current.timer);
   pending = null;
   hideUndoToast();
   stopShakeListeningIfIdle();
+  releaseUndoHolds(current.hiddenIds, current.replacementIds);
   try {
-    await undo();
+    await current.undo();
   } catch {
     /* ignore */
   }
@@ -239,7 +254,16 @@ async function performPendingUndo() {
 
 /**
  * Queue a single undoable action. A new queue call commits any previous pending action first.
- * @param {{ key: string, commit: () => (void|Promise<void>), undo: () => (void|Promise<void>) }} opts
+ * hiddenIds stay out of list refreshes until commit or undo. replacements overlay the
+ * server row with the optimistic record for the same window.
+ * @param {{
+ *   key: string,
+ *   commit: () => (void|Promise<void>),
+ *   undo: () => (void|Promise<void>),
+ *   hiddenIds?: string[],
+ *   replacements?: Array<[string, unknown]>,
+ *   onCommitError?: (err: unknown) => (void|Promise<void>),
+ * }} opts
  */
 export async function queueShakeUndo(opts) {
   const key = String(opts?.key || '').trim();
@@ -247,7 +271,15 @@ export async function queueShakeUndo(opts) {
   const undo = opts?.undo;
   if (!key || typeof commit !== 'function' || typeof undo !== 'function') return;
 
+  const hiddenIds = cleanHoldIds(opts.hiddenIds);
+  const replacements = Array.isArray(opts.replacements) ? opts.replacements : [];
+  const replacementIds = cleanHoldIds(replacements.map((pair) => pair?.[0]));
+  const onCommitError = opts?.onCommitError;
+  applyUndoHolds(hiddenIds, replacements);
+
   if (pending) await flushPendingCommit();
+  // The flushed action releases its own ids. Re-apply in case they overlapped.
+  applyUndoHolds(hiddenIds, replacements);
 
   startShakeListening();
 
@@ -255,7 +287,7 @@ export async function queueShakeUndo(opts) {
     void flushPendingCommit();
   }, UNDO_WINDOW_MS);
 
-  pending = { key, commit, undo, timer };
+  pending = { key, commit, undo, onCommitError, timer, hiddenIds, replacementIds };
   showUndoToast(() => {
     void performPendingUndo();
   });
@@ -293,6 +325,42 @@ function rememberHiddenIds(ids) {
 
 function forgetHiddenIds(ids) {
   for (const id of ids) hiddenUntilCommit.delete(id);
+}
+
+/** Optimistic records that must win over a list refresh until commit or undo. */
+const heldReplacements = new Map();
+
+function cleanHoldIds(ids) {
+  return (Array.isArray(ids) ? ids : []).map((id) => String(id || '').trim()).filter(Boolean);
+}
+
+function applyUndoHolds(hiddenIds, replacements) {
+  rememberHiddenIds(hiddenIds);
+  for (const pair of replacements) {
+    const id = String(pair?.[0] || '').trim();
+    if (!id) continue;
+    if (pair[1] == null) heldReplacements.delete(id);
+    else heldReplacements.set(id, pair[1]);
+  }
+}
+
+function releaseUndoHolds(hiddenIds, replacementIds) {
+  forgetHiddenIds(hiddenIds || []);
+  for (const id of replacementIds || []) heldReplacements.delete(id);
+}
+
+/**
+ * List refresh helper: drop rows hidden until commit, and overlay optimistic patches.
+ * @param {Array} items
+ * @param {(item: any) => string} getId
+ */
+export function applyHeldMailState(items, getId) {
+  const filtered = filterHiddenUntilCommit(items, getId);
+  if (!heldReplacements.size || !Array.isArray(filtered)) return filtered;
+  return filtered.map((item) => {
+    const id = String(getId(item) || '');
+    return heldReplacements.has(id) ? heldReplacements.get(id) : item;
+  });
 }
 
 /**

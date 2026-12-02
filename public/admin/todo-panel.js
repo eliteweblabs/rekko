@@ -43,7 +43,7 @@ import { confirmDiscardChanges } from './clients-panel.js?v=20260830a';
 import { chatState, openReaveShareSheet, refreshChatSidebarList } from './chat-panel.js?v=20260824a';
 import { knowledgeState, refreshKnowledgeSidebarList } from './knowledge-panel.js?v=20260824a';
 import { mountListFilterTabs } from './filter-tabs.js?v=20260813a';
-import { queueUndoableDelete } from './shake-undo.js?v=20260824a';
+import { queueUndoableDelete } from './shake-undo.js?v=20261202a';
 
 /** Injected by os-map-loader via initTodoPanel(). */
 let shell = {};

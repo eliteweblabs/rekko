@@ -238,9 +238,8 @@ import {
   isShakeUndoPendingKey,
   pendingShakeUndoKey,
   queueShakeUndo,
-  queueUndoableDelete,
-  filterHiddenUntilCommit,
-} from './shake-undo.js?v=20260824a';
+  applyHeldMailState,
+} from './shake-undo.js?v=20261202a';
 import {
   initChatPanel,
   chatState,
@@ -17280,18 +17279,19 @@ function createEmailAgentDropdown(ev, opts = {}) {
 }
 
 async function markEmailJunk(ev) {
-  closeOpenSwipeRow();
-  try {
-    const res = await fetch(`/api/email/inbox/${encodeURIComponent(ev.id)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ category: 'junk', action: 'junk', status: 'JUNK' }),
-    });
-    const data = await readApiJson(res);
-    applyEmailPatchResult(ev.id, data.event);
-  } catch (e) {
-    osAlert({ title: 'Could not mark junk', bodyHtml: escHtml(e.message) });
-  }
+  await undoableInboxPatch(
+    ev,
+    { category: 'junk', action: 'junk', status: 'JUNK' },
+    { key: `junk:email:${ev?.id}`, errorTitle: 'Could not mark junk' },
+  );
+}
+
+async function unmarkEmailJunk(ev) {
+  await undoableInboxPatch(
+    ev,
+    { category: 'review', action: 'review', status: 'UNMATCHED' },
+    { key: `unjunk:email:${ev?.id}`, errorTitle: 'Update failed' },
+  );
 }
 
 function emailDeleteCommitErrorMessage(err) {
@@ -17351,12 +17351,11 @@ function removeEmailsLocally(events, { pickAdjacent = false } = {}) {
 }
 
 function restoreEmailsLocally(snapshots, { restoreActiveId = null } = {}) {
-  const have = new Set(emailState.allEvents.map((e) => e.id));
   const next = emailState.allEvents.slice();
   for (const snap of snapshots) {
-    if (have.has(snap.ev.id)) continue;
-    next.splice(Math.min(snap.idx, next.length), 0, snap.ev);
-    have.add(snap.ev.id);
+    const idx = next.findIndex((e) => e.id === snap.ev.id);
+    if (idx === -1) next.splice(Math.min(snap.idx, next.length), 0, snap.ev);
+    else next[idx] = snap.ev;
   }
   emailState.allEvents = next;
   if (restoreActiveId && emailState.allEvents.some((e) => e.id === restoreActiveId)) {
@@ -17364,6 +17363,86 @@ function restoreEmailsLocally(snapshots, { restoreActiveId = null } = {}) {
   }
   renderEmailPanel();
   syncEmailTabBadges();
+}
+
+function patchEmailsLocally(nextEvents) {
+  for (const event of nextEvents) {
+    const idx = emailState.allEvents.findIndex((e) => e.id === event.id);
+    if (idx !== -1) emailState.allEvents[idx] = event;
+    const action = String(event.action || '').toLowerCase();
+    if (
+      event.category === 'junk' ||
+      event.category === 'auto_deleted' ||
+      action === 'filed' ||
+      action === 'junk' ||
+      action === 'deleted'
+    ) {
+      removeEmailRelatedAlertBanners(event.id);
+    }
+  }
+  if (emailState.activeId && !filteredInboxEvents().some((e) => e.id === emailState.activeId)) {
+    emailState.activeId = null;
+  }
+  renderEmailPanel();
+  syncEmailTabBadges();
+}
+
+/**
+ * Optimistic mailbox change, then the same Undo pill used for send.
+ * The server write waits until the window ends.
+ */
+async function queueUndoableEmailChange({
+  key,
+  hiddenIds = [],
+  replacements = [],
+  applyLocal,
+  restoreLocal,
+  commit,
+  errorTitle,
+}) {
+  void ensureShakePermission();
+  applyLocal();
+  await queueShakeUndo({
+    key,
+    hiddenIds,
+    replacements,
+    commit,
+    undo: () => restoreLocal(),
+    onCommitError: async (e) => {
+      await restoreLocal();
+      const msg = emailDeleteCommitErrorMessage(e);
+      if (!msg) return;
+      osAlert({ title: errorTitle || 'Could not update email', bodyHtml: escHtml(msg) });
+    },
+  });
+}
+
+async function undoableInboxPatch(ev, patch, { key, errorTitle }) {
+  if (!ev?.id) return;
+  closeOpenSwipeRow();
+  const snapshots = snapshotEmailsById([ev.id]);
+  const snapshot = snapshots[0] || { idx: emailState.allEvents.length, ev };
+  const wasActive = emailState.activeId === ev.id ? ev.id : null;
+  const next = { ...snapshot.ev, ...patch };
+  await queueUndoableEmailChange({
+    key,
+    errorTitle,
+    replacements: [[`email:${ev.id}`, next]],
+    applyLocal: () => patchEmailsLocally([next]),
+    restoreLocal: () => restoreEmailsLocally([snapshot], { restoreActiveId: wasActive }),
+    commit: async () => {
+      const res = await fetch(`/api/email/inbox/${encodeURIComponent(ev.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      const data = await readApiJson(res);
+      if (data.event) {
+        const idx = emailState.allEvents.findIndex((e) => e.id === ev.id);
+        if (idx !== -1) emailState.allEvents[idx] = data.event;
+      }
+    },
+  });
 }
 
 async function bulkDeleteEmails(ids) {
@@ -17374,11 +17453,12 @@ async function bulkDeleteEmails(ids) {
   if (!snapshots.length) return;
   const events = snapshots.map((s) => s.ev);
   const wasActive = emailState.activeId && unique.includes(emailState.activeId) ? emailState.activeId : null;
-  await queueUndoableDelete({
+  await queueUndoableEmailChange({
     key: `delete:emails:${unique.join(',')}`,
-    ids: unique.map((id) => `email:${id}`),
-    hide: () => removeEmailsLocally(events),
-    restore: () => restoreEmailsLocally(snapshots, { restoreActiveId: wasActive }),
+    hiddenIds: unique.map((id) => `email:${id}`),
+    errorTitle: 'Delete failed',
+    applyLocal: () => removeEmailsLocally(events),
+    restoreLocal: () => restoreEmailsLocally(snapshots, { restoreActiveId: wasActive }),
     commit: async () => {
       const data = await requestBulkDeleteEmails(unique);
       if (data.deleted < unique.length) {
@@ -17388,90 +17468,76 @@ async function bulkDeleteEmails(ids) {
         });
       }
     },
-    onCommitError: (e) => {
-      const msg = emailDeleteCommitErrorMessage(e);
-      if (!msg) return;
-      osAlert({ title: 'Delete failed', bodyHtml: escHtml(msg) });
-    },
   });
+}
+
+function archivePatchForEmail(ev) {
+  const patch = { action: 'filed', status: 'FILED' };
+  // Leave triage/junk buckets so the message lands in Archive only.
+  if (ev.category === 'review' || ev.category === 'junk') patch.category = 'internal';
+  return patch;
 }
 
 async function bulkArchiveEmails(ids) {
   if (!ids.length) return;
   closeOpenSwipeRow();
-  for (const id of ids) {
-    const ev = emailState.allEvents.find((e) => e.id === id);
-    if (!ev || isEmailRouted(ev)) continue;
-    try {
-      const patch = { action: 'filed', status: 'FILED' };
-      if (ev.category === 'review') patch.category = 'internal';
-      const res = await fetch(`/api/email/inbox/${encodeURIComponent(id)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(patch),
-      });
-      const data = await readApiJson(res);
-      if (data.event) {
-        const idx = emailState.allEvents.findIndex((e) => e.id === id);
-        if (idx !== -1) emailState.allEvents[idx] = data.event;
+  const unique = [...new Set(ids.filter(Boolean))];
+  const jobs = snapshotEmailsById(unique)
+    .filter((s) => s.ev && !isEmailRouted(s.ev))
+    .map((snapshot) => {
+      const patch = archivePatchForEmail(snapshot.ev);
+      return { snapshot, patch, next: { ...snapshot.ev, ...patch } };
+    });
+  if (!jobs.length) return;
+  const wasActive = emailState.activeId && unique.includes(emailState.activeId) ? emailState.activeId : null;
+  await queueUndoableEmailChange({
+    key: `archive:emails:${jobs.map((job) => job.snapshot.ev.id).join(',')}`,
+    errorTitle: 'Could not archive',
+    replacements: jobs.map((job) => [`email:${job.next.id}`, job.next]),
+    applyLocal: () => patchEmailsLocally(jobs.map((job) => job.next)),
+    restoreLocal: () =>
+      restoreEmailsLocally(
+        jobs.map((job) => job.snapshot),
+        { restoreActiveId: wasActive },
+      ),
+    commit: async () => {
+      for (const job of jobs) {
+        const res = await fetch(`/api/email/inbox/${encodeURIComponent(job.next.id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(job.patch),
+        });
+        const data = await readApiJson(res);
+        if (data.event) {
+          const idx = emailState.allEvents.findIndex((e) => e.id === job.next.id);
+          if (idx !== -1) emailState.allEvents[idx] = data.event;
+        }
       }
-    } catch {
-      /* continue */
-    }
-  }
-  if (emailState.activeId && !filteredInboxEvents().some((e) => e.id === emailState.activeId)) {
-    emailState.activeId = null;
-  }
-  renderEmailPanel();
-  syncEmailTabBadges();
+    },
+  });
 }
 
 async function archiveEmail(ev) {
-  closeOpenSwipeRow();
-  try {
-    const patch = { action: 'filed', status: 'FILED' };
-    // Leave triage/junk buckets so the message lands in Archive only.
-    if (ev.category === 'review' || ev.category === 'junk') patch.category = 'internal';
-    const res = await fetch(`/api/email/inbox/${encodeURIComponent(ev.id)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    });
-    const data = await readApiJson(res);
-    applyEmailPatchResult(ev.id, data.event);
-  } catch (e) {
-    osAlert({ title: 'Could not archive', bodyHtml: escHtml(e.message) });
-  }
+  await undoableInboxPatch(ev, archivePatchForEmail(ev), {
+    key: `archive:email:${ev?.id}`,
+    errorTitle: 'Could not archive',
+  });
 }
 
 async function unarchiveEmail(ev) {
-  closeOpenSwipeRow();
-  try {
-    const res = await fetch(`/api/email/inbox/${encodeURIComponent(ev.id)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ category: 'review', action: 'review', status: 'UNMATCHED' }),
-    });
-    const data = await readApiJson(res);
-    applyEmailPatchResult(ev.id, data.event);
-  } catch (e) {
-    osAlert({ title: 'Could not unarchive', bodyHtml: escHtml(e.message) });
-  }
+  await undoableInboxPatch(
+    ev,
+    { category: 'review', action: 'review', status: 'UNMATCHED' },
+    { key: `unarchive:email:${ev?.id}`, errorTitle: 'Could not unarchive' },
+  );
 }
 
 async function restoreAutoDeletedEmail(ev) {
-  closeOpenSwipeRow();
-  try {
-    const res = await fetch(`/api/email/inbox/${encodeURIComponent(ev.id)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ category: 'review', action: 'review', status: 'UNMATCHED' }),
-    });
-    const data = await readApiJson(res);
-    applyEmailPatchResult(ev.id, data.event);
-  } catch (e) {
-    osAlert({ title: 'Could not keep message', bodyHtml: escHtml(e.message) });
-  }
+  await undoableInboxPatch(
+    ev,
+    { category: 'review', action: 'review', status: 'UNMATCHED' },
+    { key: `keep:email:${ev?.id}`, errorTitle: 'Could not keep message' },
+  );
 }
 
 function applyEmailPatchResult(id, event) {
@@ -17496,7 +17562,6 @@ function applyEmailPatchResult(id, event) {
 }
 
 async function markEmailReceipt(ev) {
-  closeOpenSwipeRow();
   const amount = emailMonetaryAmount(ev);
   if (amount == null) {
     osAlert({
@@ -17525,44 +17590,31 @@ async function markEmailReceipt(ev) {
       detail: 'category=receipt · status=RECEIPT',
     },
   ];
-  try {
-    const res = await fetch(`/api/email/inbox/${encodeURIComponent(ev.id)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        category: 'receipt',
-        action: 'receipt',
-        status: 'RECEIPT',
-        routeNote,
-        classificationAudit,
-      }),
-    });
-    const data = await readApiJson(res);
-    applyEmailPatchResult(ev.id, data.event);
-  } catch (e) {
-    osAlert({ title: 'Could not file receipt', bodyHtml: escHtml(e.message) });
-  }
+  await undoableInboxPatch(
+    ev,
+    {
+      category: 'receipt',
+      action: 'receipt',
+      status: 'RECEIPT',
+      routeNote,
+      classificationAudit,
+    },
+    { key: `receipt:email:${ev?.id}`, errorTitle: 'Could not file receipt' },
+  );
 }
 
 async function unmarkEmailReceipt(ev) {
-  closeOpenSwipeRow();
-  try {
-    const res = await fetch(`/api/email/inbox/${encodeURIComponent(ev.id)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        category: 'review',
-        action: 'review',
-        status: 'UNMATCHED',
-        routeNote: '',
-        classificationAudit: [],
-      }),
-    });
-    const data = await readApiJson(res);
-    applyEmailPatchResult(ev.id, data.event);
-  } catch (e) {
-    osAlert({ title: 'Update failed', bodyHtml: escHtml(e.message) });
-  }
+  await undoableInboxPatch(
+    ev,
+    {
+      category: 'review',
+      action: 'review',
+      status: 'UNMATCHED',
+      routeNote: '',
+      classificationAudit: [],
+    },
+    { key: `unreceipt:email:${ev?.id}`, errorTitle: 'Update failed' },
+  );
 }
 
 function renderFindMissingReceiptsBar() {
@@ -17712,18 +17764,14 @@ async function deleteEmail(ev) {
   const snapshots = snapshotEmailsById([ev.id]);
   const snapshot = snapshots[0] || { idx: emailState.allEvents.length, ev };
   const wasActive = emailState.activeId === ev.id ? ev.id : null;
-  await queueUndoableDelete({
+  await queueUndoableEmailChange({
     key: `delete:email:${ev.id}`,
-    ids: [`email:${ev.id}`],
-    hide: () => removeEmailsLocally([snapshot.ev], { pickAdjacent: true }),
-    restore: () => restoreEmailsLocally([snapshot], { restoreActiveId: wasActive }),
+    hiddenIds: [`email:${ev.id}`],
+    errorTitle: 'Delete failed',
+    applyLocal: () => removeEmailsLocally([snapshot.ev], { pickAdjacent: true }),
+    restoreLocal: () => restoreEmailsLocally([snapshot], { restoreActiveId: wasActive }),
     commit: async () => {
       await deleteInboxEmailRemote(ev.id);
-    },
-    onCommitError: (e) => {
-      const msg = emailDeleteCommitErrorMessage(e);
-      if (!msg) return;
-      osAlert({ title: 'Delete failed', bodyHtml: escHtml(msg) });
     },
   });
 }
@@ -17983,18 +18031,8 @@ function buildEmailSwipeActions(ev) {
     swipeJunkAction({
       label: ev.category === 'junk' ? 'Not junk' : 'Junk',
       onClick: () => {
-        if (ev.category === 'junk') {
-          fetch(`/api/email/inbox/${encodeURIComponent(ev.id)}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ category: 'review', action: 'review', status: 'UNMATCHED' }),
-          })
-            .then(readApiJson)
-            .then((data) => applyEmailPatchResult(ev.id, data.event))
-            .catch((err) => osAlert({ title: 'Update failed', bodyHtml: escHtml(err.message) }));
-        } else {
-          markEmailJunk(ev);
-        }
+        if (ev.category === 'junk') void unmarkEmailJunk(ev);
+        else void markEmailJunk(ev);
       },
     }),
   );
@@ -18076,7 +18114,7 @@ async function loadEmailDraftEvents(quiet) {
     const res = await adminFetch('/api/email/drafts?limit=200');
     const data = await readAdminJson(res, 'Draft mail');
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-    emailState.draftEvents = data.events || [];
+    emailState.draftEvents = applyHeldMailState(data.events || [], (e) => `email-draft:${e.id}`);
     if (activeLocal && emailState.composing) {
       upsertDraftEvent(activeLocal);
     }
@@ -18134,7 +18172,7 @@ async function loadEmailTab(quiet) {
     const data = await readAdminJson(inboxRes, 'Inbox');
     if (!inboxRes.ok) throw new Error(data.error || `HTTP ${inboxRes.status}`);
     const prevInbox = emailState.allEvents || [];
-    emailState.allEvents = filterHiddenUntilCommit(data.events || [], (e) => `email:${e.id}`).map(
+    emailState.allEvents = applyHeldMailState(data.events || [], (e) => `email:${e.id}`).map(
       (ev) => {
         const old = prevInbox.find((p) => p.id === ev.id);
         if (!old?._fullLoaded) return ev;
@@ -20061,25 +20099,53 @@ function clearEmailDraftComposeState() {
 async function deleteEmailDraft(ev) {
   const id = typeof ev === 'string' ? ev : ev?.id;
   if (!id) return;
-  closeOpenSwipeRow();
-  const wasComposing = emailState.composing && emailState.activeDraftId === id;
-  const deleted = await deleteEmailDraftById(id, { silent: false });
-  if (!deleted) return;
-  if (wasComposing) clearEmailDraftComposeState();
-  renderEmailPanel({ preserveSidebar: emailState.inboxFilter === 'draft' });
+  await bulkDeleteEmailDrafts([id]);
 }
 
 async function bulkDeleteEmailDrafts(ids) {
   if (!ids.length) return;
   closeOpenSwipeRow();
   const unique = [...new Set(ids.filter(Boolean))];
-  for (const id of unique) {
-    await deleteEmailDraftById(id, { silent: true });
+  const drafts = unique
+    .map((id) => (emailState.draftEvents || []).find((d) => d.id === id))
+    .filter(Boolean);
+  if (!drafts.length) {
+    for (const id of unique) await deleteEmailDraftById(id, { silent: false });
+    if (emailState.activeDraftId && unique.includes(emailState.activeDraftId)) {
+      clearEmailDraftComposeState();
+    }
+    renderEmailPanel({ preserveSidebar: true });
+    return;
   }
-  if (emailState.activeDraftId && unique.includes(emailState.activeDraftId)) {
-    clearEmailDraftComposeState();
-  }
-  renderEmailPanel({ preserveSidebar: true });
+  const wasComposingId =
+    emailState.composing && unique.includes(emailState.activeDraftId) ? emailState.activeDraftId : null;
+  const composeSnap = wasComposingId ? snapshotActiveEmailCompose() : null;
+  await queueUndoableEmailChange({
+    key: `delete:drafts:${unique.join(',')}`,
+    hiddenIds: unique.map((id) => `email-draft:${id}`),
+    errorTitle: 'Could not delete draft',
+    applyLocal: () => {
+      const drop = new Set(unique);
+      emailState.draftEvents = (emailState.draftEvents || []).filter((d) => !drop.has(d.id));
+      if (wasComposingId) clearEmailDraftComposeState();
+      else if (emailState.activeId && drop.has(emailState.activeId)) {
+        emailState.activeId = null;
+        emailState.activeDraftId = null;
+      }
+      renderEmailPanel({ preserveSidebar: true });
+    },
+    restoreLocal: () => {
+      for (const draft of drafts) upsertDraftEvent(draft);
+      if (composeSnap) restoreEmailComposeSnapshot(composeSnap);
+      else renderEmailPanel({ preserveSidebar: true });
+    },
+    commit: async () => {
+      for (const id of unique) {
+        const ok = await deleteEmailDraftById(id, { silent: true });
+        if (!ok) throw new Error('Could not delete draft');
+      }
+    },
+  });
 }
 
 async function leaveEmailCompose() {
