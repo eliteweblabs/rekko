@@ -1,0 +1,916 @@
+---
+/**
+ * URL-hosted digital cards for NFC marketing.
+ * /cards → builder form (write URL to tag)
+ * /cards?fname=Thomas&lname=Rekko&ig=… → live card (everything from the query string)
+ */
+import BrandBtn from '../components/ui/BrandBtn.astro';
+import BrandFontHead from '../components/BrandFontHead.astro';
+import BrandIconLockup from '../components/BrandIconLockup.astro';
+import Favicon from '../components/Favicon.astro';
+import PwaDocumentTitle from '../components/PwaDocumentTitle.astro';
+import SiteBackground from '../components/SiteBackground.astro';
+import ThemeInit from '../components/ThemeInit.astro';
+import ViewportMeta from '../components/ViewportMeta.astro';
+import PlausibleScript from '../components/PlausibleScript.astro';
+import {
+  appleMapsDirectionsUrl,
+  mapsDirectionsUrl,
+  nativeMapsDirectionsUrl,
+} from '../lib/calendarLinks';
+import { companyHtmlStyleAttr } from '../lib/companyBrandColors';
+import { getCompanyConfig } from '../lib/companyConfig';
+import { formatHtmlPageTitle, formatPwaAppTitle } from '../lib/pageTitle';
+import { socialBrandIconUrl, SIMPLE_ICONS_CDN } from '../lib/platformStack';
+import { requestOrigin } from '../lib/requestOrigin';
+import { shareSafeText } from '../lib/shareSafeText';
+import {
+  buildUrlCardAbsoluteUrl,
+  buildUrlCardLinks,
+  buildUrlCardPath,
+  estimateNdefUriBytes,
+  urlCardDisplayName,
+  urlCardFieldsFromSearchParams,
+  urlCardHasIdentity,
+  type UrlCardLink,
+} from '../lib/urlCard';
+import '../styles/brand.css';
+
+export const prerender = false;
+
+const company = await getCompanyConfig(Astro.request);
+const companyName = company.name?.trim() || 'Rekko';
+const origin = requestOrigin(Astro.request);
+const fields = urlCardFieldsFromSearchParams(Astro.url.searchParams);
+const forceBuild =
+  Astro.url.searchParams.get('build') === '1' ||
+  Astro.url.searchParams.get('edit') === '1' ||
+  Astro.url.searchParams.get('new') === '1';
+const showBuilder = forceBuild || !urlCardHasIdentity(fields);
+
+const displayName = urlCardDisplayName(fields);
+const subtitle = [fields.title.trim(), fields.company.trim()].filter(Boolean).join(' · ');
+const note = fields.note.trim();
+const photoRaw = fields.photo.trim();
+const photoSrc =
+  photoRaw && /^https?:\/\//i.test(photoRaw) ? photoRaw : '';
+
+const links = showBuilder ? [] : buildUrlCardLinks(fields);
+const callLink = links.find((l) => l.id === 'call');
+const textLink = links.find((l) => l.id === 'text');
+const otherLinks = links.filter((l) => l.id !== 'call' && l.id !== 'text');
+
+const address = fields.address.trim();
+const mapsHref = address
+  ? nativeMapsDirectionsUrl(address, Astro.request.headers.get('user-agent'))
+  : '';
+const appleMapsHref = address ? appleMapsDirectionsUrl(address) : '';
+const googleMapsHref = address ? mapsDirectionsUrl(address) : '';
+
+function brandIconSrc(slug: string | undefined): string {
+  if (!slug) return '';
+  if (slug === 'caldotcom') return '/stack/cal-com.png';
+  if (slug === 'linkedin' || slug === 'instagram' || slug === 'facebook') {
+    return socialBrandIconUrl(slug);
+  }
+  return SIMPLE_ICONS_CDN(slug);
+}
+
+const cardPath = buildUrlCardPath(fields);
+const absoluteCardUrl = buildUrlCardAbsoluteUrl(origin, fields);
+const pageTitle = showBuilder
+  ? formatHtmlPageTitle({ siteName: 'NFC digital cards', tagline: companyName })
+  : formatHtmlPageTitle({
+      siteName: displayName,
+      tagline: subtitle || companyName,
+    });
+const pwaTitle = formatPwaAppTitle(showBuilder ? 'NFC cards' : displayName);
+const description = showBuilder
+  ? `Build a URL-hosted digital business card, write it to an NFC tag, and keep it on ${company.domain || 'your site'}.`
+  : note ||
+    [displayName, subtitle, fields.phone, fields.email].filter(Boolean).join(' · ') ||
+    `Contact ${displayName}`;
+const shareTitle = shareSafeText(showBuilder ? 'NFC digital cards' : displayName);
+const canonical = showBuilder
+  ? `${origin.replace(/\/+$/, '')}/cards`
+  : absoluteCardUrl;
+const editHref = `${buildUrlCardPath(fields, { build: true })}`;
+const ndefBytes = estimateNdefUriBytes(absoluteCardUrl);
+
+function linkAria(link: UrlCardLink): string {
+  return link.meta ? `${link.label}: ${link.meta}` : link.label;
+}
+---
+
+<!doctype html>
+<html
+  lang="en"
+  style={companyHtmlStyleAttr(
+    company.fonts,
+    company.brandPrimary,
+    company.brandSecondary,
+    company.headerLogoSize,
+  )}
+>
+  <head>
+    <ThemeInit />
+    <meta charset="UTF-8" />
+    <ViewportMeta />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content={pwaTitle} />
+    <meta name="application-name" content={pwaTitle} />
+    <title>{pageTitle}</title>
+    <PwaDocumentTitle pwaTitle={pwaTitle} />
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:title" content={shareTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content={showBuilder ? 'website' : 'profile'} />
+    <meta property="og:url" content={canonical} />
+    {
+      photoSrc && (
+        <>
+          <meta property="og:image" content={photoSrc} />
+          <meta name="twitter:image" content={photoSrc} />
+        </>
+      )
+    }
+    <meta name="twitter:card" content={photoSrc ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content={shareTitle} />
+    <meta name="twitter:description" content={description} />
+    <Favicon />
+    <BrandFontHead fonts={company.fonts} />
+    <PlausibleScript />
+  </head>
+  <body class:list={['uc-body', showBuilder ? 'uc-body--builder' : 'uc-body--card']}>
+    <SiteBackground />
+
+    {
+      showBuilder ? (
+        <main class="uc-shell uc-shell--builder" id="uc-builder" data-origin={origin.replace(/\/+$/, '')}>
+          <header class="uc-builder-brand">
+            <BrandIconLockup company={company} variant="card" idPrefix="uc-mark" />
+            <h1 class="uc-builder-title">NFC digital cards</h1>
+            <p class="uc-builder-lede">
+              Fill the form → get a URL → write it to a blank NFC tag. The tag opens a card hosted on{' '}
+              <strong>{company.domain || 'this site'}</strong> — socials, payments, and contact info all
+              travel in the link.
+            </p>
+          </header>
+
+          <div class="uc-builder-grid">
+            <form class="uc-form" id="uc-form" autocomplete="on">
+              <fieldset class="uc-fieldset">
+                <legend>Identity</legend>
+                <div class="uc-row2">
+                  <div>
+                    <label class="uc-label" for="uc-fname">First name</label>
+                    <input class="uc-input" id="uc-fname" name="fname" type="text" autocomplete="given-name" placeholder="Thomas" value={fields.fname} />
+                  </div>
+                  <div>
+                    <label class="uc-label" for="uc-lname">Last name</label>
+                    <input class="uc-input" id="uc-lname" name="lname" type="text" autocomplete="family-name" placeholder="Rekko" value={fields.lname} />
+                  </div>
+                </div>
+                <label class="uc-label" for="uc-title">Title</label>
+                <input class="uc-input" id="uc-title" name="title" type="text" placeholder="Founder" value={fields.title} />
+                <label class="uc-label" for="uc-company">Company</label>
+                <input class="uc-input" id="uc-company" name="company" type="text" placeholder={companyName} value={fields.company} />
+                <label class="uc-label" for="uc-note">Short bio</label>
+                <textarea class="uc-input uc-textarea" id="uc-note" name="note" rows="2" placeholder="One line under your name">{fields.note}</textarea>
+                <label class="uc-label" for="uc-photo">Photo URL</label>
+                <input class="uc-input" id="uc-photo" name="photo" type="url" inputmode="url" placeholder="https://…" value={fields.photo} />
+              </fieldset>
+
+              <fieldset class="uc-fieldset">
+                <legend>Contact</legend>
+                <label class="uc-label" for="uc-phone">Phone</label>
+                <input class="uc-input" id="uc-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(503) 555-0100" value={fields.phone} />
+                <label class="uc-label" for="uc-email">Email</label>
+                <input class="uc-input" id="uc-email" name="email" type="email" autocomplete="email" placeholder="hello@example.com" value={fields.email} />
+                <label class="uc-label" for="uc-web">Website</label>
+                <input class="uc-input" id="uc-web" name="web" type="text" inputmode="url" placeholder="example.com" value={fields.web} />
+                <label class="uc-label" for="uc-address">Address</label>
+                <textarea class="uc-input uc-textarea" id="uc-address" name="address" rows="2" placeholder="Optional — opens Maps">{fields.address}</textarea>
+                <label class="uc-label" for="uc-cal">Cal.com / booking</label>
+                <input class="uc-input" id="uc-cal" name="cal" type="text" placeholder="username or https://cal.com/…" value={fields.cal} />
+              </fieldset>
+
+              <fieldset class="uc-fieldset">
+                <legend>Social</legend>
+                <p class="uc-fieldset-note">Handles or full URLs. Short handles keep the NFC URL small.</p>
+                <div class="uc-row2">
+                  <div>
+                    <label class="uc-label" for="uc-ig">Instagram</label>
+                    <input class="uc-input" id="uc-ig" name="ig" type="text" placeholder="@handle" value={fields.ig} />
+                  </div>
+                  <div>
+                    <label class="uc-label" for="uc-fb">Facebook</label>
+                    <input class="uc-input" id="uc-fb" name="fb" type="text" placeholder="page or URL" value={fields.fb} />
+                  </div>
+                </div>
+                <div class="uc-row2">
+                  <div>
+                    <label class="uc-label" for="uc-x">X</label>
+                    <input class="uc-input" id="uc-x" name="x" type="text" placeholder="@handle" value={fields.x} />
+                  </div>
+                  <div>
+                    <label class="uc-label" for="uc-li">LinkedIn</label>
+                    <input class="uc-input" id="uc-li" name="li" type="text" placeholder="in/username" value={fields.li} />
+                  </div>
+                </div>
+                <div class="uc-row2">
+                  <div>
+                    <label class="uc-label" for="uc-yt">YouTube</label>
+                    <input class="uc-input" id="uc-yt" name="yt" type="text" placeholder="@channel" value={fields.yt} />
+                  </div>
+                  <div>
+                    <label class="uc-label" for="uc-tt">TikTok</label>
+                    <input class="uc-input" id="uc-tt" name="tt" type="text" placeholder="@handle" value={fields.tt} />
+                  </div>
+                </div>
+                <div class="uc-row2">
+                  <div>
+                    <label class="uc-label" for="uc-th">Threads</label>
+                    <input class="uc-input" id="uc-th" name="th" type="text" placeholder="@handle" value={fields.th} />
+                  </div>
+                  <div>
+                    <label class="uc-label" for="uc-gh">GitHub</label>
+                    <input class="uc-input" id="uc-gh" name="gh" type="text" placeholder="username" value={fields.gh} />
+                  </div>
+                </div>
+                <div class="uc-row2">
+                  <div>
+                    <label class="uc-label" for="uc-wa">WhatsApp</label>
+                    <input class="uc-input" id="uc-wa" name="wa" type="tel" inputmode="tel" placeholder="+1 phone digits" value={fields.wa} />
+                  </div>
+                  <div>
+                    <label class="uc-label" for="uc-tg">Telegram</label>
+                    <input class="uc-input" id="uc-tg" name="tg" type="text" placeholder="@username" value={fields.tg} />
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset class="uc-fieldset">
+                <legend>Pay</legend>
+                <div class="uc-row2">
+                  <div>
+                    <label class="uc-label" for="uc-venmo">Venmo</label>
+                    <input class="uc-input" id="uc-venmo" name="venmo" type="text" placeholder="username" value={fields.venmo} />
+                  </div>
+                  <div>
+                    <label class="uc-label" for="uc-cashapp">Cash App</label>
+                    <input class="uc-input" id="uc-cashapp" name="cashapp" type="text" placeholder="$cashtag" value={fields.cashapp} />
+                  </div>
+                </div>
+                <label class="uc-label" for="uc-paypal">PayPal.me</label>
+                <input class="uc-input" id="uc-paypal" name="paypal" type="text" placeholder="username" value={fields.paypal} />
+              </fieldset>
+            </form>
+
+            <section class="uc-builder-side" aria-labelledby="uc-preview-heading">
+              <h2 class="uc-side-heading" id="uc-preview-heading">Card URL</h2>
+              <article class="uc-mini-preview" aria-live="polite">
+                <p class="uc-mini-name" id="uc-preview-name">{displayName === 'Digital card' ? 'Your name' : displayName}</p>
+                <p class="uc-mini-sub" id="uc-preview-sub">{subtitle || 'Add contact + socials'}</p>
+              </article>
+              <label class="uc-label" for="uc-url-out">Program this into the NFC tag</label>
+              <textarea class="uc-input uc-textarea uc-url-out" id="uc-url-out" rows="4" readonly>{urlCardHasIdentity(fields) ? absoluteCardUrl : ''}</textarea>
+              <p class="uc-bytes" id="uc-bytes" hidden></p>
+              <div class="uc-actions">
+                <BrandBtn variant="filled" type="button" id="uc-copy" class="uc-action" disabled={!urlCardHasIdentity(fields)}>
+                  Copy URL
+                </BrandBtn>
+                <BrandBtn
+                  variant="glass"
+                  href={urlCardHasIdentity(fields) ? cardPath : '#'}
+                  id="uc-open"
+                  class="uc-action"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-disabled={!urlCardHasIdentity(fields) ? 'true' : 'false'}
+                >
+                  Open card
+                </BrandBtn>
+                <BrandBtn variant="solid" type="button" id="uc-write" class="uc-action" disabled={!urlCardHasIdentity(fields)} hidden>
+                  Write to NFC tag
+                </BrandBtn>
+              </div>
+              <p class="uc-write-hint" id="uc-write-hint">
+                <strong>iPhone:</strong> open NFC Tools → Write → Add record → <strong>URL/URI</strong> → paste the URL above → Write.
+                <strong> Android Chrome:</strong> use Write to NFC tag on this page when available.
+              </p>
+              <p class="uc-write-hint" id="uc-android-hint" hidden>
+                Hold a blank NTAG213/215/216 to the back of the phone when prompted.
+              </p>
+              <p class="uc-status" id="uc-status" hidden></p>
+              <p class="uc-side-note">
+                Tip: prefer short handles over full URLs so the tag fits on NTAG213 (~{ndefBytes || '—'} bytes for the current link when filled).
+              </p>
+            </section>
+          </div>
+        </main>
+      ) : (
+        <main class="uc-shell uc-shell--card">
+          <header class="uc-card-hero">
+            {
+              photoSrc ? (
+                <img class="uc-avatar" src={photoSrc} alt="" width="112" height="112" decoding="async" />
+              ) : (
+                <div class="uc-avatar uc-avatar--fallback" aria-hidden="true">
+                  {(fields.fname || fields.lname || fields.company || '?').slice(0, 1).toUpperCase()}
+                </div>
+              )
+            }
+            <h1 class="uc-card-name">{displayName}</h1>
+            {subtitle && <p class="uc-card-sub">{subtitle}</p>}
+            {note && <p class="uc-card-note">{note}</p>}
+          </header>
+
+          <nav class="uc-card-actions" aria-label={`Contact ${displayName}`}>
+            {(callLink || textLink) && (
+              <div class:list={['uc-phone-row', callLink && textLink && 'uc-phone-row--pair']}>
+                {callLink && (
+                  <a class="uc-btn" href={callLink.href} aria-label={linkAria(callLink)}>
+                    <span class="uc-btn-ico" aria-hidden="true">
+                      {/* IOS_ICONS.phone — keep in sync with public/admin/admin-ui.js */}
+                      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg>
+                    </span>
+                    <span class="uc-btn-copy">
+                      <span class="uc-btn-label">{callLink.label}</span>
+                      {callLink.meta && !textLink && <span class="uc-btn-meta">{callLink.meta}</span>}
+                    </span>
+                  </a>
+                )}
+                {textLink && (
+                  <a class="uc-btn" href={textLink.href} aria-label={linkAria(textLink)}>
+                    <span class="uc-btn-ico" aria-hidden="true">
+                      {/* IOS_ICONS.message — keep in sync with public/admin/admin-ui.js */}
+                      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+                    </span>
+                    <span class="uc-btn-copy">
+                      <span class="uc-btn-label">{textLink.label}</span>
+                    </span>
+                  </a>
+                )}
+                {callLink?.meta && callLink && textLink && (
+                  <p class="uc-phone-row-caption">{callLink.meta}</p>
+                )}
+              </div>
+            )}
+
+            {otherLinks.map((link) => {
+              const isMaps = link.id === 'maps';
+              const href = isMaps && mapsHref ? mapsHref : link.href;
+              const brandSrc = brandIconSrc(link.brandSlug);
+              return (
+                <a
+                  class:list={['uc-btn', link.kind === 'pay' && 'uc-btn--pay']}
+                  href={href}
+                  id={isMaps ? 'uc-directions' : undefined}
+                  data-apple-maps={isMaps ? appleMapsHref : undefined}
+                  data-google-maps={isMaps ? googleMapsHref : undefined}
+                  target={href.startsWith('http') ? '_blank' : undefined}
+                  rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
+                  aria-label={linkAria(link)}
+                >
+                  <span class="uc-btn-ico" aria-hidden="true">
+                    {brandSrc ? (
+                      <img class="uc-brand-ico" src={brandSrc} alt="" width="22" height="22" loading="lazy" decoding="async" />
+                    ) : link.iconKey === 'mail' ? (
+                      <>
+                        {/* IOS_ICONS.mail — keep in sync with public/admin/admin-ui.js */}
+                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                      </>
+                    ) : link.iconKey === 'globe' ? (
+                      <>
+                        {/* IOS_ICONS.globe — keep in sync with public/admin/admin-ui.js */}
+                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+                      </>
+                    ) : link.iconKey === 'map-pin' ? (
+                      <>
+                        {/* IOS_ICONS.map-pin — keep in sync with public/admin/admin-ui.js */}
+                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+                      </>
+                    ) : link.iconKey === 'calendar' ? (
+                      <>
+                        {/* IOS_ICONS.calendar — keep in sync with public/admin/admin-ui.js */}
+                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                      </>
+                    ) : (
+                      <>
+                        {/* IOS_ICONS.link — keep in sync with public/admin/admin-ui.js */}
+                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                      </>
+                    )}
+                  </span>
+                  <span class="uc-btn-copy">
+                    <span class="uc-btn-label">{link.label}</span>
+                    {link.meta && <span class="uc-btn-meta">{link.meta}</span>}
+                  </span>
+                </a>
+              );
+            })}
+          </nav>
+
+          <footer class="uc-card-foot">
+            <a class="uc-foot-edit" href={editHref}>Edit this card</a>
+            <span class="uc-foot-host">Hosted on {company.domain || companyName}</span>
+          </footer>
+        </main>
+      )
+    }
+
+    {
+      !showBuilder && mapsHref && (
+        <script is:inline>
+          (function () {
+            var a = document.getElementById('uc-directions');
+            if (!a) return;
+            var apple = a.getAttribute('data-apple-maps');
+            var google = a.getAttribute('data-google-maps');
+            if (!apple || !google) return;
+            var ua = navigator.userAgent || '';
+            var useApple = /iPhone|iPad|iPod|Macintosh|Mac OS X/i.test(ua);
+            a.href = useApple ? apple : google;
+          })();
+        </script>
+      )
+    }
+    {
+      showBuilder && (
+        <script type="module">
+          import { initUrlCardBuilder } from '../client/urlCardBuilder.ts';
+          initUrlCardBuilder();
+        </script>
+      )
+    }
+  </body>
+</html>
+
+<style is:global>
+  html:has(.uc-body) {
+    min-height: 100%;
+    background-color: var(--site-canvas, #fff);
+  }
+
+  html:has(.uc-body),
+  html:has(.uc-body) body {
+    margin: 0;
+    width: 100%;
+    color-scheme: light dark;
+  }
+</style>
+
+<style>
+  .uc-body {
+    margin: 0;
+    min-height: 100dvh;
+    font-family: var(--font-content);
+    color: var(--site-fg, #171717);
+    background-color: var(--site-canvas, #fff);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .uc-body--card {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .uc-body--card a[href^='mailto:'],
+  .uc-body--card a[href^='tel:'],
+  .uc-body--card a[href^='sms:'],
+  .uc-body--card a[href^='http:'],
+  .uc-body--card a[href^='https:'] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  .uc-body :global(.site-bg-atmosphere) {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    --site-bg-bleed-top: 0;
+    --site-bg-bleed-bottom: 0;
+  }
+
+  .uc-shell {
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+    min-height: 100dvh;
+    width: 100%;
+    padding:
+      max(20px, env(safe-area-inset-top, 0px))
+      max(20px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))
+      max(28px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .uc-shell--builder {
+    max-width: 980px;
+    margin: 0 auto;
+  }
+
+  .uc-shell--card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* ── Builder ── */
+  .uc-builder-brand {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+
+  .uc-builder-title {
+    margin: 16px 0 8px;
+    font-family: var(--font-primary);
+    font-size: clamp(1.45rem, 4vw, 1.9rem);
+    font-weight: 650;
+    letter-spacing: -0.03em;
+  }
+
+  .uc-builder-lede {
+    margin: 0 auto;
+    max-width: 38rem;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    color: var(--site-fg-muted, #525252);
+  }
+
+  .uc-builder-grid {
+    display: grid;
+    gap: 28px;
+  }
+
+  @media (min-width: 860px) {
+    .uc-builder-grid {
+      grid-template-columns: 1.15fr 0.85fr;
+      align-items: start;
+    }
+
+    .uc-builder-side {
+      position: sticky;
+      top: max(16px, env(safe-area-inset-top, 0px));
+    }
+  }
+
+  .uc-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .uc-fieldset {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid color-mix(in srgb, var(--site-fg, #171717) 12%, transparent);
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--site-canvas, #fff) 88%, var(--site-fg, #171717) 4%);
+  }
+
+  .uc-fieldset legend {
+    padding: 0 6px;
+    font-family: var(--font-primary);
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  .uc-fieldset-note {
+    margin: 0 0 10px;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    color: var(--site-fg-muted, #525252);
+  }
+
+  .uc-row2 {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  @media (max-width: 520px) {
+    .uc-row2 {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .uc-label {
+    display: block;
+    margin: 10px 0 6px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--site-fg-muted, #525252);
+  }
+
+  .uc-fieldset > .uc-label:first-of-type,
+  .uc-fieldset > .uc-row2:first-of-type .uc-label {
+    margin-top: 0;
+  }
+
+  .uc-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--site-fg, #171717) 16%, transparent);
+    background: var(--site-canvas, #fff);
+    color: inherit;
+    font: inherit;
+    font-size: 1rem;
+  }
+
+  .uc-textarea {
+    min-height: 0;
+    resize: vertical;
+    line-height: 1.4;
+  }
+
+  .uc-url-out {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+    word-break: break-all;
+  }
+
+  .uc-side-heading {
+    margin: 0 0 12px;
+    font-family: var(--font-primary);
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  .uc-mini-preview {
+    margin: 0 0 14px;
+    padding: 16px;
+    border-radius: 16px;
+    background: var(--brand-glass-bg);
+    border: 1px solid var(--brand-glass-border-color);
+    backdrop-filter: var(--brand-glass-blur);
+    -webkit-backdrop-filter: var(--brand-glass-blur);
+    text-align: center;
+  }
+
+  .uc-mini-name {
+    margin: 0;
+    font-family: var(--font-primary);
+    font-size: 1.2rem;
+    font-weight: 650;
+    letter-spacing: -0.03em;
+  }
+
+  .uc-mini-sub {
+    margin: 6px 0 0;
+    font-size: 0.85rem;
+    color: var(--site-fg-muted, #525252);
+  }
+
+  .uc-bytes {
+    margin: 8px 0 0;
+    font-size: 0.78rem;
+    color: var(--site-fg-muted, #525252);
+  }
+
+  .uc-bytes--warn {
+    color: #b45309;
+  }
+
+  .uc-bytes--danger {
+    color: #b91c1c;
+    font-weight: 600;
+  }
+
+  .uc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .uc-action.is-disabled,
+  .uc-action[aria-disabled='true'] {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  .uc-write-hint,
+  .uc-side-note {
+    margin: 14px 0 0;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--site-fg-muted, #525252);
+  }
+
+  .uc-status {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    font-size: 0.88rem;
+    line-height: 1.4;
+    background: color-mix(in srgb, var(--brand-primary, #111) 10%, transparent);
+  }
+
+  .uc-status--err {
+    background: color-mix(in srgb, #b91c1c 12%, transparent);
+    color: #991b1b;
+  }
+
+  /* ── Live card ── */
+  .uc-card-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    width: min(100%, 22rem);
+    margin-bottom: 28px;
+  }
+
+  .uc-avatar {
+    width: 112px;
+    height: 112px;
+    border-radius: 28px;
+    object-fit: cover;
+    margin-bottom: 18px;
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--site-fg, #171717) 8%, transparent),
+      0 12px 32px color-mix(in srgb, var(--site-fg, #171717) 12%, transparent);
+  }
+
+  .uc-avatar--fallback {
+    display: grid;
+    place-items: center;
+    font-family: var(--font-primary);
+    font-size: 2.5rem;
+    font-weight: 650;
+    letter-spacing: -0.04em;
+    color: var(--brand-btn-fg, #fff);
+    background: var(--brand-btn-bg, #111);
+  }
+
+  .uc-card-name {
+    margin: 0;
+    font-family: var(--font-primary);
+    font-size: clamp(1.75rem, 6vw, 2.25rem);
+    font-weight: 650;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+  }
+
+  .uc-card-sub {
+    margin: 8px 0 0;
+    font-size: 1rem;
+    color: var(--site-fg-muted, #525252);
+  }
+
+  .uc-card-note {
+    margin: 12px 0 0;
+    max-width: 22rem;
+    font-size: 0.95rem;
+    line-height: 1.45;
+    color: var(--site-fg, #171717);
+  }
+
+  .uc-card-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(100%, 22rem);
+  }
+
+  .uc-phone-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .uc-phone-row--pair .uc-btn {
+    flex: 1 1 calc(50% - 5px);
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    min-height: 72px;
+    padding: 12px 10px;
+    text-align: center;
+  }
+
+  .uc-phone-row--pair .uc-btn-copy {
+    align-items: center;
+    text-align: center;
+  }
+
+  .uc-phone-row-caption {
+    flex: 1 1 100%;
+    margin: -2px 0 0;
+    font-size: 0.8rem;
+    line-height: 1.3;
+    text-align: center;
+    color: var(--site-fg-muted, #525252);
+  }
+
+  .uc-btn {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 64px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    text-decoration: none;
+    color: var(--site-fg, #171717);
+    background: var(--brand-glass-bg);
+    border: 1px solid var(--brand-glass-border-color);
+    backdrop-filter: var(--brand-glass-blur);
+    -webkit-backdrop-filter: var(--brand-glass-blur);
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      transform 0.15s ease,
+      background 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  .uc-btn:hover,
+  .uc-btn:focus-visible {
+    background: var(--brand-glass-bg-hover);
+    border-color: var(--brand-glass-border-color-hover);
+  }
+
+  .uc-btn:active {
+    transform: scale(0.985);
+  }
+
+  .uc-btn--pay {
+    background: color-mix(in srgb, var(--brand-primary, #111) 8%, transparent);
+  }
+
+  .uc-btn-ico {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    color: inherit;
+  }
+
+  .uc-brand-ico {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+  }
+
+  .uc-btn-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    text-align: left;
+  }
+
+  .uc-btn-label {
+    font-family: var(--font-primary);
+    font-size: 1.05rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  .uc-btn-meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.8rem;
+    line-height: 1.3;
+    color: var(--site-fg-muted, #525252);
+  }
+
+  .uc-card-foot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin-top: 28px;
+    width: min(100%, 22rem);
+    text-align: center;
+  }
+
+  .uc-foot-edit {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--site-fg, #171717);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .uc-foot-host {
+    font-size: 0.75rem;
+    color: var(--site-fg-muted, #737373);
+  }
+</style>
