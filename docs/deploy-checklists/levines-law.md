@@ -20,6 +20,8 @@ Blog writers sign in through **`/writers/login/`**, which uses the same Clerk si
 
 | Variable | Value |
 |----------|--------|
+| `RAILWAY_API_TOKEN` | `${{ shared.RAILWAY_API_TOKEN }}` — same workspace ops token as **re>I<o studio** (header deploy bulb polls **this** project) |
+| `RAILWAY_WEBHOOK_INGRESS_KEY` | `${{ shared.RAILWAY_WEBHOOK_INGRESS_KEY }}` — same secret as hub; Levines Law project webhook → `https://levineslaw.com/api/webhooks/railway?key=…` (building/deploying/queued + failures) |
 | `INSTALL_CONFIG` | `levineslaw` |
 | `COMPANY_DOMAIN` | `levineslaw.com` |
 | `PUBLIC_SITE_DOMAIN` | `levineslaw.com` |

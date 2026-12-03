@@ -340,12 +340,15 @@ function applyDeployingOverride(snapshot: DeployStatusSnapshot): DeployStatusSna
 
   const overrideCommit = deployingOverride.commit_sha;
   const deployed = snapshot.deployed_sha;
-  const latestSha = snapshot.latest_commit?.sha ?? null;
+  const shaMatch = (a: string | null | undefined, b: string | null | undefined): boolean => {
+    if (!a || !b) return false;
+    const x = a.trim();
+    const y = b.trim();
+    return x === y || x.startsWith(y.slice(0, 7)) || y.startsWith(x.slice(0, 7));
+  };
 
-  if (
-    snapshot.state === 'live' &&
-    (!overrideCommit || overrideCommit === deployed || overrideCommit === latestSha)
-  ) {
+  // Env vars on the running replica caught up — webhook deploy is live.
+  if (snapshot.state === 'live' && overrideCommit && deployed && shaMatch(overrideCommit, deployed)) {
     deployingOverride = null;
     void setDeployFlightIdle();
     return snapshot;
@@ -409,22 +412,29 @@ async function railwayApiSnapshot(
   if (!deps.ok || deps.deployments.length === 0) return null;
 
   const active = deps.deployments.filter((d) => d.status.toUpperCase() !== 'REMOVED');
-  const latest = active[0] ?? deps.deployments[0];
+  const sorted = [...active].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+  );
+  const latest = sorted[0] ?? deps.deployments[0];
   if (!latest) return null;
 
-  const status = latest.status.toUpperCase();
-  const commit = commitFromDeployment(latest);
-
-  if (IN_FLIGHT_STATUSES.has(status)) {
+  // Any in-flight row beats an older SUCCESS at the top of the list (GraphQL often
+  // returns the still-running deploy before the new BUILDING row sorts first).
+  const inFlight = sorted.find((d) => IN_FLIGHT_STATUSES.has(d.status.toUpperCase()));
+  if (inFlight) {
+    const commit = commitFromDeployment(inFlight);
     return {
       state: 'deploying',
       up_to_date: false,
       latest_commit: commit,
-      deployed_at: latest.created_at,
-      minutes_since_push: minutesSince(latest.created_at),
+      deployed_at: inFlight.created_at,
+      minutes_since_push: minutesSince(inFlight.created_at),
       failed_reason: null,
     };
   }
+
+  const status = latest.status.toUpperCase();
+  const commit = commitFromDeployment(latest);
 
   if (FAILED_STATUSES.has(status)) {
     const svc = latest.service_name || 'service';
@@ -439,9 +449,6 @@ async function railwayApiSnapshot(
   }
 
   if (SUCCESS_STATUSES.has(status)) {
-    failedOverride = null;
-    deployingOverride = null;
-    void setDeployFlightIdle();
     const running =
       commit && deployed && commit.sha.startsWith(deployed.slice(0, 7))
         ? commit
