@@ -13,6 +13,7 @@ import { parseStoredBusinessHours, type BusinessHours } from './businessHours';
 import { parseSearchKeywordLines } from './searchKeywords';
 import { projectRoot } from './projectRoot';
 import { clearBrandingPngCache } from './brandingPngCache';
+import { coerceHeaderWordmark } from './headerWordmark';
 
 export type StoredCompanyLogo = {
   dataBase64: string;
@@ -828,6 +829,7 @@ export async function getStoredCompanyConfig(): Promise<StoredCompanyConfig | nu
 export async function setStoredCompanyConfig(patch: StoredCompanyConfig): Promise<boolean> {
   const existing = _cached !== undefined ? _cached : await getStoredCompanyConfig();
   const merged = mergeStored(existing, patch);
+  merged.headerWordmark = coerceHeaderWordmark(merged.headerWordmark, merged);
   try {
     const ok =
       companyConfigStorageBackend() === 'postgres'

@@ -51,7 +51,7 @@ import {
 import { shareSafeText } from './shareSafeText';
 import { DEFAULT_SUPPORT_PHONE } from './defaultSupportPhone';
 import { normalizeHeaderLogoSize, type HeaderLogoSizeId } from './headerLogoSize';
-import { normalizeHeaderWordmark, type HeaderWordmarkId } from './headerWordmark';
+import { coerceHeaderWordmark, normalizeHeaderWordmark, type HeaderWordmarkId } from './headerWordmark';
 import { parsePageSeoOverrides, type PageSeoOverrides } from './pageSeo';
 import { parseSearchKeywordLines } from './searchKeywords';
 
@@ -633,12 +633,33 @@ export function hasCompanyLogoTextAsset(company: CompanyConfig): boolean {
   return Boolean(trim(company.logoTextSvg) || company.logoTextHasRaster);
 }
 
-/** Resolved header wordmark slot — falls back to logo when text-only is unset. */
-export function effectiveHeaderWordmark(company: CompanyConfig): HeaderWordmarkId {
-  if (company.headerWordmark === 'logoText' && hasCompanyLogoTextAsset(company)) {
-    return 'logoText';
-  }
-  return 'logo';
+/** Resolved header wordmark slot — only a slot that actually has a wordmark. */
+export function effectiveHeaderWordmark(
+  company: Pick<
+    CompanyConfig,
+    | 'headerWordmark'
+    | 'logoSvg'
+    | 'logoHasRaster'
+    | 'logoSource'
+    | 'logoPath'
+    | 'logoTextSvg'
+    | 'logoTextHasRaster'
+  >,
+): HeaderWordmarkId {
+  return coerceHeaderWordmark(company.headerWordmark, {
+    logoSvg: company.logoSvg,
+    logoData: company.logoHasRaster ? '1' : null,
+    logoMediaType: company.logoHasRaster ? 'image/*' : null,
+    logoPath:
+      company.logoSource === 'hidden'
+        ? ''
+        : company.logoSource === 'admin'
+          ? company.logoPath
+          : null,
+    logoTextSvg: company.logoTextSvg,
+    logoTextData: company.logoTextHasRaster ? '1' : null,
+    logoTextMediaType: company.logoTextHasRaster ? 'image/*' : null,
+  });
 }
 
 /** Inline SVG for the public header wordmark. */
@@ -837,6 +858,7 @@ function resolveFromStored(stored: StoredCompanyConfig | null, request?: Request
     ...logoText,
     ...icon,
   };
+  config.headerWordmark = effectiveHeaderWordmark(config);
   _cachedName = name;
   _cachedDomain = domain;
   return attachCompanyOgFields(config);

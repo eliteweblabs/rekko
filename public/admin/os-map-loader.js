@@ -8939,6 +8939,7 @@ function bindCompanyBrandAssetControls(root, getCompany, ctx = {}) {
             ? { logoTextSvgOverride: svgTa.value }
             : { iconSvgOverride: svgTa.value };
       syncBrandAssetThemePreviews(root, role, company, previewOpts);
+      if (role === 'logo' || role === 'logoText') syncHeaderWordmarkToggleUi(root, company);
     });
   }
 }
@@ -8950,34 +8951,123 @@ function refreshCompanyBrandAssetModes(root, company) {
   }
 }
 
-function syncHeaderWordmarkToggleUi(root, company) {
-  const choice = company?.headerWordmark === 'logoText' ? 'logoText' : 'logo';
-  root.querySelectorAll('[data-header-wordmark]').forEach((btn) => {
-    if (!(btn instanceof HTMLButtonElement)) return;
-    const on = btn.dataset.headerWordmark === choice;
-    setToggleSwitch(btn, on);
-  });
+function headerWordmarkChoiceId(raw) {
+  return raw === 'logoText' ? 'logoText' : 'logo';
 }
 
-function bindCompanyHeaderWordmarkToggles(root, getCompany, onChange) {
+/** Saved company record has a previewable mark for this header slot. */
+function headerWordmarkSavedReady(company, choice) {
+  const role = choice === 'logoText' ? 'logoText' : 'logo';
+  return Boolean(brandAssetThemePreviewSources(role, company).hasMark);
+}
+
+/**
+ * Matches the canvases on screen, including an SVG paste that has not saved yet.
+ * A half-written paste hides the control; it cannot be selected until a mark shows.
+ */
+function headerWordmarkSlotReady(root, company, choice) {
+  const role = choice === 'logoText' ? 'logoText' : 'logo';
+  const { prefix } = companyBrandRoleMeta(role);
+  const wrap = root.querySelector(`#${prefix}-previews-wrap`);
+  if (wrap instanceof HTMLElement) return !wrap.classList.contains('is-empty');
+  return headerWordmarkSavedReady(company, choice);
+}
+
+function syncHeaderWordmarkToggleUi(root, company, { writeHidden = false } = {}) {
+  const ready = {
+    logo: headerWordmarkSlotReady(root, company, 'logo'),
+    logoText: headerWordmarkSlotReady(root, company, 'logoText'),
+  };
+  let choice = headerWordmarkChoiceId(company?.headerWordmark);
+  if (writeHidden) {
+    const saved = {
+      logo: headerWordmarkSavedReady(company, 'logo'),
+      logoText: headerWordmarkSavedReady(company, 'logoText'),
+    };
+    if (!saved[choice]) {
+      if (saved.logo) choice = 'logo';
+      else if (saved.logoText) choice = 'logoText';
+    }
+    const hidden = root.querySelector('#company-headerWordmark');
+    if (
+      hidden instanceof HTMLInputElement &&
+      (saved.logo || saved.logoText) &&
+      saved[choice] &&
+      hidden.value !== choice
+    ) {
+      hidden.value = choice;
+    }
+  }
+
+  const checked = ready[choice] ? choice : null;
+  const buttons = [...root.querySelectorAll('[data-header-wordmark]')].filter(
+    (btn) => btn instanceof HTMLButtonElement,
+  );
+  const visible = buttons.filter((btn) => ready[headerWordmarkChoiceId(btn.dataset.headerWordmark)]);
+  buttons.forEach((btn) => {
+    const id = headerWordmarkChoiceId(btn.dataset.headerWordmark);
+    const show = Boolean(ready[id]);
+    const wrap = btn.closest('.prof-header-wordmark-toggle');
+    if (wrap instanceof HTMLElement) wrap.hidden = !show;
+    const on = show && id === checked;
+    btn.setAttribute('aria-checked', on ? 'true' : 'false');
+    btn.tabIndex = -1;
+    if (show) {
+      const index = visible.indexOf(btn);
+      btn.setAttribute('aria-setsize', String(visible.length));
+      btn.setAttribute('aria-posinset', String(index + 1));
+    } else {
+      btn.removeAttribute('aria-setsize');
+      btn.removeAttribute('aria-posinset');
+    }
+  });
+  const tabTarget =
+    visible.find((btn) => headerWordmarkChoiceId(btn.dataset.headerWordmark) === checked) ||
+    visible[0];
+  if (tabTarget) tabTarget.tabIndex = 0;
+}
+
+function bindCompanyHeaderWordmarkToggles(root, getCompany, onPersist) {
   const hidden = root.querySelector('#company-headerWordmark');
   if (!(hidden instanceof HTMLInputElement)) return;
 
-  const applyChoice = (choice, { dispatch = false } = {}) => {
-    const next = choice === 'logoText' ? 'logoText' : 'logo';
+  const selectChoice = (choice) => {
+    const next = headerWordmarkChoiceId(choice);
+    if (!headerWordmarkSlotReady(root, getCompany(), next)) return;
+    if (hidden.value === next) {
+      syncHeaderWordmarkToggleUi(root, { ...getCompany(), headerWordmark: next });
+      return;
+    }
     hidden.value = next;
-    syncHeaderWordmarkToggleUi(root, { headerWordmark: next });
-    if (dispatch) hidden.dispatchEvent(new Event('change', { bubbles: true }));
-    onChange?.(next);
+    syncHeaderWordmarkToggleUi(root, { ...getCompany(), headerWordmark: next });
+    onPersist?.();
   };
 
-  applyChoice(getCompany()?.headerWordmark || 'logo');
+  syncHeaderWordmarkToggleUi(root, getCompany(), { writeHidden: true });
 
   root.querySelectorAll('[data-header-wordmark]').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (!(btn instanceof HTMLButtonElement)) return;
       if (btn.getAttribute('aria-checked') === 'true') return;
-      applyChoice(btn.dataset.headerWordmark || 'logo', { dispatch: true });
+      selectChoice(btn.dataset.headerWordmark);
+    });
+    btn.addEventListener('keydown', (event) => {
+      if (!(btn instanceof HTMLButtonElement)) return;
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowDown' && event.key !== 'ArrowLeft' && event.key !== 'ArrowUp') {
+        return;
+      }
+      const visible = [...root.querySelectorAll('[data-header-wordmark]')].filter(
+        (el) => el instanceof HTMLButtonElement && !el.closest('.prof-header-wordmark-toggle')?.hidden,
+      );
+      if (visible.length < 2) return;
+      const index = visible.indexOf(btn);
+      if (index < 0) return;
+      const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
+      const next = visible[(index + (forward ? 1 : -1) + visible.length) % visible.length];
+      event.preventDefault();
+      if (!(next instanceof HTMLButtonElement)) return;
+      selectChoice(next.dataset.headerWordmark);
+      next.focus();
     });
   });
 }
@@ -9024,12 +9114,14 @@ function renderProfBrandThemePreviews(role, company) {
 function renderCompanyHeaderWordmarkToggle(role, company) {
   const meta = companyBrandRoleMeta(role);
   if (!meta.headerChoice) return '';
-  const active =
-    (company?.headerWordmark || 'logo') === meta.headerChoice ||
-    (meta.headerChoice === 'logo' && !company?.headerWordmark);
+  const ready = headerWordmarkSavedReady(company, meta.headerChoice);
+  const active = ready && headerWordmarkChoiceId(company?.headerWordmark || 'logo') === meta.headerChoice;
   return (
-    `<div class="prof-header-wordmark-toggle">` +
-      `<button type="button" class="prof-toggle-switch" role="switch" data-header-wordmark="${meta.headerChoice}" aria-checked="${active ? 'true' : 'false'}" aria-label="Use ${meta.label} in header">Use in header</button>` +
+    `<div class="prof-header-wordmark-toggle"${ready ? '' : ' hidden'}>` +
+      `<button type="button" class="prof-header-wordmark-radio" role="radio" data-header-wordmark="${meta.headerChoice}" aria-checked="${active ? 'true' : 'false'}" aria-label="Use ${meta.label} in header"${active ? '' : ' tabindex="-1"'}>` +
+        `<span class="prof-header-wordmark-radio-dot" aria-hidden="true"></span>` +
+        `Use in header` +
+      `</button>` +
     `</div>`
   );
 }
@@ -9096,7 +9188,7 @@ function syncCompanySvgFields(root, company) {
         ? iconTa.value
         : undefined,
   });
-  syncHeaderWordmarkToggleUi(root, company);
+  syncHeaderWordmarkToggleUi(root, company, { writeHidden: true });
 }
 
 function usesLogoAsIconFallback(company) {
@@ -9443,7 +9535,6 @@ function bindCompanyForm(root, company, fontCatalog, emailFontCatalog) {
     refreshLogoTextPreview: (c) => logoTextBranding.refreshPreview(c),
     refreshIconPreview: (c) => iconBranding.refreshPreview(c),
   });
-  bindCompanyHeaderWordmarkToggles(root, () => brandCompany);
   refreshCompanyBrandAssetModes(root, brandCompany);
 
   const addressInput = root.querySelector('#company-address');
@@ -9588,6 +9679,9 @@ function bindCompanyForm(root, company, fontCatalog, emailFontCatalog) {
     },
   });
   resyncCompanyForm = () => companyAutosave.resync?.();
+  bindCompanyHeaderWordmarkToggles(root, () => brandCompany, () => {
+    void companyAutosave.flush?.();
+  });
   companyFontPickers = mountCompanyBrandFontPickers(root, fontCatalog);
   bindCompanyFontPreview(root, fontCatalog);
   bindCompanyEmailFontPreview(root, emailFontCatalog);
@@ -10709,7 +10803,7 @@ function renderCompanyPanel(company, fontCatalog, emailFontCatalog) {
           ) +
           profSection(
             'Logo &amp; Icon',
-            'Full wordmark, optional text-only wordmark for tight headers, and square mark for the homepage hero. Use Media or SVG code — not both. Toggle which wordmark appears in the header.',
+            'Full wordmark, optional text-only wordmark for tight headers, and square mark for the homepage hero. Use Media or SVG code — not both. Choose which wordmark appears in the header.',
             `<input type="hidden" id="company-headerWordmark" name="headerWordmark" value="${escHtml(c.headerWordmark === 'logoText' ? 'logoText' : 'logo')}" />` +
             `<div class="prof-branding-uploads">` +
               renderCompanyBrandAssetField('logo', c, {

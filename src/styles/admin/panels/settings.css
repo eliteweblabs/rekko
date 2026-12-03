@@ -659,9 +659,52 @@
 .prof-header-wordmark-toggle {
   flex-shrink: 0;
 }
-.prof-header-wordmark-toggle .prof-toggle-switch {
+.prof-header-wordmark-toggle[hidden] {
+  display: none;
+}
+.prof-header-wordmark-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.22rem 0.15rem;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
   font-size: 0.78rem;
   font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.prof-header-wordmark-radio[aria-checked='true'] {
+  color: var(--fg);
+}
+.prof-header-wordmark-radio-dot {
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.prof-header-wordmark-radio-dot::after {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+  transform: scale(0);
+}
+.prof-header-wordmark-radio[aria-checked='true'] .prof-header-wordmark-radio-dot::after {
+  transform: scale(1);
+}
+.prof-header-wordmark-radio:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+  border-radius: 999px;
 }
 .prof-branding-upload-item > .prof-hint {
   margin-top: 0.45rem;
