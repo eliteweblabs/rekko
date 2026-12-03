@@ -47,6 +47,7 @@ import { wordpressContentPlugin } from '../../plugins/wordpress-content/manifest
 import { seoDirectoryPlugin } from '../../plugins/seo-directory/manifest';
 import { clerkAuthPlugin } from '../../plugins/clerk-auth/manifest';
 import { cookieNoticePlugin } from '../../plugins/cookie-notice/manifest';
+import { googleReviewsPlugin } from '../../plugins/google-reviews/manifest';
 import { deployWizardPlugin } from '../../plugins/deploy-wizard/manifest';
 import { googleWorkspaceDkimPlugin } from '../../plugins/google-workspace-dkim/manifest';
 import { googleAdsPlugin } from '../../plugins/google-ads/manifest';
@@ -90,6 +91,7 @@ export const REAVE_PLUGINS: ReavePlugin[] = [
   seoDirectoryPlugin,
   clerkAuthPlugin,
   cookieNoticePlugin,
+  googleReviewsPlugin,
   deployWizardPlugin,
   googleWorkspaceDkimPlugin,
   googleAdsPlugin,
@@ -321,6 +323,8 @@ export function pluginKnowledgeSlugs(pluginId: string): string[] {
       return ['analytic-audit'];
     case 'cookie-notice':
       return ['cookie-notice'];
+    case 'google-reviews':
+      return ['google-reviews'];
     case 'deploy-wizard':
       return ['deploy-wizard'];
     case 'namecom-dns':

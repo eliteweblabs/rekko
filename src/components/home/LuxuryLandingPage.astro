@@ -9,6 +9,7 @@ import { contactTelHref } from "../../lib/contactApi";
 import { hasFeature } from "../../lib/features";
 import { isSiteAssistantConfigured } from "../../lib/siteAssistant";
 import { resolveSiteChat } from "../../lib/siteChat";
+import { withPublicGoogleReviews } from "../../lib/siteLandingGoogleReviews";
 import {
   isLuxuryMultiPage,
   luxuryNavIsActive,
@@ -23,7 +24,8 @@ interface Props {
   page?: LuxuryPageId | "all";
 }
 
-const { landing, page: pageProp } = Astro.props;
+const pageProp = Astro.props.page;
+const landing = await withPublicGoogleReviews(Astro.props.landing);
 const company = await getCompanyConfig(Astro.request);
 const year = new Date().getFullYear();
 
@@ -447,7 +449,13 @@ const luxBrandStyle = brand
               <li>
                 {item.stars && <p class="lux-reviews__stars" aria-hidden="true">{item.stars}</p>}
                 <blockquote>“{item.quote}”</blockquote>
-                {item.cite && <cite>{item.cite}</cite>}
+                {item.cite && item.href ? (
+                  <cite>
+                    <a href={item.href} target="_blank" rel="noopener noreferrer">{item.cite}</a>
+                  </cite>
+                ) : item.cite ? (
+                  <cite>{item.cite}</cite>
+                ) : null}
               </li>
             ))}
           </ul>

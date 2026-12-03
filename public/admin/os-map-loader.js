@@ -11663,7 +11663,56 @@ function billingCraterConfigured() {
   );
 }
 
-function renderAppSettingsPanel(settings, sleepData) {
+function googleReviewsModuleOn() {
+  const features = window.__installConfig?.features;
+  return Array.isArray(features) && features.includes('google_reviews');
+}
+
+function renderGoogleReviewsSettings(data) {
+  if (!googleReviewsModuleOn()) return '';
+  const cfg = data?.config || {};
+  const placesReady = data?.googlePlacesConfigured === true;
+  const placeValue = cfg.googlePlaceId || cfg.googleMapsUrl || '';
+  const mapsUrl = cfg.googleMapsUrl || '';
+  const minRating = Number(cfg.minRating) >= 1 && Number(cfg.minRating) <= 5 ? Number(cfg.minRating) : 1;
+  const maxReviews = Number(cfg.maxReviews) >= 1 && Number(cfg.maxReviews) <= 5 ? Number(cfg.maxReviews) : 5;
+  const minOptions = [1, 2, 3, 4, 5]
+    .map((n) => `<option value="${n}"${n === minRating ? ' selected' : ''}>${n}+</option>`)
+    .join('');
+  const maxOptions = [1, 2, 3, 4, 5]
+    .map((n) => `<option value="${n}"${n === maxReviews ? ' selected' : ''}>${n}</option>`)
+    .join('');
+  const placesHint = placesReady
+    ? 'Uses GOOGLE_MAPS_API_KEY or GOOGLE_PLACES_API_KEY. Google returns at most five reviews.'
+    : 'Set GOOGLE_MAPS_API_KEY or GOOGLE_PLACES_API_KEY before reviews can load.';
+  return profSection(
+    'Google™ Reviews',
+    'The listing is configured here. Where the block sits is the front-end site JSON — landing.googleReviews with a heading and optional intro.',
+    `<div class="prof-field">` +
+      `<label for="settings-google-reviews-place">Place ID or Maps URL</label>` +
+      `<input id="settings-google-reviews-place" name="placeInput" type="text" value="${escHtml(placeValue)}" placeholder="ChIJ… or https://maps.app.goo.gl/…" autocomplete="off" />` +
+    `</div>` +
+    `<div class="prof-field">` +
+      `<label for="settings-google-reviews-maps">See-all link</label>` +
+      `<input id="settings-google-reviews-maps" name="mapsUrl" type="url" value="${escHtml(mapsUrl)}" placeholder="https://maps.google.com/…" autocomplete="off" />` +
+      `<span class="prof-hint">Optional. A Maps URL in the field above is used when this is empty.</span>` +
+    `</div>` +
+    `<div class="prof-field-row">` +
+      `<div class="prof-field"><label for="settings-google-reviews-min">Minimum stars</label>` +
+      `<select id="settings-google-reviews-min" name="minRating">${minOptions}</select></div>` +
+      `<div class="prof-field"><label for="settings-google-reviews-max">How many</label>` +
+      `<select id="settings-google-reviews-max" name="maxReviews">${maxOptions}</select></div>` +
+    `</div>` +
+    `<p class="prof-hint prof-hint--block">${escHtml(placesHint)} Add <code>googleReviews</code> on <code>landing</code> in the site JSON to place the section.</p>` +
+    `<div class="prof-field">` +
+      `<button type="button" id="settings-google-reviews-save" class="brand-btn">Save Google™ Reviews</button>` +
+      `<button type="button" id="settings-google-reviews-check" class="brand-btn brand-btn-glass">Check listing</button>` +
+      `<span id="settings-google-reviews-status" class="prof-hint" hidden></span>` +
+    `</div>`,
+  );
+}
+
+function renderAppSettingsPanel(settings, sleepData, googleReviews) {
   const s = settings || {};
   const sleep = sleepData?.settings || {};
   const ttl = Number.isFinite(Number(s.otpTtlMinutes)) ? Number(s.otpTtlMinutes) : 5;
@@ -11752,6 +11801,9 @@ function renderAppSettingsPanel(settings, sleepData) {
           ) +
           craterBillingSection +
         `</form>` +
+        (googleReviewsModuleOn()
+          ? `<form id="google-reviews-settings-form" class="prof-form">${renderGoogleReviewsSettings(googleReviews)}</form>`
+          : '') +
         `<form id="sleep-settings-form" class="prof-form">` +
           profSection(
             'Sleep Mode',
@@ -11896,6 +11948,69 @@ function bindAppSettingsForm(root) {
   }
 }
 
+function bindGoogleReviewsSettings(root) {
+  const saveBtn = root.querySelector('#settings-google-reviews-save');
+  const checkBtn = root.querySelector('#settings-google-reviews-check');
+  const statusEl = root.querySelector('#settings-google-reviews-status');
+  if (!saveBtn || !statusEl) return;
+
+  const readFields = () => ({
+    placeInput: root.querySelector('#settings-google-reviews-place')?.value ?? '',
+    mapsUrl: root.querySelector('#settings-google-reviews-maps')?.value ?? '',
+    minRating: Number(root.querySelector('#settings-google-reviews-min')?.value || 1),
+    maxReviews: Number(root.querySelector('#settings-google-reviews-max')?.value || 5),
+  });
+
+  const showStatus = (message) => {
+    statusEl.hidden = false;
+    statusEl.textContent = message;
+  };
+
+  const post = async (action) => {
+    const res = await fetch('/api/admin/google-reviews', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ...readFields() }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || json.ok === false) {
+      throw new Error(json.error || `HTTP ${res.status}`);
+    }
+    return json;
+  };
+
+  saveBtn.addEventListener('click', async () => {
+    saveBtn.disabled = true;
+    showStatus('Saving…');
+    try {
+      await post('save');
+      showStatus('Saved. Place the block with landing.googleReviews in the site JSON.');
+    } catch (e) {
+      showStatus(e?.message || 'Could not save');
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  checkBtn?.addEventListener('click', async () => {
+    checkBtn.disabled = true;
+    showStatus('Checking the Google listing…');
+    try {
+      const json = await post('preview');
+      const preview = json.preview || {};
+      const count = Array.isArray(preview.reviews) ? preview.reviews.length : 0;
+      const rating = preview.rating != null ? `${preview.rating}★` : 'no rating';
+      const total = preview.userRatingCount != null ? ` · ${preview.userRatingCount} on Google` : '';
+      const name = preview.name ? `${preview.name} — ` : '';
+      showStatus(`${name}${rating}${total}. ${count} review${count === 1 ? '' : 's'} ready to show.`);
+    } catch (e) {
+      showStatus(e?.message || 'Could not check the listing');
+    } finally {
+      checkBtn.disabled = false;
+    }
+  });
+}
+
 async function loadAppSettingsTab() {
   await flushSettingsAutosave();
   const root = settingsPanelRoot();
@@ -11920,9 +12035,20 @@ async function loadAppSettingsTab() {
     } catch {
       /* sleep settings are best-effort so OTP prefs still load */
     }
-    root.innerHTML = renderAppSettingsPanel(appData.settings, sleepData);
+    let googleReviews = null;
+    if (googleReviewsModuleOn()) {
+      try {
+        const googleRes = await fetch('/api/admin/google-reviews', { cache: 'no-store' });
+        const googleJson = await googleRes.json();
+        if (googleRes.ok && googleJson.ok) googleReviews = googleJson;
+      } catch {
+        /* listing settings are best-effort so the rest of Settings still loads */
+      }
+    }
+    root.innerHTML = renderAppSettingsPanel(appData.settings, sleepData, googleReviews);
     prependSettingsBackHeader(root);
     bindAppSettingsForm(root);
+    bindGoogleReviewsSettings(root);
   } catch (e) {
     root.innerHTML =
       `<div class="profile-panel-scroll">` +

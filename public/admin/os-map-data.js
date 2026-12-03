@@ -55,6 +55,7 @@ const SYSTEM_NODES = [
   { id: 'code_dev', title: 'Code tools', sub: 'read/write/list/exec (FEATURES: code_dev)', icon: '🛠️', hue: 200, status: true, group: 'reave', x: 400, y: 560 },
   { id: 'newsletter', title: 'Newsletter Engine', sub: 'lifecycle + broadcasts · /api/newsletter/* (FEATURES: email_marketing)', icon: '📰', hue: 340, status: true, group: 'reave', x: 640, y: 660 },
   { id: 'online_reviews', title: 'Reviews Triage', sub: 'Google™ · Apple Maps · Yelp · Facebook · Tripadvisor · Trustpilot · Glassdoor (FEATURES: online_reviews)', icon: '⭐', brand: 'google', hue: 48, status: true, group: 'reave', x: 640, y: 732 },
+  { id: 'google_reviews', title: 'Google™ Reviews', sub: 'Public site block · Place ID in Settings · placement in site JSON (FEATURES: google_reviews)', icon: '⭐', brand: 'google', hue: 42, status: true, group: 'reave', x: 520, y: 732 },
   { id: 'social_feed', title: 'Agentic Social Media', sub: 'Paid add-on · Modules purchase · /api/admin/social/feed (FEATURES: social_inbox)', icon: '📣', hue: 330, status: true, group: 'reave', x: 880, y: 768 },
   { id: 'social_lead_scanner', title: 'Agentic Social Lead Scanner', sub: 'Keyword cron · /api/admin/social-lead-scanner (FEATURES: social_lead_scanner)', icon: '🔍', hue: 312, status: true, group: 'reave', x: 880, y: 820 },
   { id: 'analytic_audit', title: 'Sites', sub: 'Uptime · Plausible · GSC · health grades (FEATURES: analytic_audit → uptime_monitoring)', icon: '📊', brand: 'google', hue: 145, status: true, group: 'reave', x: 640, y: 804 },
@@ -201,6 +202,9 @@ const SYSTEM_EDGES = [
   { from: 'astro', to: 'online_reviews', label: '/api/admin/online-reviews', dashed: true },
   { from: 'online_reviews', to: 'app_pg', label: 'reviews inbox', dashed: true },
   { from: 'online_reviews', to: 'google_places', label: 'Places API sync', dashed: true },
+  { from: 'astro', to: 'google_reviews', label: '/api/admin/google-reviews', dashed: true },
+  { from: 'google_reviews', to: 'google_places', label: 'Places reviews', dashed: true },
+  { from: 'web', to: 'google_reviews', label: 'landing.googleReviews', dashed: true },
   { from: 'astro', to: 'social_feed', label: '/api/admin/social/feed', dashed: true },
   { from: 'social_feed', to: 'online_reviews', label: 'reviews in feed', dashed: true },
   { from: 'social_lead_scanner', to: 'social_feed', label: 'leads in feed', dashed: true },
@@ -268,7 +272,7 @@ const SYSTEM_EDGES = [
 
 const SYSTEM_GROUPS = [
   { id: 'clients', title: 'Entry points', hue: 300, members: ['web', 'sms_caller', 'dev', 'focus_chat', 'vapi', 'siri', 'digital_audit'] },
-  { id: 'reave', title: 'Railway — App', hue: 150, members: ['astro', 'deploy_wizard', 'deck_industries', 'module_catalog', 'app_pg', 'web_push', 'engagement', 'contact_api', 'contact_pg', 'crater', 'galene', 'materials_api', 'inventory_api', 'fleet_api', 'portal', 'documents', 'digital_signature', 'billing_esign', 'carddav', 'media_webdav', 'media_public', 'contacts_dash', 'calcom_api', 'code_dev', 'newsletter', 'online_reviews', 'social_feed', 'social_lead_scanner', 'analytic_audit', 'seo_directory', 'event_ticketing', 'cookie_notice', 'credit_check', 'dscr_calculator', 'website', 'time_tracking', 'work_day', 'content_mgmt', 'wp_content', 'visit_planner', 'client_map', 'dealer_map', 'sales_sheet', 'google_workspace_mod'] },
+  { id: 'reave', title: 'Railway — App', hue: 150, members: ['astro', 'deploy_wizard', 'deck_industries', 'module_catalog', 'app_pg', 'web_push', 'engagement', 'contact_api', 'contact_pg', 'crater', 'galene', 'materials_api', 'inventory_api', 'fleet_api', 'portal', 'documents', 'digital_signature', 'billing_esign', 'carddav', 'media_webdav', 'media_public', 'contacts_dash', 'calcom_api', 'code_dev', 'newsletter', 'online_reviews', 'google_reviews', 'social_feed', 'social_lead_scanner', 'analytic_audit', 'seo_directory', 'event_ticketing', 'cookie_notice', 'credit_check', 'dscr_calculator', 'website', 'time_tracking', 'work_day', 'content_mgmt', 'wp_content', 'visit_planner', 'client_map', 'dealer_map', 'sales_sheet', 'google_workspace_mod'] },
   { id: 'external', title: 'External APIs', hue: 240, members: ['openrouter', 'omniroute', 'anthropic', 'railway_gql', 'railway_webhook', 'kinsta_api', 'resend', 'github', 'site_repo', 'telnyx', 'wayback', 'changedetection', 'uptimerobot', 'clerk', 'calcom_web', 'plausible', 'google_search_console', 'ga4', 'indexnow', 'bing_webmaster', 'google_places', 'pexels', 'ideogram', 'ipwhois', 'brightlocal', 'instagram_oauth', 'namecom', 'cloudflare', 'google_workspace'] },
 ];
 

@@ -62,6 +62,7 @@ const FEATURE_IDS_LIST = [
   'dscr_calculator',
   'inventory_sync',
   'online_reviews',
+  'google_reviews',
   'wayback_machine',
   'content_management',
   'stock_photos',

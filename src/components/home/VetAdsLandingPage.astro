@@ -13,6 +13,7 @@ import { getCompanyConfig } from "../../lib/companyConfig";
 import { contactTelHref } from "../../lib/contactApi";
 import PawIcon from "../icons/PawIcon.astro";
 import { SIMPLE_ICONS_CDN } from "../../lib/platformStack";
+import { withPublicGoogleReviews } from "../../lib/siteLandingGoogleReviews";
 import "../../styles/vet-ads-landing.css";
 
 interface Props {
@@ -20,7 +21,8 @@ interface Props {
   town: DrPawsAdsTown;
 }
 
-const { landing, town } = Astro.props;
+const { town } = Astro.props;
+const landing = await withPublicGoogleReviews(Astro.props.landing);
 const company = await getCompanyConfig(Astro.request);
 const year = new Date().getFullYear();
 

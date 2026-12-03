@@ -448,6 +448,17 @@ export type SiteLandingConfig = {
     /** Text search fallback when the maps URL has no place id. */
     googlePlaceQuery?: string;
   };
+  /**
+   * Where the Google™ Reviews module renders. The listing (Place ID, stars, count)
+   * is Admin → Settings. This block only places the section. `true` uses the heading “Reviews”.
+   * Ignored unless the `google_reviews` module is on.
+   */
+  googleReviews?:
+    | boolean
+    | {
+        heading?: string;
+        intro?: string;
+      };
   about?: {
     heading: string;
     body?: string[];

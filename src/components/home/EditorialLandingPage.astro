@@ -1,12 +1,13 @@
 ---
 import type { SiteLandingConfig } from "../../lib/siteContent";
 import { getPublicMapboxAccessToken } from "../../lib/mapboxAccessToken";
+import { withPublicGoogleReviews } from "../../lib/siteLandingGoogleReviews";
 
 interface Props {
   landing: SiteLandingConfig;
 }
 
-const { landing } = Astro.props;
+const landing = await withPublicGoogleReviews(Astro.props.landing);
 const photo = landing.photo;
 const inquiry = landing.inquiry;
 const contact = landing.contact;
@@ -193,11 +194,15 @@ const priceLabel = (value: number) =>
           {reviews.intro && <p>{reviews.intro}</p>}
         </div>
         <div class="ed-review-grid">
-          {reviews.items.map((item) => (
+          {(reviews.items ?? []).map((item) => (
             <article class="ed-review">
               {item.stars && <p class="ed-stars">{item.stars}</p>}
               <blockquote>“{item.quote}”</blockquote>
-              <cite>{item.cite}</cite>
+              {item.href ? (
+                <cite><a href={item.href} target="_blank" rel="noopener noreferrer">{item.cite}</a></cite>
+              ) : (
+                <cite>{item.cite}</cite>
+              )}
             </article>
           ))}
         </div>

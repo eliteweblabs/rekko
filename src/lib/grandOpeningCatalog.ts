@@ -19,6 +19,7 @@ const DISPLAY_ORDER: FeatureId[] = [
   'portal_assistant',
   'scheduling',
   'online_reviews',
+  'google_reviews',
   'billing',
   'email_marketing',
   'documents',

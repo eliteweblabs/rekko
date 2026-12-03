@@ -38,6 +38,7 @@ export const FEATURE_IDS = [
   'dscr_calculator',
   'inventory_sync',
   'online_reviews',
+  'google_reviews',
   'wayback_machine',
   'content_management',
   'stock_photos',
@@ -185,6 +186,14 @@ export const FEATURE_MARKETING: Partial<
       blurb: 'Matched posts land in Social Leads — draft replies in Reave.',
     },
   ],
+  google_reviews: [
+    {
+      id: 'google_reviews_public',
+      label: 'Public Google™ Reviews',
+      href: '/modules',
+      blurb: 'Live Google reviews on the site. Place ID in Admin → Settings. Placement in the site JSON.',
+    },
+  ],
   online_reviews: [
     { id: 'google_reviews_triage', label: 'Google™ Reviews Triage', href: '/modules' },
     { id: 'apple_maps_reviews_triage', label: 'Apple Maps Reviews Triage', href: '/modules' },
@@ -283,6 +292,7 @@ export const FEATURE_LABELS: Record<FeatureId, string> = {
   dscr_calculator: 'DSCR Calculator',
   inventory_sync: 'Multi-Channel Inventory Sync',
   online_reviews: 'Reviews Triage',
+  google_reviews: 'Google™ Reviews',
   wayback_machine: 'Wayback Machine',
   content_management: 'Agentic Website Editor',
   stock_photos: 'Pexels Stock Photos',
@@ -345,6 +355,8 @@ export const FEATURE_BLURBS: Record<FeatureId, string> = {
   inventory_sync: 'Shopify, WooCommerce, & Square via inventory-api',
   online_reviews:
     'Google™, Apple Maps, Yelp, Facebook, Tripadvisor, Trustpilot, & Glassdoor — queue replies in one place',
+  google_reviews:
+    'Live Google™ reviews on the public site. Configure the listing in Admin → Settings. Place the block in the front-end site JSON.',
   wayback_machine: 'Browse archived website snapshots from the Internet Archive',
   content_management: 'Edit the install’s own front-end repo through the agent — not the reave.app',
   stock_photos: 'Royalty-free search for pages, decks, & newsletters',
@@ -418,6 +430,7 @@ export const FEATURE_SALE_SHEET: ReadonlySet<FeatureId> = new Set<FeatureId>([
   'real_estate_data',
   'dscr_calculator',
   'google_workspace',
+  'google_reviews',
 ]);
 
 /**
@@ -476,6 +489,7 @@ export const FEATURE_GRAND_OPENING: ReadonlySet<FeatureId> = new Set<FeatureId>(
   'website',
   'scheduling',
   'online_reviews',
+  'google_reviews',
   'billing',
   'email_marketing',
   'documents',

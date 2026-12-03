@@ -52,6 +52,7 @@ export const FEATURE_FOOTER_NAV: Record<FeatureId, FooterNavKey[]> = {
   dscr_calculator: ['dscr'],
   inventory_sync: ['__system__'],
   online_reviews: ['reviews'],
+  google_reviews: [],
   wayback_machine: ['__system__'],
   content_management: ['media', '__system__'],
   stock_photos: ['__system__', 'media'],

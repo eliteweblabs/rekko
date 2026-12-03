@@ -352,6 +352,7 @@ const MARKETING_FEATURES_RAW: readonly MarketingFeature[] = [
     href: '/dscr',
   },
   ...chipsForModule('online_reviews'),
+  ...chipsForModule('google_reviews'),
   {
     id: 'wordpress-content',
     label: 'WordPress™ Connect',

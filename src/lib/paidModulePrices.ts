@@ -36,6 +36,7 @@ export const PAID_MODULE_PRICES: Partial<Record<FeatureId, ModulePrice>> = {
   dscr_calculator: { amount: 175, interval: 'once', currency: 'usd' },
   inventory_sync: { amount: 275, interval: 'once', currency: 'usd' },
   online_reviews: { amount: 175, interval: 'once', currency: 'usd' },
+  google_reviews: { amount: 150, interval: 'once', currency: 'usd' },
   wayback_machine: { amount: 100, interval: 'once', currency: 'usd' },
   content_management: { amount: 250, interval: 'once', currency: 'usd' },
   stock_photos: { amount: 100, interval: 'once', currency: 'usd' },

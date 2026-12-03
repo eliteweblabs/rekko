@@ -445,6 +445,7 @@ export const DEFAULT_MODULE_INDUSTRIES: Readonly<Record<string, readonly string[
   social_inbox: ['marketers', 'hair-stylists', 'artists', 'creators', 'designers', 'real-estate-agents'],
   social_lead_scanner: ['marketers', 'hair-stylists', 'creators', 'designers', 'real-estate-agents', 'general-contractors'],
   online_reviews: ['hair-stylists', 'marketers', 'general', 'plumbing', 'electricians', 'artists', 'creators'],
+  google_reviews: ALL_INDUSTRIES,
   site_audits: ['marketers', 'artists', 'creators', 'designers', 'hair-stylists', 'general', 'plumbing', 'entrepreneurs'],
   analytic_audit: WEB_INDUSTRIES,
   site_monitoring: WEB_INDUSTRIES,

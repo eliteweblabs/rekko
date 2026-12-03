@@ -10,6 +10,7 @@ import { hasFeature } from "../../lib/features";
 import { isSiteAssistantConfigured } from "../../lib/siteAssistant";
 import { resolveSiteChat } from "../../lib/siteChat";
 import SiteAssistantWidget from "../SiteAssistantWidget.astro";
+import { withPublicGoogleReviews } from "../../lib/siteLandingGoogleReviews";
 import { siApplepay, siVenmo } from "simple-icons";
 import { Banknote, CreditCard } from "lucide-astro";
 
@@ -28,7 +29,7 @@ const LUCIDE_BY_NAME = {
   "credit-card": CreditCard,
 } as const;
 
-const { landing } = Astro.props;
+const landing = await withPublicGoogleReviews(Astro.props.landing);
 const company = await getCompanyConfig(Astro.request);
 const year = new Date().getFullYear();
 
@@ -223,7 +224,11 @@ const logoSrc = (landing.heroLogo || "").trim()
               <li>
                 {item.stars && <p class="svc-reviews__stars">{item.stars}</p>}
                 <blockquote>“{item.quote}”</blockquote>
-                <cite>{item.cite}</cite>
+                {item.href ? (
+                  <cite><a href={item.href} target="_blank" rel="noopener noreferrer">{item.cite}</a></cite>
+                ) : (
+                  <cite>{item.cite}</cite>
+                )}
               </li>
             ))}
           </ul>

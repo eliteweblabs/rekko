@@ -41,6 +41,7 @@ const FEATURE_LABELS: Record<string, string> = {
   real_estate_data: 'Real Estate Data & Lead Scanner',
   inventory_sync: 'Multi-Channel Inventory Sync',
   online_reviews: 'Reviews Triage',
+  google_reviews: 'Google™ Reviews',
   wayback_machine: 'Wayback Machine',
   content_management: 'Agentic Website Editor',
   stock_photos: 'Pexels Stock Photos',

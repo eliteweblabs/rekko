@@ -8,7 +8,7 @@ import { getSiteContent } from "../../lib/siteContent";
 import { contactTelHref } from "../../lib/contactApi";
 import PawIcon from "../icons/PawIcon.astro";
 import SiteLegalLinks from "../SiteLegalLinks.astro";
-import { loadSiteLandingReviews } from "../../lib/siteLandingGoogleReviews";
+import { withPublicGoogleReviews } from "../../lib/siteLandingGoogleReviews";
 import { SIMPLE_ICONS_CDN, socialBrandIconUrl } from "../../lib/platformStack";
 import { serverEnv } from "../../lib/serverEnv";
 import "../../styles/vet-landing.css";
@@ -17,7 +17,7 @@ interface Props {
   landing: SiteLandingConfig;
 }
 
-const { landing } = Astro.props;
+const landing = await withPublicGoogleReviews(Astro.props.landing);
 const company = await getCompanyConfig(Astro.request);
 const siteContent = getSiteContent();
 const showSignIn = siteContent.nav.showSignIn !== false;
@@ -26,7 +26,14 @@ const contact = landing.contact ?? {};
 const inquiry = landing.inquiry;
 const about = landing.about ?? {};
 const services = landing.services;
-const reviewsBlock = await loadSiteLandingReviews(landing.reviews);
+const reviewsBlock = landing.reviews
+  ? {
+      heading: landing.reviews.heading,
+      intro: landing.reviews.intro,
+      items: landing.reviews.items ?? [],
+      mapsUrl: landing.reviews.googleMapsUrl,
+    }
+  : null;
 const googleIconUrl = SIMPLE_ICONS_CDN("google");
 const reviewCarouselItems = reviewsBlock?.items.length
   ? [...reviewsBlock.items, ...reviewsBlock.items]

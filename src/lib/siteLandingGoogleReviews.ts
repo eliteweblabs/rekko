@@ -1,10 +1,21 @@
 /**
- * Google reviews for config-driven landing pages (vet, service, etc.).
+ * Google reviews for config-driven landing pages.
+ *
+ * The Google™ Reviews module (`google_reviews`) stores the listing in admin.
+ * The front-end site JSON decides placement via `landing.googleReviews`.
+ * Older sites that put `googlePlaceId` on `landing.reviews` keep loading live quotes.
  */
+import { hasFeature } from './features';
+import { isModuleRuntimeAllowed } from './deployModuleStatus';
 import { searchPlaceDetails } from './googlePlaceDetails';
 import { getGoogleMapsApiKey } from './googleMapsApiKey';
+import {
+  clampGoogleReviewBound,
+  getGoogleReviewsConfig,
+  type GoogleReviewsConfig,
+} from './googleReviewsStore';
 import { extractGooglePlaceId } from './onlineReviewsSync';
-import type { SiteLandingReview } from './siteContent';
+import type { SiteLandingConfig, SiteLandingReview } from './siteContent';
 
 export type SiteLandingReviewsConfig = {
   heading: string;
@@ -13,6 +24,8 @@ export type SiteLandingReviewsConfig = {
   googleMapsUrl?: string;
   googlePlaceId?: string;
   googlePlaceQuery?: string;
+  minRating?: number;
+  maxReviews?: number;
 };
 
 type GoogleReview = {
@@ -22,32 +35,80 @@ type GoogleReview = {
   authorAttribution?: { displayName?: string; uri?: string };
 };
 
+type PlaceReviewBundle = {
+  placeId: string;
+  name: string;
+  rating: number | null;
+  userRatingCount: number | null;
+  mapsUri: string | null;
+  reviews: GoogleReview[];
+};
+
+const CACHE_MS = 15 * 60 * 1000;
+const reviewCache = new Map<string, { at: number; bundle: PlaceReviewBundle }>();
+
 function starsForRating(rating: number | undefined): string {
   const n = Math.round(Number(rating) || 0);
   if (n <= 0) return '';
   return '★'.repeat(Math.max(1, Math.min(5, n)));
 }
 
-async function fetchGoogleReviews(placeId: string): Promise<GoogleReview[]> {
-  const apiKey = getGoogleMapsApiKey();
-  if (!apiKey) return [];
+function cacheKey(placeId: string): string {
+  return placeId.replace(/^places\//, '').trim();
+}
 
-  const id = placeId.replace(/^places\//, '').trim();
-  if (!id) return [];
+async function fetchPlaceReviewBundle(
+  placeId: string,
+): Promise<{ ok: true; bundle: PlaceReviewBundle } | { ok: false; error: string }> {
+  const id = cacheKey(placeId);
+  if (!id) return { ok: false, error: 'Place ID is empty' };
+
+  const apiKey = getGoogleMapsApiKey();
+  if (!apiKey) {
+    return { ok: false, error: 'Set GOOGLE_MAPS_API_KEY or GOOGLE_PLACES_API_KEY' };
+  }
+
+  const cached = reviewCache.get(id);
+  if (cached && Date.now() - cached.at < CACHE_MS) {
+    return { ok: true, bundle: cached.bundle };
+  }
 
   try {
     const res = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}`, {
       headers: {
         'Content-Type': 'application/json',
         'X-Goog-Api-Key': apiKey,
-        'X-Goog-FieldMask': 'reviews',
+        'X-Goog-FieldMask': 'id,displayName,rating,userRatingCount,googleMapsUri,reviews',
       },
     });
-    if (!res.ok) return [];
-    const data = (await res.json()) as { reviews?: GoogleReview[] };
-    return Array.isArray(data.reviews) ? data.reviews : [];
-  } catch {
-    return [];
+    const data = (await res.json().catch(() => ({}))) as {
+      id?: string;
+      displayName?: { text?: string };
+      rating?: number;
+      userRatingCount?: number;
+      googleMapsUri?: string;
+      reviews?: GoogleReview[];
+      error?: { message?: string; status?: string };
+    };
+    if (!res.ok) {
+      const message = data.error?.message || `Google Places returned ${res.status}`;
+      return { ok: false, error: message };
+    }
+    const bundle: PlaceReviewBundle = {
+      placeId: String(data.id || id).replace(/^places\//, ''),
+      name: data.displayName?.text?.trim() || '',
+      rating: Number.isFinite(Number(data.rating)) ? Number(data.rating) : null,
+      userRatingCount: Number.isFinite(Number(data.userRatingCount))
+        ? Number(data.userRatingCount)
+        : null,
+      mapsUri: data.googleMapsUri?.trim() || null,
+      reviews: Array.isArray(data.reviews) ? data.reviews : [],
+    };
+    reviewCache.set(id, { at: Date.now(), bundle });
+    return { ok: true, bundle };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Could not reach Google Places';
+    return { ok: false, error: message };
   }
 }
 
@@ -120,6 +181,23 @@ function mergeLandingReviews(
   return out;
 }
 
+function selectLiveReviews(
+  raw: GoogleReview[],
+  mapsUrl: string | undefined,
+  minRating: number,
+  maxReviews: number,
+): SiteLandingReview[] {
+  return raw
+    .filter((review) => {
+      const rating = Number(review.rating);
+      if (!Number.isFinite(rating)) return minRating <= 1;
+      return rating >= minRating;
+    })
+    .slice(0, maxReviews)
+    .map((review) => mapGoogleReview(review, mapsUrl))
+    .filter((item): item is SiteLandingReview => item !== null);
+}
+
 /** Static config items supplement live Google reviews; both are shown when available. */
 export async function loadSiteLandingReviews(
   config: SiteLandingReviewsConfig | undefined,
@@ -127,15 +205,18 @@ export async function loadSiteLandingReviews(
   if (!config?.heading) return null;
 
   const fallbackItems = config.items ?? [];
-  const mapsUrl = config.googleMapsUrl?.trim() || undefined;
+  const minRating = clampGoogleReviewBound(config.minRating, 1);
+  const maxReviews = clampGoogleReviewBound(config.maxReviews, 5);
+  let mapsUrl = config.googleMapsUrl?.trim() || undefined;
 
   let liveItems: SiteLandingReview[] = [];
   const placeId = await resolvePlaceId(config);
   if (placeId) {
-    const raw = await fetchGoogleReviews(placeId);
-    liveItems = raw
-      .map((review) => mapGoogleReview(review, mapsUrl))
-      .filter((item): item is SiteLandingReview => item !== null);
+    const fetched = await fetchPlaceReviewBundle(placeId);
+    if (fetched.ok) {
+      mapsUrl = mapsUrl || fetched.bundle.mapsUri || undefined;
+      liveItems = selectLiveReviews(fetched.bundle.reviews, mapsUrl, minRating, maxReviews);
+    }
   }
 
   const items = mergeLandingReviews(fallbackItems, liveItems, mapsUrl);
@@ -160,4 +241,135 @@ export async function loadSiteLandingReviews(
   return mapsUrl
     ? { heading: config.heading, intro: config.intro, items: [], mapsUrl }
     : null;
+}
+
+export type GoogleReviewsPreview = {
+  placeId: string;
+  name: string;
+  rating: number | null;
+  userRatingCount: number | null;
+  mapsUrl: string | null;
+  reviews: SiteLandingReview[];
+};
+
+/** Admin “Check listing” — does not write config. */
+export async function previewGoogleReviews(input: {
+  googlePlaceId?: string | null;
+  googleMapsUrl?: string | null;
+  minRating?: unknown;
+  maxReviews?: unknown;
+}): Promise<{ ok: true; preview: GoogleReviewsPreview } | { ok: false; error: string }> {
+  const config: SiteLandingReviewsConfig = {
+    heading: 'Reviews',
+    googlePlaceId: input.googlePlaceId?.trim() || undefined,
+    googleMapsUrl: input.googleMapsUrl?.trim() || undefined,
+    minRating: clampGoogleReviewBound(input.minRating, 1),
+    maxReviews: clampGoogleReviewBound(input.maxReviews, 5),
+  };
+  const placeId = await resolvePlaceId(config);
+  if (!placeId) {
+    return { ok: false, error: 'Could not resolve a Google Place ID from that value.' };
+  }
+  const fetched = await fetchPlaceReviewBundle(placeId);
+  if (!fetched.ok) return fetched;
+  const mapsUrl = config.googleMapsUrl || fetched.bundle.mapsUri || undefined;
+  return {
+    ok: true,
+    preview: {
+      placeId: fetched.bundle.placeId,
+      name: fetched.bundle.name,
+      rating: fetched.bundle.rating,
+      userRatingCount: fetched.bundle.userRatingCount,
+      mapsUrl: mapsUrl ?? null,
+      reviews: selectLiveReviews(
+        fetched.bundle.reviews,
+        mapsUrl,
+        config.minRating ?? 1,
+        config.maxReviews ?? 5,
+      ),
+    },
+  };
+}
+
+function googleReviewsModuleOn(): boolean {
+  return hasFeature('google_reviews') && isModuleRuntimeAllowed('google_reviews');
+}
+
+function placementFromLanding(
+  landing: SiteLandingConfig,
+): { heading?: string; intro?: string } | null {
+  const raw = landing.googleReviews;
+  if (raw === true) return {};
+  if (raw && typeof raw === 'object') return raw;
+  return null;
+}
+
+function reviewsUseGoogle(landing: SiteLandingConfig): boolean {
+  const reviews = landing.reviews;
+  return Boolean(
+    reviews?.googlePlaceId?.trim() ||
+      reviews?.googleMapsUrl?.trim() ||
+      reviews?.googlePlaceQuery?.trim(),
+  );
+}
+
+async function hydrateReviews(
+  landing: SiteLandingConfig,
+  source: SiteLandingReviewsConfig,
+): Promise<SiteLandingConfig> {
+  const loaded = await loadSiteLandingReviews(source);
+  if (!loaded) return landing;
+  return {
+    ...landing,
+    reviews: {
+      ...landing.reviews,
+      heading: loaded.heading,
+      intro: loaded.intro,
+      items: loaded.items,
+      googleMapsUrl: loaded.mapsUrl || landing.reviews?.googleMapsUrl,
+      googlePlaceId: source.googlePlaceId || landing.reviews?.googlePlaceId,
+      googlePlaceQuery: landing.reviews?.googlePlaceQuery,
+    },
+  };
+}
+
+/**
+ * Fill `landing.reviews` from the Google™ Reviews module when the site JSON places it.
+ * Safe to call more than once. No-ops when the module is off and the JSON has no Google fields.
+ */
+export async function withPublicGoogleReviews(
+  landing: SiteLandingConfig,
+): Promise<SiteLandingConfig> {
+  const placement = placementFromLanding(landing);
+  const legacyGoogle = reviewsUseGoogle(landing);
+  const moduleOn = googleReviewsModuleOn();
+
+  if (!moduleOn) {
+    if (!legacyGoogle || !landing.reviews?.heading) return landing;
+    return hydrateReviews(landing, landing.reviews);
+  }
+
+  if (!placement && !legacyGoogle) return landing;
+
+  let admin: GoogleReviewsConfig | null = null;
+  try {
+    admin = await getGoogleReviewsConfig();
+  } catch {
+    admin = null;
+  }
+
+  const reviews = landing.reviews;
+  const heading = (placement?.heading || reviews?.heading || 'Reviews').trim();
+  if (!heading) return landing;
+
+  return hydrateReviews(landing, {
+    heading,
+    intro: placement?.intro ?? reviews?.intro,
+    items: reviews?.items,
+    googleMapsUrl: admin?.googleMapsUrl || reviews?.googleMapsUrl,
+    googlePlaceId: admin?.googlePlaceId || reviews?.googlePlaceId,
+    googlePlaceQuery: admin?.googlePlaceId ? undefined : reviews?.googlePlaceQuery,
+    minRating: admin?.minRating,
+    maxReviews: admin?.maxReviews,
+  });
 }
