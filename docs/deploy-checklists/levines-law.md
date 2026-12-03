@@ -4,7 +4,7 @@ The public site and the staff OS both run on Reave (`INSTALL_CONFIG=levineslaw`)
 
 ## Apex routing
 
-`levineslaw.com` and `www.levineslaw.com` are custom domains on the **Reave** service (port 8080). That is the only public node. The law-office pages, blog posts, videos, writers, and the case-evaluation form all render in Reave. Page copy is `config/sites/levineslaw-content.json`. Posts are `content/levineslaw/posts`. Videos are `content/levineslaw/videos.json`. The old Astro service is not on the request path.
+`levineslaw.com` and `www.levineslaw.com` are custom domains on the **Reave** service (port 8080). That is the only public node. The law-office pages, blog posts, videos, writers, and the case-evaluation form all render in Reave. Page copy is `config/sites/levineslaw-content.json`. Posts are `content/levineslaw/posts`. The video archive is the @barrylevine336 YouTube channel, snapshotted in `content/levineslaw/youtube-archive.json` and refreshed from the uploads playlist when the page loads. The old Astro service is not on the request path.
 
 There is no second public service. Rekko is the same shape: one app service owns the domain.
 

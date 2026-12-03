@@ -4,32 +4,58 @@ export const prerender = false;
 import LevinesLawLayout from "../layouts/LevinesLawLayout.astro";
 import PageHero from "../components/levineslaw/PageHero.astro";
 import { installConfigSlug } from "../lib/installConfig";
-import { levinesLawContent, listLevinesLawVideos } from "../lib/levinesLawContent";
+import { levinesLawContent } from "../lib/levinesLawContent";
+import { listLevinesLawYoutubeArchive } from "../lib/levinesLawYoutube";
 
 if (installConfigSlug() !== "levineslaw") {
   return new Response("Not found", { status: 404 });
 }
 
 const site = levinesLawContent().site;
-const videos = listLevinesLawVideos();
+const videos = await listLevinesLawYoutubeArchive();
 ---
 
 <LevinesLawLayout title={`Videos · ${site.name}`} path="/videos/">
   <main>
-    <PageHero title="Videos" kicker="Video library" />
+    <PageHero title="Videos" kicker="Video archive" />
     <section class="mx-auto max-w-6xl px-4 py-16">
       <p class="max-w-3xl leading-relaxed text-muted">
-        Watch Attorney Barry Levine explain bankruptcy, foreclosure, and wage garnishment.
+        {videos.length} recordings from Attorney Barry Levine, kept here from the @barrylevine336 channel.
       </p>
-      <a class="cta-gold mt-6 inline-block px-6 py-3 text-[12px]" href={site.social.youtube} target="_blank" rel="noreferrer">
-        YouTube @barrylevine336
-      </a>
-      <ul class="mt-12 divide-y divide-plum/10 border border-plum/15">
+      <ul class="video-archive mt-12">
         {
           videos.map((video) => (
             <li>
-              <a class="block px-4 py-3 hover:bg-wash hover:text-plum" href={`/video/${video.slug}/`}>
-                {video.title}
+              <a class="block h-full border border-plum/15 bg-wash hover:border-gold" href={`/video/${video.id}/`}>
+                <span class="relative block aspect-video bg-plum/10">
+                  <img
+                    src={`https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`}
+                    alt=""
+                    class="h-full w-full object-cover"
+                    loading="lazy"
+                    width="480"
+                    height="270"
+                  />
+                  {
+                    video.duration && (
+                      <span class="video-duration bg-plum-deep px-1.5 py-0.5 text-[11px] text-white">
+                        {video.duration}
+                      </span>
+                    )
+                  }
+                </span>
+                <span class="block p-4">
+                  <span class="font-serif block text-lg font-bold leading-snug text-plum-deep">
+                    {video.title}
+                  </span>
+                  {
+                    video.publishedLabel && (
+                      <span class="mt-2 block text-[12px] uppercase tracking-[0.12em] text-muted">
+                        {video.publishedLabel}
+                      </span>
+                    )
+                  }
+                </span>
               </a>
             </li>
           ))
@@ -38,3 +64,26 @@ const videos = listLevinesLawVideos();
     </section>
   </main>
 </LevinesLawLayout>
+
+<style>
+  .video-archive {
+    display: grid;
+    gap: 1.5rem;
+  }
+  .video-duration {
+    position: absolute;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    padding: 0.1rem 0.35rem;
+  }
+  @media (min-width: 40rem) {
+    .video-archive {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (min-width: 64rem) {
+    .video-archive {
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+  }
+</style>

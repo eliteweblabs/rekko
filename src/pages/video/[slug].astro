@@ -5,42 +5,58 @@ import LevinesLawLayout from "../../layouts/LevinesLawLayout.astro";
 import PageHero from "../../components/levineslaw/PageHero.astro";
 import { installConfigSlug } from "../../lib/installConfig";
 import { getLevinesLawVideo, levinesLawContent } from "../../lib/levinesLawContent";
+import { getLevinesLawYoutubeVideo } from "../../lib/levinesLawYoutube";
 
 if (installConfigSlug() !== "levineslaw") {
   return new Response("Not found", { status: 404 });
 }
 
-const slug = (Astro.params.slug ?? "").trim().toLowerCase();
-const video = slug ? getLevinesLawVideo(slug) : null;
-if (!video) {
+const slug = (Astro.params.slug ?? "").trim();
+const youtube = slug ? await getLevinesLawYoutubeVideo(slug) : null;
+const legacy = !youtube && slug ? getLevinesLawVideo(slug.toLowerCase()) : null;
+if (!youtube && !legacy) {
   return new Response("Not found", { status: 404 });
 }
 
 const site = levinesLawContent().site;
+const title = youtube?.title ?? legacy?.title ?? "Video";
+const path = `/video/${youtube?.id ?? legacy?.slug}/`;
 ---
 
-<LevinesLawLayout title={`${video.title} · ${site.name}`} path={`/video/${video.slug}/`}>
+<LevinesLawLayout title={`${title} · ${site.name}`} path={path}>
   <main>
-    <PageHero title={video.title} kicker="Video" />
+    <PageHero title={title} kicker="Video archive" />
     <section class="mx-auto max-w-3xl px-4 py-16">
       {
-        video.vimeoId ? (
+        youtube ? (
+          <>
+            {
+              youtube.publishedLabel && (
+                <p class="mb-4 text-[12px] uppercase tracking-[0.12em] text-muted">{youtube.publishedLabel}</p>
+              )
+            }
+            <div class="aspect-video w-full bg-plum/10">
+              <iframe
+                title={youtube.title}
+                class="h-full w-full border-0"
+                src={`https://www.youtube-nocookie.com/embed/${youtube.id}`}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowfullscreen
+              />
+            </div>
+          </>
+        ) : legacy?.vimeoId ? (
           <div class="aspect-video w-full bg-plum/10">
             <iframe
-              title={video.title}
+              title={legacy.title}
               class="h-full w-full border-0"
-              src={`https://player.vimeo.com/video/${video.vimeoId}`}
+              src={`https://player.vimeo.com/video/${legacy.vimeoId}`}
               allow="autoplay; fullscreen; picture-in-picture"
               allowfullscreen
             />
           </div>
         ) : (
-          <p class="text-muted">
-            This recording is on the{" "}
-            <a class="text-plum underline" href={site.social.youtube} target="_blank" rel="noreferrer">
-              YouTube channel
-            </a>.
-          </p>
+          <p class="text-muted">This recording is not available in the archive.</p>
         )
       }
       <p class="mt-10">
