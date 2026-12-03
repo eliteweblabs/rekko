@@ -1,0 +1,72 @@
+---
+import type { LawYoutubeVideo } from "../../lib/levinesLawYoutube";
+
+interface Props {
+  videos: LawYoutubeVideo[];
+}
+
+const { videos } = Astro.props;
+---
+
+<ul class="video-archive">
+  {
+    videos.map((video) => (
+      <li>
+        <a class="block h-full border border-plum/15 bg-wash hover:border-gold" href={`/video/${video.id}/`}>
+          <span class="relative block aspect-video bg-plum/10">
+            <img
+              src={`https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`}
+              alt=""
+              class="h-full w-full object-cover"
+              loading="lazy"
+              width="480"
+              height="270"
+            />
+            {
+              video.duration && (
+                <span class="video-duration bg-plum-deep px-1.5 py-0.5 text-[11px] text-white">
+                  {video.duration}
+                </span>
+              )
+            }
+          </span>
+          <span class="block p-4">
+            <span class="font-serif block text-lg font-bold leading-snug text-plum-deep">
+              {video.title}
+            </span>
+            {
+              video.publishedLabel && (
+                <span class="mt-2 block text-[12px] uppercase tracking-[0.12em] text-muted">
+                  {video.publishedLabel}
+                </span>
+              )
+            }
+          </span>
+        </a>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .video-archive {
+    display: grid;
+    gap: 1.5rem;
+  }
+  .video-duration {
+    position: absolute;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    padding: 0.1rem 0.35rem;
+  }
+  @media (min-width: 40rem) {
+    .video-archive {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (min-width: 64rem) {
+    .video-archive {
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+  }
+</style>

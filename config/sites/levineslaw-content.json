@@ -62,12 +62,22 @@
         "label": "Testimonials"
       },
       {
-        "href": "/videos/",
-        "label": "Videos"
-      },
-      {
         "href": "/podcast-episodes/",
-        "label": "Podcast"
+        "label": "Podcasts",
+        "children": [
+          {
+            "href": "/video-category/general-videos/",
+            "label": "General"
+          },
+          {
+            "href": "/video-category/personal-bankruptcy/",
+            "label": "Bankruptcy"
+          },
+          {
+            "href": "/video-category/foreclosure/",
+            "label": "Foreclosure"
+          }
+        ]
       },
       {
         "href": "/blogs/",

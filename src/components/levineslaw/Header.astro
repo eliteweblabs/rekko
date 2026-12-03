@@ -55,7 +55,9 @@ const path = Astro.url.pathname;
       <ul id="site-nav" class="hidden w-full flex-col py-2 md:flex md:flex-row md:items-center md:justify-center md:gap-1 md:py-0" data-nav-list>
         {
           site.nav.map((item) => {
-            const active = item.href === "/" ? path === "/" : path.startsWith(item.href);
+            const selfActive = item.href === "/" ? path === "/" : path.startsWith(item.href);
+            const childActive = item.children?.some((child) => path.startsWith(child.href)) ?? false;
+            const active = selfActive || childActive;
             return (
               <li class="relative group border-t border-white/10 md:border-0">
                 <a
@@ -71,7 +73,13 @@ const path = Astro.url.pathname;
                   <ul class="bg-plum-deep md:invisible md:absolute md:left-0 md:top-full md:z-20 md:min-w-[16rem] md:opacity-0 md:shadow-lg md:group-hover:visible md:group-hover:opacity-100">
                     {item.children.map((child) => (
                       <li>
-                        <a class="block px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.12em] hover:bg-accent" href={child.href}>
+                        <a
+                          class:list={[
+                            "block px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.12em] hover:bg-accent",
+                            path.startsWith(child.href) && "bg-accent/40",
+                          ]}
+                          href={child.href}
+                        >
                           {child.label}
                         </a>
                       </li>

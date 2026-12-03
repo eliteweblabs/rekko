@@ -1,0 +1,45 @@
+---
+export const prerender = false;
+
+import LevinesLawLayout from "../../layouts/LevinesLawLayout.astro";
+import PageHero from "../../components/levineslaw/PageHero.astro";
+import VideoArchive from "../../components/levineslaw/VideoArchive.astro";
+import { installConfigSlug } from "../../lib/installConfig";
+import { levinesLawContent } from "../../lib/levinesLawContent";
+import {
+  levinesLawVideoCategory,
+  levinesLawVideoCategoryBySlug,
+  listLevinesLawYoutubeArchive,
+} from "../../lib/levinesLawYoutube";
+
+if (installConfigSlug() !== "levineslaw") {
+  return new Response("Not found", { status: 404 });
+}
+
+const category = levinesLawVideoCategoryBySlug((Astro.params.slug ?? "").trim());
+if (!category) {
+  return new Response("Not found", { status: 404 });
+}
+
+const site = levinesLawContent().site;
+const videos = (await listLevinesLawYoutubeArchive()).filter(
+  (video) => levinesLawVideoCategory(video.title).slug === category.slug,
+);
+---
+
+<LevinesLawLayout title={`${category.label} · ${site.name}`} path={category.href}>
+  <main>
+    <PageHero title={category.label} kicker="Podcasts" />
+    <section class="mx-auto max-w-6xl px-4 py-16">
+      <p class="max-w-3xl leading-relaxed text-muted">
+        {videos.length} recordings. {category.blurb}
+      </p>
+      <div class="mt-12">
+        <VideoArchive videos={videos} />
+      </div>
+      <p class="mt-10">
+        <a href="/podcast-episodes/">← Back to podcasts</a>
+      </p>
+    </section>
+  </main>
+</LevinesLawLayout>

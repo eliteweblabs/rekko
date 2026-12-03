@@ -14,6 +14,47 @@ export type LawYoutubeVideo = {
   publishedLabel: string;
 };
 
+/** Old video menu: General, Bankruptcy, Foreclosure. Titles are filed by topic. */
+export const LEVINES_LAW_VIDEO_CATEGORIES = [
+  {
+    slug: 'general-videos',
+    label: 'General',
+    href: '/video-category/general-videos/',
+    blurb: 'Credit, taxes, savings, and the other recordings from the channel.',
+  },
+  {
+    slug: 'personal-bankruptcy',
+    label: 'Bankruptcy',
+    href: '/video-category/personal-bankruptcy/',
+    blurb: 'Debt, creditors, garnishments, and bankruptcy filings.',
+  },
+  {
+    slug: 'foreclosure',
+    label: 'Foreclosure',
+    href: '/video-category/foreclosure/',
+    blurb: 'Mortgages, foreclosure timelines, and keeping a home.',
+  },
+] as const;
+
+export type LawVideoCategory = (typeof LEVINES_LAW_VIDEO_CATEGORIES)[number];
+
+const FORECLOSURE_TITLE = /foreclos|mortgage|deed in lieu|save your home|saving the home|behind on a mortgage/i;
+const BANKRUPTCY_TITLE = /bankrupt|chapter\s*(7|11|12|13)|creditor|garnish|discharge|means test|\bdebt/i;
+
+export function levinesLawVideoCategory(title: string): LawVideoCategory {
+  if (FORECLOSURE_TITLE.test(title)) {
+    return LEVINES_LAW_VIDEO_CATEGORIES[2];
+  }
+  if (BANKRUPTCY_TITLE.test(title)) {
+    return LEVINES_LAW_VIDEO_CATEGORIES[1];
+  }
+  return LEVINES_LAW_VIDEO_CATEGORIES[0];
+}
+
+export function levinesLawVideoCategoryBySlug(slug: string): LawVideoCategory | null {
+  return LEVINES_LAW_VIDEO_CATEGORIES.find((category) => category.slug === slug) ?? null;
+}
+
 const CHANNEL_ID = 'UC7AgFtKPJL8XC3eLmQDnmDg';
 const UPLOADS_PLAYLIST = 'UU7AgFtKPJL8XC3eLmQDnmDg';
 const PLAYLIST_URL = `https://www.youtube.com/playlist?list=${UPLOADS_PLAYLIST}`;

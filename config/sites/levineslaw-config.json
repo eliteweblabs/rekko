@@ -10,13 +10,15 @@
     "/attorney-profile/barry-r-levine-esq",
     "/client-testimonials",
     "/podcast-episodes",
+    "/video-category/general-videos",
+    "/video-category/personal-bankruptcy",
+    "/video-category/foreclosure",
     "/contact-us",
     "/thank-you",
     "/terms-of-use",
     "/privacy-policy",
     "/card",
-    "/blogs",
-    "/videos"
+    "/blogs"
   ],
   "nav": {
     "links": [
@@ -24,8 +26,7 @@
       { "href": "/attorney-profile/barry-r-levine-esq/", "label": "About" },
       { "href": "/practice-areas/", "label": "Practice Areas" },
       { "href": "/client-testimonials/", "label": "Testimonials" },
-      { "href": "/videos/", "label": "Videos" },
-      { "href": "/podcast-episodes/", "label": "Podcast" },
+      { "href": "/podcast-episodes/", "label": "Podcasts" },
       { "href": "/blogs/", "label": "Blog" },
       { "href": "/contact-us/", "label": "Contact" }
     ],

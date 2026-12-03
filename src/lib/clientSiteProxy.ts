@@ -12,6 +12,7 @@ const LAW_LEGACY_REDIRECTS: Record<string, string> = {
   '/terms': '/terms-of-use/',
   '/about': '/attorney-profile/barry-r-levine-esq/',
   '/podcast': '/podcast-episodes/',
+  '/videos': '/podcast-episodes/',
   '/foreclosures': '/foreclosure/',
   '/blog': '/blogs/',
 };
