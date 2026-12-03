@@ -15291,40 +15291,75 @@ function emailDetailBodySectionHtml(ev) {
   return `<div class="em-detail-body-block"><div class="em-detail-body em-detail-body-empty">(no body text)</div></div>`;
 }
 
-function emailDetailUsesMobileBodyLayout() {
-  return window.matchMedia('(max-width: 639px)').matches;
+const EMAIL_FRAME_FIT_STYLE_ID = 'reave-email-frame-fit';
+
+/** Let the message document grow past the iframe viewport (height:100% / overflow:hidden). */
+function ensureEmailFrameGrowsWithContent(doc) {
+  if (!doc?.body) return;
+  let style = doc.getElementById(EMAIL_FRAME_FIT_STYLE_ID);
+  if (!style) {
+    style = doc.createElement('style');
+    style.id = EMAIL_FRAME_FIT_STYLE_ID;
+    style.textContent =
+      'html,body{height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;}';
+  }
+  // Last in the body so this wins over the message's own height:100% / overflow:hidden.
+  doc.body.appendChild(style);
 }
 
 function emailDetailFrameContentHeight(doc) {
   const root = doc.documentElement;
   const body = doc.body;
   if (!body) return 0;
-  return Math.max(
-    body.scrollHeight,
-    body.offsetHeight,
-    root?.scrollHeight ?? 0,
-    root?.offsetHeight ?? 0,
+  return Math.ceil(
+    Math.max(
+      body.scrollHeight,
+      body.offsetHeight,
+      root?.scrollHeight ?? 0,
+      root?.offsetHeight ?? 0,
+    ),
   );
 }
 
 function fitEmailDetailBodyFrame(frame) {
-  if (!(frame instanceof HTMLIFrameElement)) return;
-  if (!emailDetailUsesMobileBodyLayout()) {
-    frame.style.height = '';
+  if (!(frame instanceof HTMLIFrameElement) || frame.__emailFrameFitting) return;
+  let doc;
+  try {
+    doc = frame.contentDocument;
+  } catch {
     return;
   }
+  if (!doc || iframeDocLooksEmpty(doc)) return;
+  // A disconnected or zero-width frame stacks the message into a bogus height.
+  if (!frame.isConnected || frame.getBoundingClientRect().width < 8) return;
+  frame.__emailFrameFitting = true;
   try {
-    const doc = frame.contentDocument;
-    if (!doc || iframeDocLooksEmpty(doc)) return;
+    ensureEmailFrameGrowsWithContent(doc);
+    const pane = frame.closest('.em-detail');
+    const scrollTop = pane instanceof HTMLElement ? pane.scrollTop : 0;
+    // Collapse first. scrollHeight is at least the iframe viewport, so measuring
+    // at the pane height locks short messages to that pane instead of their content.
+    frame.style.height = '0px';
     const height = emailDetailFrameContentHeight(doc);
-    if (height > 0) frame.style.height = `${height}px`;
+    if (height > 0) {
+      // Border sits inside the box; a few extra pixels keep the last line visible.
+      frame.style.height = `${height + 4}px`;
+    }
+    if (pane instanceof HTMLElement) pane.scrollTop = scrollTop;
     doc.querySelectorAll('img').forEach((img) => {
-      if (img.complete) return;
-      img.addEventListener('load', () => fitEmailDetailBodyFrame(frame), { once: true });
-      img.addEventListener('error', () => fitEmailDetailBodyFrame(frame), { once: true });
+      if (img.complete || img.dataset.emailFrameFitBound === '1') return;
+      img.dataset.emailFrameFitBound = '1';
+      img.addEventListener('load', () => fitEmailDetailBodyFrame(frame));
+      img.addEventListener('error', () => fitEmailDetailBodyFrame(frame));
     });
+    if (doc.fonts?.ready && frame.dataset.emailFrameFontsBound !== '1') {
+      frame.dataset.emailFrameFontsBound = '1';
+      doc.fonts.ready.then(() => fitEmailDetailBodyFrame(frame)).catch(() => {});
+    }
   } catch {
     /* sandbox */
+  } finally {
+    frame.__emailFrameFitting = false;
   }
 }
 
@@ -15332,6 +15367,7 @@ function mountEmailDetailBodyFrame(frame) {
   if (!(frame instanceof HTMLIFrameElement)) return;
   const scheduleFit = () => {
     fitEmailDetailBodyFrame(frame);
+    window.requestAnimationFrame(() => fitEmailDetailBodyFrame(frame));
     window.setTimeout(() => fitEmailDetailBodyFrame(frame), 0);
     window.setTimeout(() => fitEmailDetailBodyFrame(frame), 200);
     window.setTimeout(() => fitEmailDetailBodyFrame(frame), 600);

@@ -756,6 +756,7 @@
 .em-detail {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   padding: 1rem 1.2rem var(--footer-scroll-pad);
@@ -2304,11 +2305,14 @@ html.reave-agent-asleep
 .em-detail-body-frame {
   display: block;
   width: 100%;
-  min-height: 320px;
-  height: min(70vh, 720px);
+  /* Height is set from the message document so this pane, not the iframe, scrolls. */
+  height: auto;
+  min-height: 0;
+  max-height: none;
   border: 1px solid var(--card-border);
   border-radius: 8px;
   background: #fff;
+  overflow: hidden;
 }
 .em-attach-hint {
   --em-item-accent: #94a3b8;
@@ -2825,13 +2829,6 @@ html.reave-agent-asleep
   }
   #email-panel.em-pane-active .em-btn-group-segment.em-project-trigger {
     padding: 0.42rem 0.55rem;
-  }
-  /* Let HTML bodies grow with content; outer .em-detail scrolls (no nested iframe scroll). */
-  .em-detail-body-frame {
-    height: auto;
-    min-height: 8rem;
-    max-height: none;
-    overflow: hidden;
   }
   #schedule-panel.de-pane-active .re-form-scroll {
     padding-top: 0.45rem;
