@@ -1,17 +1,23 @@
 /**
- * Upload Levine's Law post images from the DevKinsta WP mirror into media_library,
- * then rewrite content/levineslaw/posts/*.json to use /api/media/{slug}.
+ * Levine's Law post images — DevKinsta mirror → public static files (default) and/or
+ * client Postgres media_library when LEVINES_DATABASE_PUBLIC_URL is set.
  *
- *   npx tsx scripts/seed-levineslaw-post-media.ts
- *   railway run -- npx tsx scripts/seed-levineslaw-post-media.ts
+ * Default (--static): copies bytes to public/sites/levineslaw/post-images/ and rewrites posts.
+ * Hub .env.railway.postgres is rekko.studio — do NOT use it for levineslaw.com uploads.
+ *
+ *   npm run seed:levineslaw-post-media
+ *   npm run seed:levineslaw-post-media -- --media-library   # client DB only
+ *   LEVINES_DATABASE_PUBLIC_URL='postgresql://…' npm run seed:levineslaw-post-media -- --media-library
  */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const POSTS_DIR = join(ROOT, 'content/levineslaw/posts');
+const PUBLIC_POST_IMAGES = join(ROOT, 'public/sites/levineslaw/post-images');
+const PUBLIC_POST_IMAGES_URL = '/sites/levineslaw/post-images';
 const UPLOADS_ROOT =
   process.env.LEVINES_WP_UPLOADS_ROOT?.trim() ||
   '/Users/4rgd/DevKinsta/public/httpslevineslawcom/wp-content/uploads';
@@ -20,6 +26,8 @@ type SeedItem = {
   slug: string;
   /** Path under wp-content/uploads */
   relative: string;
+  /** Basename under public/sites/levineslaw/post-images/ */
+  staticFile: string;
   alt: string;
   /** Match imported URLs whose basename (no size suffix) equals this key */
   contentKey: string;
@@ -30,48 +38,56 @@ const SEED: SeedItem[] = [
   {
     slug: 'levines-johnsonbox',
     relative: '2020/08/johnsonbox_img.png',
+    staticFile: 'johnsonbox_img.png',
     alt: 'Barry Levine call to action',
     contentKey: 'johnsonbox_img',
   },
   {
     slug: 'levines-johnsonbox-1',
     relative: '2020/08/johnsonbox_img-1.png',
+    staticFile: 'johnsonbox_img-1.png',
     alt: 'Barry Levine call to action',
     contentKey: 'johnsonbox_img-1',
   },
   {
     slug: 'levines-foreclosures',
     relative: '2022/05/foreclosures.jpg',
+    staticFile: 'foreclosures.jpg',
     alt: 'Foreclosure',
     contentKey: 'foreclosures-1',
   },
   {
     slug: 'levines-balancing-personal-finances',
     relative: '2023/05/Balancing-Personal-Finances-Business-Challenges.jpg',
+    staticFile: 'balancing-personal-finances.jpg',
     alt: 'Balancing personal finances and business challenges',
     contentKey: 'balancing-personal-finances-business-challenges',
   },
   {
     slug: 'levines-personal-vs-business-bankruptcy',
     relative: '2023/05/Understanding-The-Differences-Between-Personal-Business-Bankruptcy.jpg',
+    staticFile: 'personal-vs-business-bankruptcy.jpg',
     alt: 'Personal versus business bankruptcy',
     contentKey: 'understanding-the-differences-between-personal-business-bankruptcy',
   },
   {
     slug: 'levines-filing-bankruptcy-faq',
     relative: '2023/06/Answers-To-Some-Common-Questions-About-Filing-For-Bankruptcy.jpg',
+    staticFile: 'filing-bankruptcy-faq.jpg',
     alt: 'Common questions about filing for bankruptcy',
     contentKey: 'answers-to-some-common-questions-about-filing-for-bankruptcy',
   },
   {
     slug: 'levines-credit-card-business-finance',
     relative: '2023/06/Financing-A-Business-With-A-Credit-Card-Risks-And-Rewards.jpg',
+    staticFile: 'credit-card-business.jpg',
     alt: 'Financing a business with a credit card',
     contentKey: 'financing-a-business-with-a-credit-card-risks-and-rewards',
   },
   {
     slug: 'levines-court-opinion-personal-finance',
     relative: '2023/07/Exploring-Court-Opinion-On-Personally-Financing-A-Business-1113027740.jpg',
+    staticFile: 'court-opinion-personal-finance.jpg',
     alt: 'Court opinion on personally financing a business',
     contentKey: 'exploring-court-opinion-on-personally-financing-a-business-1113027740',
   },
@@ -79,6 +95,7 @@ const SEED: SeedItem[] = [
     slug: 'levines-personal-funds-business',
     relative:
       '2023/07/Using-Personal-Funds-To-Finance-A-Business-Navigating-The-Complexities-Of-Bankruptcy-And-Liability.jpg',
+    staticFile: 'personal-funds-business.jpg',
     alt: 'Using personal funds to finance a business',
     contentKey:
       'using-personal-funds-to-finance-a-business-navigating-the-complexities-of-bankruptcy-and-liability',
@@ -86,12 +103,14 @@ const SEED: SeedItem[] = [
   {
     slug: 'levines-debt-consolidation-pitfalls',
     relative: '2024/01/Understanding-The-Pitfalls-Of-Debt-Consolidation-And-Settlement-730537759.jpg',
+    staticFile: 'debt-consolidation-pitfalls.jpg',
     alt: 'Pitfalls of debt consolidation and settlement',
     contentKey: 'understanding-the-pitfalls-of-debt-consolidation-and-settlement-730537759',
   },
   {
     slug: 'levines-creditor-negotiations',
     relative: '2024/02/Navigating-Bankruptcy-Vs.-Creditor-Negotiations-With-Legal-Aid-550649596.jpg',
+    staticFile: 'creditor-negotiations.jpg',
     alt: 'Bankruptcy versus creditor negotiations',
     contentKey: 'navigating-bankruptcy-vs.-creditor-negotiations-with-legal-aid-550649596',
   },
@@ -99,12 +118,16 @@ const SEED: SeedItem[] = [
     slug: 'levines-debt-consolidation-attorneys',
     relative:
       '2024/02/The-Role-Of-Attorneys-In-Navigating-Debt-Consolidation-And-Settlement-1414267418.jpg',
+    staticFile: 'debt-consolidation-attorneys.jpg',
     alt: 'Attorneys and debt consolidation',
     contentKey: 'the-role-of-attorneys-in-navigating-debt-consolidation-and-settlement-1414267418',
   },
 ];
 
 const CONTENT_KEY_TO_SLUG = new Map(SEED.map((item) => [item.contentKey.toLowerCase(), item.slug]));
+const SLUG_TO_PUBLIC = new Map(
+  SEED.map((item) => [item.slug, `${PUBLIC_POST_IMAGES_URL}/${item.staticFile}`]),
+);
 
 function mimeFor(filename: string): string | null {
   const name = filename.toLowerCase();
@@ -158,6 +181,7 @@ function databaseUrl(): string {
   const candidates = onRailway
     ? [process.env.DATABASE_URL, fileEnv.DATABASE_URL]
     : [
+        process.env.LEVINES_DATABASE_PUBLIC_URL,
         process.env.DATABASE_PUBLIC_URL,
         fileEnv.DATABASE_PUBLIC_URL,
         postgresEnv.DATABASE_PUBLIC_URL,
@@ -187,24 +211,54 @@ function contentKeyFromUploadUrl(url: string): string | null {
   return withoutSize.toLowerCase();
 }
 
-function mediaUrlForKey(key: string): string | null {
-  const slug = CONTENT_KEY_TO_SLUG.get(key.toLowerCase());
-  return slug ? `/api/media/${slug}` : null;
+function publicUrlForSlug(slug: string, useMediaLibrary: boolean): string | null {
+  if (useMediaLibrary) return `/api/media/${slug}`;
+  return SLUG_TO_PUBLIC.get(slug) ?? null;
 }
 
-function rewritePostBody(body: string): { html: string; replaced: number; unknown: string[] } {
+function publicUrlForKey(key: string, useMediaLibrary: boolean): string | null {
+  const slug = CONTENT_KEY_TO_SLUG.get(key.toLowerCase());
+  if (!slug) return null;
+  return publicUrlForSlug(slug, useMediaLibrary);
+}
+
+function copyStaticPostImages(): void {
+  mkdirSync(PUBLIC_POST_IMAGES, { recursive: true });
+  for (const item of SEED) {
+    const src = join(UPLOADS_ROOT, item.relative);
+    const dest = join(PUBLIC_POST_IMAGES, item.staticFile);
+    if (!existsSync(src)) {
+      console.warn(`missing ${src}`);
+      continue;
+    }
+    copyFileSync(src, dest);
+    console.log(`static ${item.staticFile}`);
+  }
+}
+
+function rewritePostBody(
+  body: string,
+  useMediaLibrary: boolean,
+): { html: string; replaced: number; unknown: string[] } {
   const wpUrlRe =
     /https?:\/\/(?:www\.)?levineslaw\.com\/wp-content\/uploads\/[^\s"'<>]+/gi;
+  const apiMediaRe = /\/api\/media\/(levines-[a-z0-9-]+)/gi;
   const unknown = new Set<string>();
   let replaced = 0;
-  const html = body.replace(wpUrlRe, (url) => {
+  let html = body.replace(wpUrlRe, (url) => {
     const key = contentKeyFromUploadUrl(url);
     if (!key) return url;
-    const next = mediaUrlForKey(key);
+    const next = publicUrlForKey(key, useMediaLibrary);
     if (!next) {
       unknown.add(key);
       return url;
     }
+    replaced += 1;
+    return next;
+  });
+  html = html.replace(apiMediaRe, (match, slug: string) => {
+    const next = publicUrlForSlug(slug, useMediaLibrary);
+    if (!next || next === match) return match;
     replaced += 1;
     return next;
   });
@@ -307,7 +361,7 @@ async function uploadSeed(): Promise<void> {
   if (failed) process.exitCode = 1;
 }
 
-function rewritePosts(): void {
+function rewritePosts(useMediaLibrary: boolean): void {
   const files = readdirSync(POSTS_DIR).filter((f) => f.endsWith('.json'));
   let postsUpdated = 0;
   let urlReplaced = 0;
@@ -317,9 +371,11 @@ function rewritePosts(): void {
     const path = join(POSTS_DIR, file);
     const raw = JSON.parse(readFileSync(path, 'utf8')) as { bodyMarkdown?: string };
     const body = raw.bodyMarkdown ?? '';
-    if (!body.includes('wp-content/uploads')) continue;
+    const hasLegacy =
+      body.includes('wp-content/uploads') || body.includes('/api/media/levines-');
+    if (!hasLegacy) continue;
 
-    const { html, replaced, unknown } = rewritePostBody(body);
+    const { html, replaced, unknown } = rewritePostBody(body, useMediaLibrary);
     if (replaced === 0) continue;
 
     unknown.forEach((u) => allUnknown.add(u));
@@ -338,7 +394,8 @@ function rewritePosts(): void {
 }
 
 async function main(): Promise<void> {
-  const upload = !process.argv.includes('--rewrite-only');
+  const useMediaLibrary = process.argv.includes('--media-library');
+  const upload = !process.argv.includes('--rewrite-only') && useMediaLibrary;
   const rewrite = !process.argv.includes('--upload-only');
   const force = process.argv.includes('--force');
 
@@ -346,8 +403,11 @@ async function main(): Promise<void> {
     for (const item of SEED) item.replace = true;
   }
 
+  if (!useMediaLibrary && !process.argv.includes('--upload-only')) {
+    copyStaticPostImages();
+  }
   if (upload) await uploadSeed();
-  if (rewrite) rewritePosts();
+  if (rewrite) rewritePosts(useMediaLibrary);
 }
 
 main().catch((err) => {
