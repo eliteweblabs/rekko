@@ -33,7 +33,6 @@ const mediaAvatar = launcherMediaSlug.trim()
   ? `/api/media/${encodeURIComponent(launcherMediaSlug.trim())}`
   : '';
 const primaryAvatar = mediaAvatar || fallbackAvatar;
-const chatLabel = `Chat with ${company.name.split(/\s+/).slice(-1)[0] || 'us'}`;
 ---
 
 {
@@ -100,10 +99,18 @@ const chatLabel = `Chat with ${company.name.split(/\s+/).slice(-1)[0] || 'us'}`;
       }
 
       function vapiPanelOpen(widget) {
-        const fixed = widget?.querySelector('.vapi-widget-wrapper div[style*="position: fixed"]');
-        if (!fixed) return false;
-        const rect = fixed.getBoundingClientRect();
-        return rect.width > 220 && rect.height > 280;
+        const wrapper = widget?.querySelector('.vapi-widget-wrapper');
+        if (!wrapper) return false;
+        const buttons = wrapper.querySelectorAll('button');
+        for (const b of buttons) {
+          if (/end chat/i.test(b.textContent || '')) return true;
+        }
+        const fields = wrapper.querySelectorAll('textarea, input[type="text"]');
+        for (const el of fields) {
+          const ph = el.getAttribute('placeholder') || '';
+          if (/message/i.test(ph)) return true;
+        }
+        return false;
       }
 
       function syncVapiLauncherState(root) {
@@ -134,7 +141,6 @@ const chatLabel = `Chat with ${company.name.split(/\s+/).slice(-1)[0] || 'us'}`;
           for (const ms of [0, 80, 200, 450]) setTimeout(refresh, ms);
         });
         refresh();
-        window.setInterval(refresh, 600);
       }
 
       function boot() {
@@ -147,6 +153,14 @@ const chatLabel = `Chat with ${company.name.split(/\s+/).slice(-1)[0] || 'us'}`;
 }
 
 <style is:global>
+  .vapi-web-chat--custom-launcher vapi-widget .vapi-widget-wrapper > div[style*='position: fixed']:not(:has(button)) {
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    pointer-events: none !important;
+  }
+
   .vapi-web-chat--custom-launcher vapi-widget .vapi-widget-wrapper .hover\:scale-105 {
     position: fixed !important;
     width: 1px !important;
@@ -163,7 +177,7 @@ const chatLabel = `Chat with ${company.name.split(/\s+/).slice(-1)[0] || 'us'}`;
 
   .vapi-custom-launcher {
     position: fixed;
-    z-index: 10000;
+    z-index: 10001;
     right: max(0.75rem, env(safe-area-inset-right, 0px));
     bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
     display: inline-flex;
@@ -222,7 +236,7 @@ const chatLabel = `Chat with ${company.name.split(/\s+/).slice(-1)[0] || 'us'}`;
   }
 
   @media (max-width: 639px) {
-    .vapi-web-chat vapi-widget .vapi-widget-wrapper > div[style*='position: fixed'] {
+    .vapi-web-chat--custom-launcher[data-vapi-open] vapi-widget .vapi-widget-wrapper > div[style*='position: fixed'] {
       width: calc(100vw - max(1.25rem, env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px))) !important;
       max-width: 28rem !important;
       height: min(82dvh, 40rem) !important;
