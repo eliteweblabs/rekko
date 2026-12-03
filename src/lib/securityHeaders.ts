@@ -60,7 +60,7 @@ export const CSP_FORM_ACTION = "'self' https://github.com https://api.web3forms.
 
 const CSP_VALUE = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' 'unsafe-eval' ${CLERK_SRC} ${CLERK_CAPTCHA_SRC}${PLAUSIBLE_SRC ? ` ${PLAUSIBLE_SRC}` : ''} https://cdn.jsdelivr.net https://api.mapbox.com https://static.cloudflareinsights.com${CMSPEAK_SRC ? ` ${CMSPEAK_SRC}` : ''}`,
+  `script-src 'self' 'unsafe-inline' 'unsafe-eval' ${CLERK_SRC} ${CLERK_CAPTCHA_SRC}${PLAUSIBLE_SRC ? ` ${PLAUSIBLE_SRC}` : ''} https://cdn.jsdelivr.net https://unpkg.com https://api.mapbox.com https://static.cloudflareinsights.com${CMSPEAK_SRC ? ` ${CMSPEAK_SRC}` : ''}`,
   `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://api.mapbox.com https://cdn.jsdelivr.net${CMSPEAK_SRC ? ` ${CMSPEAK_SRC}` : ''}`,
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https:",
