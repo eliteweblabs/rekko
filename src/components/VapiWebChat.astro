@@ -2,6 +2,20 @@
 import { getCompanyConfig } from '../lib/companyConfig';
 import { isVapiWebChatEnabled, resolveVapiAssistantId, vapiPublicKey } from '../lib/vapiPlugin';
 
+interface Props {
+  /** Headshot or avatar to the left of the launcher label (custom pill only). */
+  launcherAvatarSrc?: string;
+  /** Optional media-library slug; tried before `launcherAvatarSrc` when set. */
+  launcherMediaSlug?: string;
+  launcherLabel?: string;
+}
+
+const {
+  launcherAvatarSrc = '',
+  launcherMediaSlug = '',
+  launcherLabel = 'Chat',
+} = Astro.props;
+
 const company = await getCompanyConfig(Astro.request);
 const enabled = isVapiWebChatEnabled(company);
 const publicKey = vapiPublicKey() || '';
@@ -13,11 +27,43 @@ const fill = (raw: string) =>
     .replaceAll('{{companyDescription}}', company.description)
     .replaceAll('{{companyDomain}}', company.domain);
 const empty = fill(company.vapiFirstMessage.trim() || 'Questions? Send us a message.');
+const customLauncher = Boolean(launcherAvatarSrc.trim() || launcherMediaSlug.trim());
+const fallbackAvatar = launcherAvatarSrc.trim();
+const mediaAvatar = launcherMediaSlug.trim()
+  ? `/api/media/${encodeURIComponent(launcherMediaSlug.trim())}`
+  : '';
+const primaryAvatar = mediaAvatar || fallbackAvatar;
+const chatLabel = `Chat with ${company.name.split(/\s+/).slice(-1)[0] || 'us'}`;
 ---
 
 {
   enabled && (
-    <>
+    <div
+      class:list={['vapi-web-chat', customLauncher && 'vapi-web-chat--custom-launcher']}
+      data-vapi-custom-launcher={customLauncher ? '' : undefined}
+    >
+      {customLauncher && primaryAvatar ? (
+        <button
+          type="button"
+          class="vapi-custom-launcher"
+          aria-label="Chat with us"
+          data-vapi-custom-launcher-btn
+          style={`--vapi-launcher-accent: ${accent}`}
+        >
+          <span class="vapi-custom-launcher-avatar" aria-hidden="true">
+            <img
+              src={primaryAvatar}
+              alt=""
+              width="44"
+              height="44"
+              loading="lazy"
+              decoding="async"
+              data-fallback={fallbackAvatar || undefined}
+            />
+          </span>
+          <span class="vapi-custom-launcher-text">{launcherLabel}</span>
+        </button>
+      ) : null}
       <script
         is:inline
         src="https://cdn.jsdelivr.net/npm/@vapi-ai/client-sdk-react/dist/embed/widget.umd.js"
@@ -29,14 +75,161 @@ const empty = fill(company.vapiFirstMessage.trim() || 'Questions? Send us a mess
         mode="chat"
         position="bottom-right"
         theme="light"
-        size="full"
+        size="compact"
         base-color="#f7f3f8"
         accent-color={accent}
         button-base-color={accent}
         button-accent-color="#ffffff"
         main-label="Chat with us"
+        cta-title={launcherLabel}
         empty-chat-message={empty}
       />
-    </>
+    </div>
   )
 }
+
+{
+  enabled && customLauncher ? (
+    <script is:inline>
+      function findVapiLauncherPill(widget) {
+        if (!widget) return null;
+        return (
+          widget.querySelector('.vapi-widget-wrapper .hover\\:scale-105') ||
+          widget.querySelector('.vapi-widget-wrapper div[style*="position: fixed"] > div[onclick]')
+        );
+      }
+
+      function vapiPanelOpen(widget) {
+        const fixed = widget?.querySelector('.vapi-widget-wrapper div[style*="position: fixed"]');
+        if (!fixed) return false;
+        const rect = fixed.getBoundingClientRect();
+        return rect.width > 220 && rect.height > 280;
+      }
+
+      function syncVapiLauncherState(root) {
+        const widget = root.querySelector('vapi-widget');
+        root.toggleAttribute('data-vapi-open', vapiPanelOpen(widget));
+      }
+
+      function wireVapiCustomLauncher(root) {
+        const widget = root.querySelector('vapi-widget');
+        const btn = root.querySelector('[data-vapi-custom-launcher-btn]');
+        const img = btn?.querySelector('img[data-fallback]');
+        if (img?.dataset.fallback && img.src !== img.dataset.fallback) {
+          img.addEventListener('error', () => {
+            img.src = img.dataset.fallback;
+          }, { once: true });
+        }
+        if (!widget || !btn) return;
+
+        btn.addEventListener('click', () => {
+          const pill = findVapiLauncherPill(widget);
+          if (pill instanceof HTMLElement) pill.click();
+        });
+
+        const refresh = () => syncVapiLauncherState(root);
+        const mo = new MutationObserver(refresh);
+        mo.observe(widget, { childList: true, subtree: true, attributes: true });
+        btn.addEventListener('click', () => {
+          for (const ms of [0, 80, 200, 450]) setTimeout(refresh, ms);
+        });
+        refresh();
+        window.setInterval(refresh, 600);
+      }
+
+      function boot() {
+        document.querySelectorAll('.vapi-web-chat[data-vapi-custom-launcher]').forEach(wireVapiCustomLauncher);
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+      else boot();
+    </script>
+  ) : null
+}
+
+<style is:global>
+  .vapi-web-chat--custom-launcher vapi-widget .vapi-widget-wrapper .hover\:scale-105 {
+    position: fixed !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  .vapi-custom-launcher {
+    position: fixed;
+    z-index: 10000;
+    right: max(0.75rem, env(safe-area-inset-right, 0px));
+    bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    max-width: min(calc(100vw - 1.5rem), 16rem);
+    padding: 0.35rem 1rem 0.35rem 0.35rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--vapi-launcher-accent, #6a3b75);
+    color: #fff;
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    box-shadow: 0 10px 24px rgba(74, 32, 84, 0.35);
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .vapi-custom-launcher:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 28px rgba(74, 32, 84, 0.4);
+  }
+
+  .vapi-custom-launcher:focus-visible {
+    outline: 2px solid #c9a227;
+    outline-offset: 3px;
+  }
+
+  .vapi-web-chat--custom-launcher[data-vapi-open] .vapi-custom-launcher {
+    display: none;
+  }
+
+  .vapi-custom-launcher-avatar {
+    flex: 0 0 auto;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #fff;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+  }
+
+  .vapi-custom-launcher-avatar img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center top;
+  }
+
+  .vapi-custom-launcher-text {
+    padding-right: 0.15rem;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 639px) {
+    .vapi-web-chat vapi-widget .vapi-widget-wrapper > div[style*='position: fixed'] {
+      width: calc(100vw - max(1.25rem, env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px))) !important;
+      max-width: 28rem !important;
+      height: min(82dvh, 40rem) !important;
+      left: max(0.625rem, env(safe-area-inset-left, 0px)) !important;
+      right: max(0.625rem, env(safe-area-inset-right, 0px)) !important;
+      bottom: max(0.625rem, env(safe-area-inset-bottom, 0px)) !important;
+      transform: none !important;
+    }
+  }
+</style>

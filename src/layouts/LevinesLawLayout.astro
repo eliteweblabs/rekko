@@ -51,7 +51,11 @@ const cmspeakUrl = (serverEnv("PUBLIC_CMSPEAK_URL") || "").replace(/\/$/, "");
     <div id="site-header-spacer" aria-hidden="true"></div>
     <slot />
     <Footer />
-    <VapiWebChat />
+    <VapiWebChat
+      launcherMediaSlug="levines-johnsonbox"
+      launcherAvatarSrc="/sites/levineslaw/johnsonbox-chat-avatar.png"
+      launcherLabel="Chat"
+    />
     {
       cmspeakUrl ? (
         <script src={`${cmspeakUrl}/cmspeak.js`} data-cmspeak-url={cmspeakUrl} data-cmspeak-site="levines-law" />
