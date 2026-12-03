@@ -17,6 +17,7 @@ import {
   normalizeOAuthCode,
 } from '../../../../../lib/social/oauth.ts';
 import { setSocialToken } from '../../../../../lib/social/tokenStore.ts';
+import { fetchYoutubeAccountLabel } from '../../../../../lib/social/youtubeFeed.ts';
 import { OAUTH_STATE_COOKIE } from '../connect/[platform].ts';
 import { requireDashboardUser } from '../../../../../lib/dashboardAuth';
 
@@ -79,7 +80,11 @@ export async function GET(context: APIContext): Promise<Response> {
       codeVerifier: saved.verifier ?? undefined,
     });
     const accountLabel =
-      platform === 'instagram' ? await fetchInstagramAccountLabel(token.accessToken) : null;
+      platform === 'instagram'
+        ? await fetchInstagramAccountLabel(token.accessToken)
+        : platform === 'youtube'
+          ? await fetchYoutubeAccountLabel(token.accessToken)
+          : null;
     await setSocialToken({
       platform,
       accessToken: token.accessToken,

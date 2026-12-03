@@ -12,7 +12,10 @@ import { fileURLToPath } from 'url';
 import pg from 'pg';
 import { databaseUrl, getPgPool } from '../pgPool';
 import { serverEnv } from '../serverEnv.ts';
+import { getOAuthConfig, getOAuthCredentials, refreshOAuthAccessToken } from './oauth.ts';
 import type { SocialPlatformId } from './types.ts';
+
+const ACCESS_REFRESH_SKEW_MS = 120_000;
 
 export interface StoredSocialToken {
   platform: SocialPlatformId;
@@ -202,6 +205,46 @@ export async function deleteSocialToken(platform: SocialPlatformId): Promise<boo
   return writeFileTokens(all);
 }
 
+/** Refresh short-lived access tokens when a refresh token is stored (Google ≈ 1h TTL). */
+export async function ensureFreshSocialToken(
+  platform: SocialPlatformId,
+  existing?: StoredSocialToken | null,
+): Promise<StoredSocialToken | null> {
+  const token = existing ?? (await getSocialToken(platform).catch(() => null));
+  if (!token?.accessToken) return token;
+
+  const expiresMs = token.expiresAt ? new Date(token.expiresAt).getTime() : null;
+  if (expiresMs && expiresMs > Date.now() + ACCESS_REFRESH_SKEW_MS) return token;
+  if (!token.refreshToken) return token;
+
+  const cfg = getOAuthConfig(platform);
+  const creds = cfg ? getOAuthCredentials(cfg) : null;
+  if (!cfg || !creds) return token;
+
+  try {
+    const refreshed = await refreshOAuthAccessToken(cfg, creds, token.refreshToken);
+    const next: StoredSocialToken = {
+      ...token,
+      accessToken: refreshed.accessToken,
+      refreshToken: refreshed.refreshToken ?? token.refreshToken,
+      scope: refreshed.scope ?? token.scope,
+      expiresAt: refreshed.expiresAt ? new Date(refreshed.expiresAt).toISOString() : null,
+    };
+    await setSocialToken({
+      platform,
+      accessToken: next.accessToken,
+      refreshToken: next.refreshToken,
+      scope: next.scope,
+      expiresAt: next.expiresAt,
+      accountLabel: next.accountLabel,
+    });
+    return next;
+  } catch (e) {
+    console.warn('[social-tokens] refresh failed', platform, e);
+    return token;
+  }
+}
+
 function toStatus(token: StoredSocialToken | null, platform: SocialPlatformId): SocialConnectionStatus {
   if (!token) {
     return {
@@ -214,7 +257,9 @@ function toStatus(token: StoredSocialToken | null, platform: SocialPlatformId): 
       expired: false,
     };
   }
-  const expired = token.expiresAt ? new Date(token.expiresAt).getTime() < Date.now() : false;
+  const accessExpired = token.expiresAt ? new Date(token.expiresAt).getTime() < Date.now() : false;
+  /** Short-lived access tokens are normal; reconnect only when there is nothing to refresh with. */
+  const expired = accessExpired && !token.refreshToken;
   return {
     platform,
     connected: true,
@@ -232,7 +277,10 @@ export async function listConnections(
 ): Promise<SocialConnectionStatus[]> {
   const out: SocialConnectionStatus[] = [];
   for (const platform of platforms) {
-    const token = await getSocialToken(platform).catch(() => null);
+    let token = await getSocialToken(platform).catch(() => null);
+    if (token?.refreshToken) {
+      token = (await ensureFreshSocialToken(platform, token)) ?? token;
+    }
     out.push(toStatus(token, platform));
   }
   return out;

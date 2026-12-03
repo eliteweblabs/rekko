@@ -272,7 +272,7 @@ export function tokenFieldsFromBody(data: Record<string, unknown>): Record<strin
   return data;
 }
 
-function tokenResponseFromFields(data: Record<string, unknown>): TokenResponse {
+export function tokenResponseFromFields(data: Record<string, unknown>): TokenResponse {
   const fields = tokenFieldsFromBody(data);
   const accessToken = String(fields.access_token ?? fields.accessToken ?? '');
   if (!accessToken) {
@@ -370,4 +370,36 @@ export async function exchangeCodeForToken(args: ExchangeArgs): Promise<TokenRes
     if (longLived) token = longLived;
   }
   return token;
+}
+
+/** Exchange a stored refresh token for a new access token (Google, X, …). */
+export async function refreshOAuthAccessToken(
+  cfg: OAuthPlatformConfig,
+  creds: OAuthCredentials,
+  refreshToken: string,
+): Promise<TokenResponse> {
+  const body = new URLSearchParams();
+  body.set('grant_type', 'refresh_token');
+  body.set('refresh_token', refreshToken);
+  body.set(cfg.clientIdParam, creds.clientId);
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/x-www-form-urlencoded',
+    Accept: 'application/json',
+  };
+
+  if (cfg.tokenAuth === 'basic') {
+    const basic = Buffer.from(`${creds.clientId}:${creds.clientSecret}`).toString('base64');
+    headers.Authorization = `Basic ${basic}`;
+  } else {
+    body.set('client_secret', creds.clientSecret);
+  }
+
+  const res = await fetch(cfg.tokenUrl, { method: 'POST', headers, body });
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`Token refresh failed (${res.status}): ${text.slice(0, 300)}`);
+  }
+
+  return tokenResponseFromFields(parseTokenBody(text, res.headers.get('content-type') || ''));
 }

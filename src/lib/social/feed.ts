@@ -2,10 +2,10 @@
  * Unified social inbox — activity from the company's chosen networks,
  * plus Google / Yelp (and other) reviews when that module is on.
  *
- * Live adapters are not wired yet. Configured profile links get a
- * deterministic sample feed so the inbox is usable; Google Places reviews
- * are real when sync has run. Reply/post still opens the network (or a
- * draft in Reave) until write scopes land.
+ * YouTube uses the Data API when OAuth is connected; other networks still
+ * show a deterministic sample until their adapters land. Google Places reviews
+ * are real when sync has run. Reply/post still opens the network (or a draft
+ * in Reave) until write scopes land.
  */
 import type { CompanyConfig } from '../companyConfig.ts';
 import { hasFeature } from '../features.ts';
@@ -27,6 +27,8 @@ import {
   type SocialPlatformDef,
 } from './platforms.ts';
 import type { SocialAccount, SocialPlatformId } from './types.ts';
+import { fetchYoutubeFeedItems } from './youtubeFeed.ts';
+import { getSocialToken } from './tokenStore.ts';
 
 export type SocialFeedNetworkId =
   | SocialPlatformId
@@ -295,6 +297,21 @@ function sampleItemsForAccount(account: SocialAccount): SocialFeedItem[] {
   return items;
 }
 
+async function itemsForAccount(account: SocialAccount): Promise<SocialFeedItem[]> {
+  if (account.platform === 'youtube') {
+    const token = await getSocialToken('youtube').catch(() => null);
+    if (token?.accessToken) {
+      const live = await fetchYoutubeFeedItems(account).catch((e) => {
+        console.warn('[social-feed] YouTube fetch failed', e);
+        return null;
+      });
+      if (live !== null) return live;
+      return [];
+    }
+  }
+  return sampleItemsForAccount(account);
+}
+
 function leadHitToItem(hit: SocialLeadScannerHit): SocialFeedItem {
   const meta = networkMeta(hit.platform);
   return {
@@ -449,7 +466,8 @@ export async function buildSocialFeed(
   const accounts = accountsFromCompany(company);
   const replies = await getActivityReplies();
 
-  const socialItems = accounts.flatMap(sampleItemsForAccount).map((item) => applyReply(item, replies));
+  const socialBuckets = await Promise.all(accounts.map(itemsForAccount));
+  const socialItems = socialBuckets.flat().map((item) => applyReply(item, replies));
 
   let reviewItems: SocialFeedItem[] = [];
   if (reviewsEnabled) {
@@ -499,7 +517,10 @@ export async function buildSocialFeed(
 
   return {
     generatedAt: new Date().toISOString(),
-    live: reviewItems.length > 0 && reviewItems.some((i) => i.live),
+    live:
+      reviewItems.some((i) => i.live) ||
+      leadItems.some((i) => i.live) ||
+      socialItems.some((i) => i.live),
     reviewsEnabled,
     networks,
     items,
