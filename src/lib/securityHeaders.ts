@@ -67,7 +67,7 @@ const CSP_VALUE = [
   `connect-src 'self' ${CLERK_SRC} ${CLERK_CAPTCHA_SRC}${PLAUSIBLE_SRC ? ` ${PLAUSIBLE_SRC}` : ''} https://clerk-telemetry.com https://*.clerk-telemetry.com https://cdn.jsdelivr.net https://api.vapi.ai https://*.vapi.ai wss://*.vapi.ai https://*.daily.co wss://*.daily.co https://cloudflareinsights.com https://api.mapbox.com https://*.tiles.mapbox.com https://events.mapbox.com https://*.openstreetmap.org https://nominatim.openstreetmap.org${CMSPEAK_SRC ? ` ${CMSPEAK_SRC}` : ''}`,
   "media-src 'self' blob: https:",
   "worker-src 'self' blob:",
-  `frame-src 'self' ${CLERK_SRC} ${CLERK_CAPTCHA_SRC}`,
+  `frame-src 'self' ${CLERK_SRC} ${CLERK_CAPTCHA_SRC} https://www.youtube-nocookie.com https://www.youtube.com`,
   "frame-ancestors 'self'",
   "base-uri 'self'",
   `form-action ${CSP_FORM_ACTION}`,

@@ -5,7 +5,7 @@ import { isVapiWebChatEnabled, resolveVapiAssistantId, vapiPublicKey } from '../
 interface Props {
   /** Headshot or avatar to the left of the launcher label (custom pill only). */
   launcherAvatarSrc?: string;
-  /** Optional media-library slug; tried before `launcherAvatarSrc` when set. */
+  /** Optional media-library slug; used when `launcherAvatarSrc` is omitted. */
   launcherMediaSlug?: string;
   launcherLabel?: string;
 }
@@ -32,7 +32,7 @@ const fallbackAvatar = launcherAvatarSrc.trim();
 const mediaAvatar = launcherMediaSlug.trim()
   ? `/api/media/${encodeURIComponent(launcherMediaSlug.trim())}`
   : '';
-const primaryAvatar = mediaAvatar || fallbackAvatar;
+const primaryAvatar = fallbackAvatar || mediaAvatar;
 ---
 
 {
@@ -50,15 +50,7 @@ const primaryAvatar = mediaAvatar || fallbackAvatar;
           style={`--vapi-launcher-accent: ${accent}`}
         >
           <span class="vapi-custom-launcher-avatar" aria-hidden="true">
-            <img
-              src={primaryAvatar}
-              alt=""
-              width="44"
-              height="44"
-              loading="lazy"
-              decoding="async"
-              data-fallback={fallbackAvatar || undefined}
-            />
+            <img src={primaryAvatar} alt="" width="44" height="44" loading="eager" decoding="async" />
           </span>
           <span class="vapi-custom-launcher-text">{launcherLabel}</span>
         </button>
@@ -121,12 +113,6 @@ const primaryAvatar = mediaAvatar || fallbackAvatar;
       function wireVapiCustomLauncher(root) {
         const widget = root.querySelector('vapi-widget');
         const btn = root.querySelector('[data-vapi-custom-launcher-btn]');
-        const img = btn?.querySelector('img[data-fallback]');
-        if (img?.dataset.fallback && img.src !== img.dataset.fallback) {
-          img.addEventListener('error', () => {
-            img.src = img.dataset.fallback;
-          }, { once: true });
-        }
         if (!widget || !btn) return;
 
         btn.addEventListener('click', () => {
