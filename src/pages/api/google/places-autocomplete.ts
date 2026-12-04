@@ -5,6 +5,7 @@
 
 import type { APIContext } from 'astro';
 import { getGoogleMapsApiKey } from '../../../lib/googleMapsApiKey';
+import { searchAddressSuggestions } from '../../../lib/mapbox';
 import { resolvePlacesLocationBias, resolvePlacesRegionCodes } from '../../../lib/placesLocationBias';
 import { requireDashboardUser } from '../../../lib/dashboardAuth';
 import { jsonResponse } from '../../../lib/apiResponse';
@@ -89,14 +90,19 @@ export async function GET(context: APIContext): Promise<Response> {
     const data = await response.json();
 
     if (!response.ok || data.error) {
-      // Surface the real Google error (e.g. "Places API (New) has not been
-      // used in this project" / "API key not authorized") to the caller with
-      // a non-2xx status. This used to always return 200 here, so the admin
-      // UI's `if (!res.ok)` check never fired — auth/config failures were
-      // silently swallowed and just looked like "no matching addresses",
-      // making it impossible to tell a bad API key from a genuinely empty
-      // result. Use Google's own status when it looks like a real HTTP
-      // status; otherwise fall back to 502 (upstream error).
+      const fallback = await searchAddressSuggestions(input, maxResults);
+      if (fallback.length) {
+        return jsonResponse({
+          status: 'OK',
+          predictions: fallback.map((row) => ({
+            place_id: row.placeId,
+            description: row.description,
+          })),
+          errorMessage: null,
+          provider: 'mapbox',
+        });
+      }
+
       const upstreamStatus =
         Number.isInteger(response.status) && response.status >= 400 && response.status < 600
           ? response.status

@@ -140,6 +140,76 @@ export async function geocodeAddress(query: string): Promise<GeocodeResult | nul
   };
 }
 
+export type AddressSuggestion = {
+  description: string;
+  placeId?: string;
+};
+
+/** Address autocomplete rows for admin pickers (Mapbox, then Nominatim). */
+export async function searchAddressSuggestions(
+  query: string,
+  limit = 8,
+): Promise<AddressSuggestion[]> {
+  const q = cleanAddress(query);
+  if (!q) return [];
+  const cap = Math.min(Math.max(limit, 1), 10);
+
+  const token = getMapboxAccessToken();
+  if (token) {
+    const url = new URL(
+      `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json`,
+    );
+    url.searchParams.set('access_token', token);
+    url.searchParams.set('limit', String(cap));
+    url.searchParams.set('types', 'address,place,poi');
+    url.searchParams.set('country', 'us');
+
+    try {
+      const res = await fetch(url.toString(), { headers: { Accept: 'application/json' } });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          features?: Array<{ id?: string; place_name?: string }>;
+        };
+        const rows =
+          data.features?.map((feature) => ({
+            placeId: feature.id || undefined,
+            description: cleanAddress(feature.place_name) || '',
+          })) ?? [];
+        return rows.filter((row) => row.description).slice(0, cap);
+      }
+    } catch {
+      /* fall through */
+    }
+  }
+
+  const url = new URL('https://nominatim.openstreetmap.org/search');
+  url.searchParams.set('q', q);
+  url.searchParams.set('format', 'json');
+  url.searchParams.set('limit', String(cap));
+  url.searchParams.set('addressdetails', '0');
+  url.searchParams.set('countrycodes', 'us');
+
+  try {
+    const res = await fetch(url.toString(), {
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'REAVE/1.0 (address autocomplete)',
+      },
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as Array<{ display_name?: string; place_id?: number }>;
+    return data
+      .map((hit) => ({
+        description: cleanAddress(hit.display_name) || '',
+        placeId: hit.place_id != null ? String(hit.place_id) : undefined,
+      }))
+      .filter((row) => row.description)
+      .slice(0, cap);
+  } catch {
+    return [];
+  }
+}
+
 /** Free geocoder fallback — OpenStreetMap Nominatim (no API key). */
 export async function geocodeAddressNominatim(query: string): Promise<GeocodeResult | null> {
   const q = cleanAddress(query);

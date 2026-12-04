@@ -9,7 +9,8 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { nativeMapsDirectionsUrl } from './calendarLinks';
-import { getCompanyConfig, type CompanyConfig } from './companyConfig';
+import { getCompanyConfig, type CompanyConfig, type CompanyGeo } from './companyConfig';
+import { parseUsAddressLocation } from './mapbox';
 import { projectRoot } from './projectRoot';
 
 export type LawNavItem = {
@@ -148,18 +149,27 @@ function mapsEmbedForAddress(address: string): string {
   return `https://maps.google.com/maps?q=${q}&z=16&output=embed`;
 }
 
+function isUsableAdminOfficeAddress(address: string, geo?: CompanyGeo): boolean {
+  const trimmed = address.trim();
+  if (!trimmed) return false;
+  if (geo && Number.isFinite(geo.lat) && Number.isFinite(geo.lng)) return true;
+  if (parseUsAddressLocation(trimmed)) return true;
+  return /\b\d{5}(-\d{4})?\b/.test(trimmed);
+}
+
 /** Office address + map links from Admin → Company, with JSON fallback. */
 export function mergeLawSiteFromCompanyAdmin(
   site: LawSite,
-  company: Pick<CompanyConfig, 'address'>,
+  company: Pick<CompanyConfig, 'address' | 'geo'>,
   userAgent?: string | null,
 ): LawSite {
   const adminAddress = company.address?.trim();
-  const addressOneLine = (adminAddress || site.addressOneLine || '').trim();
+  const adminOk = adminAddress ? isUsableAdminOfficeAddress(adminAddress, company.geo) : false;
+  const addressOneLine = (adminOk ? adminAddress : site.addressOneLine || adminAddress || '').trim();
   if (!addressOneLine) return site;
 
-  const addressLines = adminAddress
-    ? lawOfficeAddressLines(adminAddress)
+  const addressLines = adminOk
+    ? lawOfficeAddressLines(adminAddress!)
     : site.addressLines?.length
       ? site.addressLines
       : lawOfficeAddressLines(addressOneLine);
@@ -197,7 +207,11 @@ export async function getLevinesLawContent(request?: Request): Promise<LawConten
       const ua = request.headers.get('user-agent');
       return {
         ...base,
-        site: mergeLawSiteFromCompanyAdmin(base.site, company, ua),
+        site: mergeLawSiteFromCompanyAdmin(
+          base.site,
+          { address: company.address, geo: company.geo },
+          ua,
+        ),
       };
     })();
     contentRequestCache.set(request, pending);
@@ -207,7 +221,11 @@ export async function getLevinesLawContent(request?: Request): Promise<LawConten
   const company = await getCompanyConfig();
   return {
     ...base,
-    site: mergeLawSiteFromCompanyAdmin(base.site, company, null),
+    site: mergeLawSiteFromCompanyAdmin(
+      base.site,
+      { address: company.address, geo: company.geo },
+      null,
+    ),
   };
 }
 

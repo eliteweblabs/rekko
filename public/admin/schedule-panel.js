@@ -1084,7 +1084,9 @@ async function runAddressPickerSearch() {
     const params = new URLSearchParams({ input: q, types: 'address' });
     const res = await adminFetch(`/api/google/places-autocomplete?${params}`);
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || data.errorMessage || `HTTP ${res.status}`);
+    if (!res.ok && !(data.predictions || []).length) {
+      throw new Error(data.error || data.errorMessage || `HTTP ${res.status}`);
+    }
     // Ignore stale responses if the query changed mid-flight.
     if (els.searchInput.value.trim() !== q) return;
     renderAddressPickerList(data.predictions || [], q);
