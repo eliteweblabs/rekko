@@ -335,7 +335,8 @@
   display: none;
 }
 .address-picker-option {
-  display: block;
+  display: grid;
+  gap: 0.12rem;
   width: 100%;
   text-align: left;
   padding: 0.75rem 1rem;
@@ -349,6 +350,13 @@
   line-height: 1.35;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+.address-picker-name {
+  font-weight: 600;
+}
+.address-picker-street {
+  color: var(--muted);
+  font-size: 0.82rem;
 }
 .address-picker-option:last-child {
   border-bottom: none;

@@ -1035,6 +1035,19 @@ async function previewAddressOnMap(address) {
   requestAnimationFrame(() => map.resize());
 }
 
+function predictionStreet(prediction) {
+  if (typeof prediction === 'string') return formatScheduleAddressLabel(prediction);
+  return formatScheduleAddressLabel(prediction?.address || prediction?.description || '');
+}
+
+function predictionName(prediction) {
+  if (!prediction || typeof prediction === 'string') return '';
+  const label = formatScheduleAddressLabel(prediction.label || '');
+  const street = predictionStreet(prediction);
+  if (!label || label.toLowerCase() === street.toLowerCase()) return '';
+  return label;
+}
+
 function renderAddressPickerList(predictions, query) {
   const els = getAddressPickerEls();
   if (!els) return;
@@ -1053,8 +1066,22 @@ function renderAddressPickerList(predictions, query) {
     btn.type = 'button';
     btn.className = 'address-picker-option';
     btn.setAttribute('role', 'option');
-    btn.textContent = formatScheduleAddressLabel(p.description);
-    const description = p.description;
+    const street = predictionStreet(p);
+    const name = predictionName(p);
+    if (name) {
+      const nameEl = document.createElement('span');
+      nameEl.className = 'address-picker-name';
+      nameEl.textContent = name;
+      const streetEl = document.createElement('span');
+      streetEl.className = 'address-picker-street';
+      streetEl.textContent = street;
+      btn.append(nameEl, streetEl);
+    } else {
+      btn.textContent = street;
+    }
+    const choose = () => {
+      void pickAddressFromSheet(p);
+    };
     btn.addEventListener('mousedown', (ev) => {
       if (ev.button != null && ev.button !== 0) return;
       ev.preventDefault();
@@ -1062,11 +1089,11 @@ function renderAddressPickerList(predictions, query) {
     btn.addEventListener('pointerdown', (ev) => {
       if (ev.button != null && ev.button !== 0) return;
       ev.preventDefault();
-      void pickAddressFromSheet(description);
+      choose();
     });
     btn.addEventListener('click', (ev) => {
       ev.preventDefault();
-      void pickAddressFromSheet(description);
+      choose();
     });
     list.appendChild(btn);
   }
@@ -1107,10 +1134,26 @@ function scheduleAddressPickerSearch() {
   schedAddressSearchTimer = setTimeout(runAddressPickerSearch, 300);
 }
 
-async function pickAddressFromSheet(description) {
+async function pinAddressOnMap(address, lat, lng) {
+  const q = (address || '').trim();
+  const map = ensureAddressPickerMap();
+  if (!map || !q) return;
+  const latitude = Number(lat);
+  const longitude = Number(lng);
+  if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+    addressPickerPinned = true;
+    map.setLocation(latitude, longitude, q, { animate: true });
+    requestAnimationFrame(() => map.resize());
+    return;
+  }
+  await previewAddressOnMap(q);
+}
+
+async function pickAddressFromSheet(prediction) {
   const els = getAddressPickerEls();
   if (!els) return;
-  const label = formatScheduleAddressLabel(description);
+  const label = predictionStreet(prediction);
+  if (!label) return;
   const now = Date.now();
   if (label === addressPickerLastPickLabel && now - addressPickerLastPickAt < 400) {
     return;
@@ -1122,7 +1165,7 @@ async function pickAddressFromSheet(description) {
   syncAddressPickerAdornment();
   syncAddressPickerConfirm();
   renderAddressPickerList([], label);
-  await previewAddressOnMap(label);
+  await pinAddressOnMap(label, prediction?.lat, prediction?.lng);
 }
 
 async function confirmAddressFromSheet() {

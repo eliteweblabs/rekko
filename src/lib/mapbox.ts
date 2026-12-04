@@ -141,11 +141,66 @@ export async function geocodeAddress(query: string): Promise<GeocodeResult | nul
 }
 
 export type AddressSuggestion = {
+  /** Place or business name shown above the street line. */
+  label: string;
+  /** Mailing address stored when the row is chosen. */
+  address: string;
   description: string;
   placeId?: string;
+  lat?: number;
+  lng?: number;
 };
 
-/** Address autocomplete rows for admin pickers (Mapbox, then Nominatim). */
+type MapboxFeature = {
+  id?: string;
+  text?: string;
+  place_name?: string;
+  address?: string;
+  relevance?: number;
+  center?: [number, number];
+  place_type?: string[];
+  properties?: { address?: string };
+  context?: Array<{ id?: string; text?: string; short_code?: string }>;
+};
+
+function hasStreetNumber(value: string): boolean {
+  return /\b\d{1,6}\b/.test(value);
+}
+
+function mapboxMailingAddress(feature: MapboxFeature): string {
+  const types = feature.place_type ?? [];
+  const isPoi = types.includes('poi');
+  const ctx = new Map<string, { text?: string; short_code?: string }>();
+  for (const part of feature.context ?? []) {
+    const key = String(part.id ?? '').split('.')[0];
+    if (key) ctx.set(key, part);
+  }
+  const city = ctx.get('place')?.text?.trim() || '';
+  const regionRaw = ctx.get('region')?.short_code || ctx.get('region')?.text || '';
+  const region = regionRaw.replace(/^US-/i, '').trim();
+  const postcode = ctx.get('postcode')?.text?.trim() || '';
+  const locality = [city, [region, postcode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+
+  const poiLine = (feature.properties?.address || '').trim();
+  if (isPoi && poiLine) {
+    return cleanAddress([poiLine, locality].filter(Boolean).join(', '));
+  }
+
+  const number = (feature.address || '').trim();
+  const street = (feature.text || '').trim();
+  if (!isPoi && number && street) {
+    return cleanAddress([`${number} ${street}`, locality].filter(Boolean).join(', '));
+  }
+
+  const parts = (feature.place_name || '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const rest = isPoi ? parts.slice(1) : parts;
+  return cleanAddress(rest.join(', ').replace(/, United States$/i, ''));
+}
+
+/** Address autocomplete rows for admin pickers (Mapbox, then Nominatim for street queries). */
 export async function searchAddressSuggestions(
   query: string,
   limit = 8,
@@ -161,32 +216,46 @@ export async function searchAddressSuggestions(
     );
     url.searchParams.set('access_token', token);
     url.searchParams.set('limit', String(cap));
-    url.searchParams.set('types', 'address,place,poi');
+    url.searchParams.set('types', 'poi,address');
     url.searchParams.set('country', 'us');
 
     try {
       const res = await fetch(url.toString(), { headers: { Accept: 'application/json' } });
       if (res.ok) {
-        const data = (await res.json()) as {
-          features?: Array<{ id?: string; place_name?: string }>;
-        };
-        const rows =
-          data.features?.map((feature) => ({
+        const data = (await res.json()) as { features?: MapboxFeature[] };
+        const rows: AddressSuggestion[] = [];
+        for (const feature of data.features ?? []) {
+          if ((feature.relevance ?? 1) < 0.4) continue;
+          const address = mapboxMailingAddress(feature);
+          if (!hasStreetNumber(address)) continue;
+          const isPoi = (feature.place_type ?? []).includes('poi');
+          const label = isPoi ? cleanAddress(feature.text) : '';
+          const [lng, lat] = feature.center ?? [];
+          rows.push({
+            label,
+            address,
+            description: address,
             placeId: feature.id || undefined,
-            description: cleanAddress(feature.place_name) || '',
-          })) ?? [];
-        return rows.filter((row) => row.description).slice(0, cap);
+            lat: Number.isFinite(lat) ? lat : undefined,
+            lng: Number.isFinite(lng) ? lng : undefined,
+          });
+        }
+        if (rows.length) return rows.slice(0, cap);
       }
     } catch {
       /* fall through */
     }
   }
 
+  // Nominatim token-matches business names onto random roads ("Off of", "Devine").
+  // Only use it when the query already looks like a street address.
+  if (!/\d/.test(q)) return [];
+
   const url = new URL('https://nominatim.openstreetmap.org/search');
   url.searchParams.set('q', q);
   url.searchParams.set('format', 'json');
   url.searchParams.set('limit', String(cap));
-  url.searchParams.set('addressdetails', '0');
+  url.searchParams.set('addressdetails', '1');
   url.searchParams.set('countrycodes', 'us');
 
   try {
@@ -197,13 +266,46 @@ export async function searchAddressSuggestions(
       },
     });
     if (!res.ok) return [];
-    const data = (await res.json()) as Array<{ display_name?: string; place_id?: number }>;
+    const data = (await res.json()) as Array<{
+      display_name?: string;
+      place_id?: number;
+      lat?: string;
+      lon?: string;
+      address?: {
+        house_number?: string;
+        road?: string;
+        city?: string;
+        town?: string;
+        village?: string;
+        state?: string;
+        postcode?: string;
+      };
+    }>;
     return data
-      .map((hit) => ({
-        description: cleanAddress(hit.display_name) || '',
-        placeId: hit.place_id != null ? String(hit.place_id) : undefined,
-      }))
-      .filter((row) => row.description)
+      .map((hit) => {
+        const house = hit.address?.house_number?.trim() || '';
+        const road = hit.address?.road?.trim() || '';
+        const city = hit.address?.city || hit.address?.town || hit.address?.village || '';
+        const region = (hit.address?.state || '').trim();
+        const postcode = (hit.address?.postcode || '').trim();
+        const line1 = house && road ? `${house} ${road}` : '';
+        const locality = [city, [region, postcode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+        const address = line1
+          ? cleanAddress([line1, locality].filter(Boolean).join(', '))
+          : cleanAddress(hit.display_name);
+        if (!hasStreetNumber(address)) return null;
+        const lat = Number(hit.lat);
+        const lng = Number(hit.lon);
+        return {
+          label: '',
+          address,
+          description: address,
+          placeId: hit.place_id != null ? String(hit.place_id) : undefined,
+          lat: Number.isFinite(lat) ? lat : undefined,
+          lng: Number.isFinite(lng) ? lng : undefined,
+        };
+      })
+      .filter((row): row is AddressSuggestion => row != null)
       .slice(0, cap);
   } catch {
     return [];

@@ -5,6 +5,7 @@
 
 import type { APIContext } from 'astro';
 import { getGoogleMapsApiKey } from '../../../lib/googleMapsApiKey';
+import { fetchPlaceAddress } from '../../../lib/googlePlaceDetails';
 import { searchAddressSuggestions } from '../../../lib/mapbox';
 import { resolvePlacesLocationBias, resolvePlacesRegionCodes } from '../../../lib/placesLocationBias';
 import { requireDashboardUser } from '../../../lib/dashboardAuth';
@@ -13,7 +14,53 @@ import { jsonResponse } from '../../../lib/apiResponse';
 export const prerender = false;
 
 const PLACES_AUTOCOMPLETE_FIELD_MASK =
-  'suggestions.placePrediction.placeId,suggestions.placePrediction.text.text';
+  'suggestions.placePrediction.placeId,suggestions.placePrediction.structuredFormat,suggestions.placePrediction.text.text';
+
+type PlaceSuggestion = {
+  placePrediction?: {
+    placeId?: string;
+    text?: { text?: string };
+    structuredFormat?: {
+      mainText?: { text?: string };
+      secondaryText?: { text?: string };
+    };
+  };
+};
+
+function hasStreetNumber(value: string): boolean {
+  return /\b\d{1,6}\b/.test(value);
+}
+
+async function predictionsFromPlaceIds(suggestions: PlaceSuggestion[], maxResults: number) {
+  const picked = suggestions
+    .map((suggestion) => suggestion.placePrediction)
+    .filter((prediction) => Boolean(prediction?.placeId?.trim()))
+    .slice(0, maxResults);
+
+  const details = await Promise.all(
+    picked.map((prediction) => fetchPlaceAddress(prediction?.placeId || '')),
+  );
+  return details
+    .map((place, index) => {
+      if (!place) return null;
+      const suggestion = picked[index];
+      const label =
+        place.name ||
+        cleanAddress(suggestion?.structuredFormat?.mainText?.text) ||
+        cleanAddress(suggestion?.text?.text);
+      const address = place.formattedAddress;
+      if (!hasStreetNumber(address)) return null;
+      return {
+        place_id: place.placeId,
+        label,
+        address,
+        description: address,
+        lat: place.lat,
+        lng: place.lng,
+      };
+    })
+    .filter((row) => row != null);
+}
 
 function cleanAddress(address: string | undefined): string {
   if (!address) return '';
@@ -96,7 +143,11 @@ export async function GET(context: APIContext): Promise<Response> {
           status: 'OK',
           predictions: fallback.map((row) => ({
             place_id: row.placeId,
-            description: row.description,
+            label: row.label,
+            address: row.address,
+            description: row.address,
+            lat: row.lat,
+            lng: row.lng,
           })),
           errorMessage: null,
           provider: 'mapbox',
@@ -117,25 +168,30 @@ export async function GET(context: APIContext): Promise<Response> {
       );
     }
 
-    const allPredictions =
-      data.suggestions?.map(
-        (suggestion: {
-          placePrediction?: { placeId?: string; text?: { text?: string } };
-        }) => {
-          const description = cleanAddress(suggestion.placePrediction?.text?.text);
-          return {
-            place_id: suggestion.placePrediction?.placeId,
-            description,
-          };
-        },
-      ) || [];
+    const suggestions = (data.suggestions || []) as PlaceSuggestion[];
+    const resolved = await predictionsFromPlaceIds(suggestions, maxResults);
+    if (resolved.length) {
+      return jsonResponse({
+        status: 'OK',
+        predictions: resolved,
+        errorMessage: null,
+        provider: 'google',
+      });
+    }
 
-    const limitedPredictions = allPredictions.slice(0, maxResults);
-
+    const fallback = await searchAddressSuggestions(input, maxResults);
     return jsonResponse({
       status: 'OK',
-      predictions: limitedPredictions,
+      predictions: fallback.map((row) => ({
+        place_id: row.placeId,
+        label: row.label,
+        address: row.address,
+        description: row.address,
+        lat: row.lat,
+        lng: row.lng,
+      })),
       errorMessage: null,
+      provider: fallback.length ? 'mapbox' : 'google',
     });
   } catch (error) {
     return jsonResponse(

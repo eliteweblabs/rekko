@@ -93,6 +93,35 @@ function toPlaceDetails(raw: RawPlace | undefined): PlaceDetails | null {
   };
 }
 
+const ADDRESS_FIELD_MASK = 'id,displayName,formattedAddress,location';
+
+/**
+ * Place name, mailing address, and coordinates — no hours.
+ * Autocomplete only returns a label; this is the call that resolves the street.
+ */
+export async function fetchPlaceAddress(placeId: string): Promise<PlaceDetails | null> {
+  const id = String(placeId ?? '').replace(/^places\//, '').trim();
+  if (!id) return null;
+
+  const apiKey = getGoogleMapsApiKey();
+  if (!apiKey) return null;
+
+  let response: Response;
+  try {
+    response = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}`, {
+      headers: {
+        'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask': ADDRESS_FIELD_MASK,
+      },
+    });
+  } catch {
+    return null;
+  }
+  if (!response.ok) return null;
+  const data = (await response.json().catch(() => null)) as RawPlace | null;
+  return toPlaceDetails(data ?? undefined);
+}
+
 /** Fetch details (including opening hours) for a known place id. */
 export async function fetchPlaceDetails(placeId: string): Promise<PlaceDetails | null> {
   const id = String(placeId ?? '').replace(/^places\//, '').trim();
