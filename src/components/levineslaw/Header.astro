@@ -1,8 +1,8 @@
 ---
 import OfficeAddressLink from "./OfficeAddressLink.astro";
-import { levinesLawContent } from "../../lib/levinesLawContent";
+import { getLevinesLawContent } from "../../lib/levinesLawContent";
 
-const site = levinesLawContent().site;
+const site = (await getLevinesLawContent(Astro.request)).site;
 const path = Astro.url.pathname;
 ---
 
@@ -39,20 +39,40 @@ const path = Astro.url.pathname;
   </div>
 
   <nav class="bg-plum text-white" aria-label="Primary">
-    <div class="mx-auto flex max-w-6xl items-center justify-between px-4">
+    <div class="mx-auto max-w-6xl px-4">
       <button
         type="button"
-        class="flex items-center gap-2 py-3 text-[12px] font-semibold uppercase tracking-[0.16em] md:hidden"
+        class="flex shrink-0 items-center gap-2 py-3 text-[12px] font-semibold uppercase tracking-[0.16em] md:hidden"
         data-menu-toggle
         aria-expanded="false"
         aria-controls="site-nav"
+        aria-label="Open menu"
       >
-        <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          class="h-5 w-5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          aria-hidden="true"
+          data-menu-icon="open"
+        >
           <path d="M4 7h16M4 12h16M4 17h16"></path>
         </svg>
-        Menu
+        <svg
+          viewBox="0 0 24 24"
+          class="hidden h-5 w-5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          aria-hidden="true"
+          data-menu-icon="close"
+        >
+          <path d="M18 6 6 18M6 6l12 12"></path>
+        </svg>
+        <span data-menu-label>Menu</span>
       </button>
-      <ul id="site-nav" class="hidden w-full flex-col py-2 md:flex md:flex-row md:items-center md:justify-center md:gap-1 md:py-0" data-nav-list>
+      <ul id="site-nav" class="hidden w-full flex-col pb-2 md:flex md:flex-row md:items-center md:justify-center md:gap-1 md:py-0" data-nav-list>
         {
           site.nav.map((item) => {
             const selfActive = item.href === "/" ? path === "/" : path.startsWith(item.href);
@@ -70,16 +90,17 @@ const path = Astro.url.pathname;
                   {item.label}
                 </a>
                 {item.children && (
-                  <ul class="bg-plum-deep md:invisible md:absolute md:left-0 md:top-full md:z-20 md:min-w-[16rem] md:opacity-0 md:shadow-lg md:group-hover:visible md:group-hover:opacity-100">
+                  <ul class="site-nav-sublist md:invisible md:absolute md:left-0 md:top-full md:z-20 md:min-w-[16rem] md:opacity-0 md:shadow-lg md:group-hover:visible md:group-hover:opacity-100">
                     {item.children.map((child) => (
                       <li>
                         <a
                           class:list={[
-                            "block px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.12em] hover:bg-accent",
-                            path.startsWith(child.href) && "bg-accent/40",
+                            "site-nav-sub-link block px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.12em] hover:bg-accent",
+                            path.startsWith(child.href) && "bg-accent/40 md:bg-accent/40",
                           ]}
                           href={child.href}
                         >
+                          <span class="site-nav-sub-prefix" aria-hidden="true">› </span>
                           {child.label}
                         </a>
                       </li>
@@ -103,9 +124,22 @@ const path = Astro.url.pathname;
     if (!header) return;
     document.documentElement.style.setProperty("--site-header-height", `${header.offsetHeight}px`);
   }
+  const iconOpen = toggle?.querySelector("[data-menu-icon='open']");
+  const iconClose = toggle?.querySelector("[data-menu-icon='close']");
+  const menuLabel = toggle?.querySelector("[data-menu-label]");
+
+  function syncMenuToggle(open: boolean) {
+    if (!toggle) return;
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    iconOpen?.classList.toggle("hidden", open);
+    iconClose?.classList.toggle("hidden", !open);
+    menuLabel && (menuLabel.textContent = open ? "Close" : "Menu");
+  }
+
   toggle?.addEventListener("click", () => {
     const open = list?.classList.toggle("hidden") === false;
-    toggle.setAttribute("aria-expanded", String(open));
+    syncMenuToggle(open);
     if (open) list?.classList.add("flex");
     else list?.classList.remove("flex");
     setHeaderHeight();

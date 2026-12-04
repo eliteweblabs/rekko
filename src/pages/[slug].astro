@@ -11,7 +11,7 @@ import { installConfigSlug } from "../lib/installConfig";
 import {
   formatLawPostDate,
   getLevinesLawPost,
-  levinesLawContent,
+  getLevinesLawContent,
   renderLawPostHtml,
 } from "../lib/levinesLawContent";
 
@@ -44,7 +44,7 @@ if (!post || !post.published) {
   return new Response("Not found", { status: 404 });
 }
 
-const site = levinesLawContent().site;
+const site = (await getLevinesLawContent(Astro.request)).site;
 const html = renderLawPostHtml(post.bodyMarkdown);
 ---
 

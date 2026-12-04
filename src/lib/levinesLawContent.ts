@@ -2,9 +2,14 @@
  * Law-office public pages. Copy lives in config/sites/levineslaw-content.json
  * (the same document CMSpeak edits). This install renders it; rekko.studio
  * renders config/sites/reave-config.json the same way.
+ *
+ * Office street address and map links on the public site come from Admin → Company
+ * (`company_config.address`), with JSON values as fallback when unset.
  */
 import { mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { nativeMapsDirectionsUrl } from './calendarLinks';
+import { getCompanyConfig, type CompanyConfig } from './companyConfig';
 import { projectRoot } from './projectRoot';
 
 export type LawNavItem = {
@@ -109,11 +114,101 @@ export type LawContent = {
 
 let cache: LawContent | null = null;
 
-export function levinesLawContent(): LawContent {
+function readLawContentFile(): LawContent {
   if (cache) return cache;
   const file = join(projectRoot(), 'config/sites/levineslaw-content.json');
   cache = JSON.parse(readFileSync(file, 'utf8')) as LawContent;
   return cache;
+}
+
+/** Static marketing copy from JSON (address may still be overridden at render time). */
+export function levinesLawContent(): LawContent {
+  return readLawContentFile();
+}
+
+function lawOfficeAddressLines(oneLine: string): string[] {
+  const raw = oneLine.trim();
+  if (!raw) return [];
+  const byNewline = raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (byNewline.length >= 2) return byNewline.slice(0, 3);
+  const parts = raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length >= 3) return [parts[0], parts[1], parts.slice(2).join(', ')];
+  if (parts.length === 2) return [parts[0], parts[1]];
+  return [raw];
+}
+
+function mapsEmbedForAddress(address: string): string {
+  const q = encodeURIComponent(address.trim());
+  return `https://maps.google.com/maps?q=${q}&z=16&output=embed`;
+}
+
+/** Office address + map links from Admin → Company, with JSON fallback. */
+export function mergeLawSiteFromCompanyAdmin(
+  site: LawSite,
+  company: Pick<CompanyConfig, 'address'>,
+  userAgent?: string | null,
+): LawSite {
+  const adminAddress = company.address?.trim();
+  const addressOneLine = (adminAddress || site.addressOneLine || '').trim();
+  if (!addressOneLine) return site;
+
+  const addressLines = adminAddress
+    ? lawOfficeAddressLines(adminAddress)
+    : site.addressLines?.length
+      ? site.addressLines
+      : lawOfficeAddressLines(addressOneLine);
+
+  // Never trust mapsOpenUrl from JSON (legacy geo: URIs break mobile Safari).
+  const mapsOpenUrl = nativeMapsDirectionsUrl(addressOneLine, userAgent);
+  const mapsEmbed = mapsEmbedForAddress(addressOneLine);
+
+  return {
+    ...site,
+    addressOneLine,
+    addressLines,
+    mapsOpenUrl,
+    mapsEmbed,
+  };
+}
+
+/** Driving directions for a resolved law-site address (Apple Maps on Apple clients). */
+export function levinesLawMapsHref(addressOneLine: string, userAgent?: string | null): string {
+  const address = addressOneLine.trim();
+  if (!address) return '';
+  return nativeMapsDirectionsUrl(address, userAgent);
+}
+
+const contentRequestCache = new WeakMap<Request, Promise<LawContent>>();
+
+/** Resolved site copy for public pages — merges Admin → Company office address. */
+export async function getLevinesLawContent(request?: Request): Promise<LawContent> {
+  if (request) {
+    const existing = contentRequestCache.get(request);
+    if (existing) return existing;
+    const pending = (async () => {
+      const base = readLawContentFile();
+      const company = await getCompanyConfig(request);
+      const ua = request.headers.get('user-agent');
+      return {
+        ...base,
+        site: mergeLawSiteFromCompanyAdmin(base.site, company, ua),
+      };
+    })();
+    contentRequestCache.set(request, pending);
+    return pending;
+  }
+  const base = readLawContentFile();
+  const company = await getCompanyConfig();
+  return {
+    ...base,
+    site: mergeLawSiteFromCompanyAdmin(base.site, company, null),
+  };
 }
 
 export type LawPostTeaser = {

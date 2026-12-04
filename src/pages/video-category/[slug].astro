@@ -5,7 +5,7 @@ import LevinesLawLayout from "../../layouts/LevinesLawLayout.astro";
 import PageHero from "../../components/levineslaw/PageHero.astro";
 import VideoArchive from "../../components/levineslaw/VideoArchive.astro";
 import { installConfigSlug } from "../../lib/installConfig";
-import { levinesLawContent } from "../../lib/levinesLawContent";
+import { getLevinesLawContent } from "../../lib/levinesLawContent";
 import {
   levinesLawVideoCategory,
   levinesLawVideoCategoryBySlug,
@@ -21,7 +21,7 @@ if (!category) {
   return new Response("Not found", { status: 404 });
 }
 
-const site = levinesLawContent().site;
+const site = (await getLevinesLawContent(Astro.request)).site;
 const videos = (await listLevinesLawYoutubeArchive()).filter(
   (video) => levinesLawVideoCategory(video.title).slug === category.slug,
 );

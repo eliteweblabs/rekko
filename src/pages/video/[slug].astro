@@ -4,7 +4,7 @@ export const prerender = false;
 import LevinesLawLayout from "../../layouts/LevinesLawLayout.astro";
 import PageHero from "../../components/levineslaw/PageHero.astro";
 import { installConfigSlug } from "../../lib/installConfig";
-import { getLevinesLawVideo, levinesLawContent } from "../../lib/levinesLawContent";
+import { getLevinesLawVideo, getLevinesLawContent } from "../../lib/levinesLawContent";
 import { getLevinesLawYoutubeVideo, levinesLawVideoCategory } from "../../lib/levinesLawYoutube";
 
 if (installConfigSlug() !== "levineslaw") {
@@ -18,7 +18,7 @@ if (!youtube && !legacy) {
   return new Response("Not found", { status: 404 });
 }
 
-const site = levinesLawContent().site;
+const site = (await getLevinesLawContent(Astro.request)).site;
 const title = youtube?.title ?? legacy?.title ?? "Video";
 const path = `/video/${youtube?.id ?? legacy?.slug}/`;
 const category = levinesLawVideoCategory(title);

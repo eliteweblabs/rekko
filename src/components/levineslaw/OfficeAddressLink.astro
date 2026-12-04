@@ -1,17 +1,18 @@
 ---
-import { levinesLawContent } from "../../lib/levinesLawContent";
+import { getLevinesLawContent, levinesLawMapsHref } from "../../lib/levinesLawContent";
 
 interface Props {
   class?: string;
   multiline?: boolean;
 }
 
-const site = levinesLawContent().site;
+const site = (await getLevinesLawContent(Astro.request)).site;
 const { class: className = "", multiline = false } = Astro.props;
 const label = `Open ${site.addressOneLine} in Maps`;
+const mapsHref = levinesLawMapsHref(site.addressOneLine, Astro.request.headers.get("user-agent"));
 ---
 
-<a href={site.mapsOpenUrl} class={className} aria-label={label}>
+<a href={mapsHref} class={className} aria-label={label}>
   {
     multiline ? (
       <>

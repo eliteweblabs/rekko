@@ -1,10 +1,10 @@
 ---
-import { levinesLawContent } from "../../lib/levinesLawContent";
+import { getLevinesLawContent } from "../../lib/levinesLawContent";
 
 interface Props {
   heading?: string;
 }
-const site = levinesLawContent().site;
+const site = (await getLevinesLawContent(Astro.request)).site;
 const heading = Astro.props.heading ?? "Request A Case Evaluation";
 ---
 

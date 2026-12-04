@@ -1,8 +1,8 @@
 ---
 import OfficeAddressLink from "./OfficeAddressLink.astro";
-import { levinesLawContent } from "../../lib/levinesLawContent";
+import { getLevinesLawContent } from "../../lib/levinesLawContent";
 
-const site = levinesLawContent().site;
+const site = (await getLevinesLawContent(Astro.request)).site;
 ---
 
 <footer class="bg-plum-deep text-white">

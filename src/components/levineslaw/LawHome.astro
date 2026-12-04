@@ -4,11 +4,12 @@ import CaseEvaluationForm from "./CaseEvaluationForm.astro";
 import OfficeAddressLink from "./OfficeAddressLink.astro";
 import {
   formatLawPostDate,
-  levinesLawContent,
+  getLevinesLawContent,
   listLevinesLawPosts,
 } from "../../lib/levinesLawContent";
 
-const { site, barryQuote, books, hero, practiceAreas, testimonials, welcome, whyFile } = levinesLawContent();
+const { site, barryQuote, books, hero, practiceAreas, testimonials, welcome, whyFile } =
+  await getLevinesLawContent(Astro.request);
 const posts = listLevinesLawPosts(3);
 ---
 

@@ -3,7 +3,7 @@ export const prerender = false;
 
 import LevinesLawLayout from "../layouts/LevinesLawLayout.astro";
 import PageHero from "../components/levineslaw/PageHero.astro";
-import { levinesLawContent } from "../lib/levinesLawContent";
+import { getLevinesLawContent } from "../lib/levinesLawContent";
 import { installConfigSlug } from "../lib/installConfig";
 import {
   LEVINES_LAW_VIDEO_CATEGORIES,
@@ -15,7 +15,7 @@ if (installConfigSlug() !== "levineslaw") {
   return new Response("Not found", { status: 404 });
 }
 
-const { site } = levinesLawContent();
+const { site } = await getLevinesLawContent(Astro.request);
 const videos = await listLevinesLawYoutubeArchive();
 const counts = new Map<string, number>();
 for (const video of videos) {

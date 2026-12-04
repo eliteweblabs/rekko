@@ -1,7 +1,7 @@
 ---
 import LevinesLawLayout from "../layouts/LevinesLawLayout.astro";
 import PageHero from "../components/levineslaw/PageHero.astro";
-import { levinesLawContent } from "../lib/levinesLawContent";
+import { getLevinesLawContent } from "../lib/levinesLawContent";
 import { installConfigSlug } from "../lib/installConfig";
 if (installConfigSlug() !== "levineslaw") {
   return new Response("Not found", { status: 404 });
@@ -10,7 +10,7 @@ if (installConfigSlug() !== "levineslaw") {
 
 export const prerender = false;
 
-const { site, testimonials } = levinesLawContent();
+const { site, testimonials } = await getLevinesLawContent(Astro.request);
 ---
 
 <LevinesLawLayout title={`Client Testimonials · ${site.name}`} path="/client-testimonials/">

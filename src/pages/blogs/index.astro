@@ -4,13 +4,13 @@ export const prerender = false;
 import LevinesLawLayout from "../../layouts/LevinesLawLayout.astro";
 import PageHero from "../../components/levineslaw/PageHero.astro";
 import { installConfigSlug } from "../../lib/installConfig";
-import { formatLawPostDate, levinesLawContent, listLevinesLawPosts } from "../../lib/levinesLawContent";
+import { formatLawPostDate, getLevinesLawContent, listLevinesLawPosts } from "../../lib/levinesLawContent";
 
 if (installConfigSlug() !== "levineslaw") {
   return new Response("Not found", { status: 404 });
 }
 
-const site = levinesLawContent().site;
+const site = (await getLevinesLawContent(Astro.request)).site;
 const posts = listLevinesLawPosts(24);
 ---
 

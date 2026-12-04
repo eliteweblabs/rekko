@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { installConfigSlug } from '../../lib/installConfig';
-import { levinesLawContent } from '../../lib/levinesLawContent';
+import { getLevinesLawContent } from '../../lib/levinesLawContent';
 import { serverEnv } from '../../lib/serverEnv';
 
 export const prerender = false;
@@ -32,7 +32,7 @@ export const POST: APIRoute = async ({ request }) => {
   if (installConfigSlug() !== 'levineslaw') {
     return new Response('Not found', { status: 404 });
   }
-  const site = levinesLawContent().site;
+  const site = (await getLevinesLawContent(request)).site;
   const form = await request.formData().catch(() => null);
   if (!form) {
     return Response.json({ ok: false, error: 'Invalid form submission.' }, { status: 400 });

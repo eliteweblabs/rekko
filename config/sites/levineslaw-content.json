@@ -16,7 +16,7 @@
       "Beverly, MA 01915"
     ],
     "addressOneLine": "100 Cummings Center, Suite 327G, Beverly, MA 01915",
-    "mapsOpenUrl": "geo:0,0?q=100%20Cummings%20Center%2C%20Suite%20327G%2C%20Beverly%2C%20MA%2001915",
+    "mapsOpenUrl": "https://www.google.com/maps/dir/?api=1&destination=100+Cummings+Center,+Suite+327G,+Beverly,+MA+01915",
     "mapsQuery": "100 Cummings Center Suite 327G Beverly MA 01915",
     "mapsUrl": "https://www.google.com/maps/search/?api=1&query=100+Cummings+Center+Suite+327G+Beverly+MA+01915",
     "mapsEmbed": "https://maps.google.com/maps?q=100%20Cummings%20Center%20Suite%20327G%20Beverly%20MA%2001915&z=16&output=embed",

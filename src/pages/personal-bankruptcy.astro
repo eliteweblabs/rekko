@@ -2,7 +2,7 @@
 import LevinesLawLayout from "../layouts/LevinesLawLayout.astro";
 import PageHero from "../components/levineslaw/PageHero.astro";
 import CaseEvaluationForm from "../components/levineslaw/CaseEvaluationForm.astro";
-import { levinesLawContent } from "../lib/levinesLawContent";
+import { getLevinesLawContent } from "../lib/levinesLawContent";
 import { installConfigSlug } from "../lib/installConfig";
 if (installConfigSlug() !== "levineslaw") {
   return new Response("Not found", { status: 404 });
@@ -11,7 +11,7 @@ if (installConfigSlug() !== "levineslaw") {
 
 export const prerender = false;
 
-const { site, personalBankruptcy } = levinesLawContent();
+const { site, personalBankruptcy } = await getLevinesLawContent(Astro.request);
 ---
 
 <LevinesLawLayout title={`${personalBankruptcy.title} · ${site.name}`} path="/personal-bankruptcy/">

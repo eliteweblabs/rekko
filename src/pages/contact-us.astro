@@ -3,7 +3,7 @@ import LevinesLawLayout from "../layouts/LevinesLawLayout.astro";
 import PageHero from "../components/levineslaw/PageHero.astro";
 import CaseEvaluationForm from "../components/levineslaw/CaseEvaluationForm.astro";
 import OfficeAddressLink from "../components/levineslaw/OfficeAddressLink.astro";
-import { levinesLawContent } from "../lib/levinesLawContent";
+import { getLevinesLawContent } from "../lib/levinesLawContent";
 import { installConfigSlug } from "../lib/installConfig";
 if (installConfigSlug() !== "levineslaw") {
   return new Response("Not found", { status: 404 });
@@ -12,7 +12,7 @@ if (installConfigSlug() !== "levineslaw") {
 
 export const prerender = false;
 
-const site = levinesLawContent().site;
+const site = (await getLevinesLawContent(Astro.request)).site;
 ---
 
 <LevinesLawLayout title={`Request A Case Evaluation · ${site.name}`} path="/contact-us/">

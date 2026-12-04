@@ -1,5 +1,5 @@
 ---
-import { levinesLawContent } from "../lib/levinesLawContent";
+import { getLevinesLawContent } from "../lib/levinesLawContent";
 import { serverEnv } from "../lib/serverEnv";
 import Header from "../components/levineslaw/Header.astro";
 import Footer from "../components/levineslaw/Footer.astro";
@@ -11,7 +11,7 @@ interface Props {
   path?: string;
 }
 
-const site = levinesLawContent().site;
+const site = (await getLevinesLawContent(Astro.request)).site;
 const path = Astro.props.path ?? Astro.url.pathname;
 const canonicalSite = site.url.replace(/\/$/, "");
 const canonical = `${canonicalSite}${path === "/" ? "/" : path.endsWith("/") ? path : `${path}/`}`;
