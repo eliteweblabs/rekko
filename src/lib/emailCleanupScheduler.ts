@@ -2,8 +2,10 @@
  * Background cleanup for inbox rows past their delete_after_at (verification codes, etc.).
  * Lazy-started on dashboard / inbound / uptime poll traffic — mirrors newsletterScheduler.
  */
+import { getOtpTtlMinutes } from './appSettingsStore';
 import { dismissEmailRelatedNotifications } from './emailNotificationSync';
 import {
+  storeBackfillMissingOtpDeleteAfterAt,
   storeDeleteEmailInbox,
   storeDeleteInboxNotForInstall,
   storeDeleteSilentDeleteJunkInbox,
@@ -34,6 +36,14 @@ export async function runEmailCleanup(): Promise<{ deleted: number }> {
   _running = true;
   let deleted = 0;
   try {
+    // Legacy OTP/auth rows (and installs that never ran the removed SQL migration)
+    // can lack delete_after_at — without it they never expire. Backfill from TTL first.
+    const ttl = await getOtpTtlMinutes().catch(() => 5);
+    const backfilled = await storeBackfillMissingOtpDeleteAfterAt(ttl).catch(() => 0);
+    if (backfilled > 0) {
+      console.info('[email-cleanup] backfilled OTP delete_after_at', { backfilled, ttlMinutes: ttl });
+    }
+
     const expired = await storeListExpiredEmailInbox(50);
     for (const row of expired) {
       await dismissEmailRelatedNotifications(row.id, { markAutomationAck: false }).catch(() => undefined);
