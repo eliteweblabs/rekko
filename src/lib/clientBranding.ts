@@ -249,7 +249,7 @@ export async function setClientPortalLogo(
   return {
     ok: true,
     logoUrl: resolveClientLogoUrl(
-      { logoSource: 'upload', updatedAt },
+      { logoSource: 'upload', logoData: logo.dataBase64, updatedAt },
       uid,
     ),
   };
