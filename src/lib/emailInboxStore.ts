@@ -1782,6 +1782,67 @@ export async function storeListExpiredEmailInbox(limit = 50): Promise<EmailInbox
   return listExpiredFromFile(capped);
 }
 
+/**
+ * Restore delete_after_at on OTP / auth-link rows that never got one
+ * (legacy mail, or installs that never ran the removed SQL backfill).
+ * Uses received_at + ttlMinutes so already-stale codes expire on the next cleanup pass.
+ * No-op when ttlMinutes <= 0 (auto-delete disabled in Settings).
+ */
+export async function storeBackfillMissingOtpDeleteAfterAt(
+  ttlMinutes: number,
+): Promise<number> {
+  const ttl = Math.max(0, Math.min(Math.round(Number(ttlMinutes) || 0), 1440));
+  if (ttl <= 0) return 0;
+  if (databaseUrl()) return backfillMissingOtpDeleteAfterInPg(ttl);
+  return backfillMissingOtpDeleteAfterInFile(ttl);
+}
+
+async function backfillMissingOtpDeleteAfterInPg(ttlMinutes: number): Promise<number> {
+  try {
+    const pool = await ensureSchema();
+    if (!pool) return 0;
+    const { rowCount } = await pool.query(
+      `UPDATE email_inbox
+       SET delete_after_at = received_at + ($1::text || ' minutes')::interval
+       WHERE delete_after_at IS NULL
+         AND received_at IS NOT NULL
+         AND (
+           verification_code IS NOT NULL
+           OR action_url IS NOT NULL
+           OR lower(category) IN ('otp', 'auth_link')
+         )`,
+      [String(ttlMinutes)],
+    );
+    return rowCount ?? 0;
+  } catch (e) {
+    console.error('[email-inbox] pg OTP delete_after backfill failed', e);
+    return 0;
+  }
+}
+
+function backfillMissingOtpDeleteAfterInFile(ttlMinutes: number): number {
+  const path = inboxFilePath();
+  if (!existsSync(path)) return 0;
+  const events = parseFileEvents(readFileSync(path, 'utf8'));
+  let changed = 0;
+  const next = events.map((e) => {
+    if (e.deleteAfterAt) return e;
+    if (!e.verificationCode && !e.actionUrl) {
+      const cat = String(e.category || '').toLowerCase();
+      if (cat !== 'otp' && cat !== 'auth_link') return e;
+    }
+    const received = e.receivedAt ? new Date(e.receivedAt).getTime() : NaN;
+    if (!Number.isFinite(received)) return e;
+    changed += 1;
+    return {
+      ...e,
+      deleteAfterAt: new Date(received + ttlMinutes * 60_000).toISOString(),
+    };
+  });
+  if (!changed) return 0;
+  return writeFileEvents(next) ? changed : 0;
+}
+
 async function markSeenManyInFile(ids: string[]): Promise<number> {
   if (!ids.length) return 0;
   const path = inboxFilePath();

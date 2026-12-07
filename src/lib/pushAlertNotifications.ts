@@ -2,6 +2,7 @@
  * Dashboard review notifications for phone push alerts (uptime, system, etc.).
  */
 
+import { getOtpTtlMinutes } from './appSettingsStore';
 import {
   inferCalendarReminderStartMs,
   parseCalendarReminderTag,
@@ -18,6 +19,10 @@ import {
 import { deletedOrJunkedEmailBlocksNotification } from './emailJunkNotifyInvariant';
 import { storeGetEmailInbox } from './emailInboxStore';
 import { dismissEmailRelatedNotifications } from './emailNotificationSync';
+import {
+  effectiveOtpDeleteAfterAt,
+  isOtpDeleteAfterExpired,
+} from './emailOtpExpiry';
 import {
   isMemoryPushAlertTag,
   storeAckPushAlert,
@@ -94,6 +99,7 @@ async function resolveLinkedInboxEmail(alert: PushAlert) {
 
 export async function toPushAlertReviewNotification(
   alert: PushAlert,
+  opts?: { otpTtlMinutes?: number },
 ): Promise<PushAlertReviewNotification> {
   const [displayName, inbox, bookingStart] = await Promise.all([
     resolvePushAlertDisplayName(alert),
@@ -101,6 +107,23 @@ export async function toPushAlertReviewNotification(
     resolveCalendarReminderStart(alert),
   ]);
   const copy = normalizePushAlertCopy(alert, { displayName });
+  const ttl =
+    opts?.otpTtlMinutes ??
+    (alert.kind === 'otp' || alert.kind === 'auth_link'
+      ? await getOtpTtlMinutes().catch(() => 5)
+      : 0);
+  const deleteAfterAt = inbox
+    ? effectiveOtpDeleteAfterAt({
+        deleteAfterAt: inbox.deleteAfterAt,
+        receivedAt: inbox.receivedAt || alert.createdAt,
+        ttlMinutes:
+          alert.kind === 'otp' ||
+          alert.kind === 'auth_link' ||
+          Boolean(inbox.verificationCode || inbox.actionUrl)
+            ? ttl
+            : 0,
+      })
+    : null;
   return {
     id: alert.id,
     type: 'push_alert',
@@ -121,10 +144,20 @@ export async function toPushAlertReviewNotification(
           contactName: inbox.contactName,
           verificationCode: inbox.verificationCode,
           actionUrl: inbox.actionUrl,
-          deleteAfterAt: inbox.deleteAfterAt,
+          deleteAfterAt,
         }
       : {}),
   };
+}
+
+function isOtpOrAuthPushAlert(
+  alert: PushAlert,
+  inbox: Awaited<ReturnType<typeof storeGetEmailInbox>>,
+): boolean {
+  if (alert.kind === 'otp' || alert.kind === 'auth_link') return true;
+  if (inbox?.verificationCode || inbox?.actionUrl) return true;
+  const cat = String(inbox?.category || '').toLowerCase();
+  return cat === 'otp' || cat === 'auth_link';
 }
 
 export async function listPushAlertNotifications(opts?: {
@@ -132,6 +165,7 @@ export async function listPushAlertNotifications(opts?: {
   maxAgeDays?: number;
 }): Promise<PushAlertReviewNotification[]> {
   const pending = await storeListPendingPushAlerts(opts);
+  const otpTtlMinutes = await getOtpTtlMinutes().catch(() => 5);
   const kept: PushAlert[] = [];
   const staleEmailIds: string[] = [];
   const memoryAlertIds: string[] = [];
@@ -149,6 +183,18 @@ export async function listPushAlertNotifications(opts?: {
     if (deletedOrJunkedEmailBlocksNotification(inbox)) {
       staleEmailIds.push(emailId);
       continue;
+    }
+    // OTP / auth-link past TTL (including legacy rows missing delete_after_at).
+    if (inbox && isOtpOrAuthPushAlert(alert, inbox)) {
+      const expiresAt = effectiveOtpDeleteAfterAt({
+        deleteAfterAt: inbox.deleteAfterAt,
+        receivedAt: inbox.receivedAt || alert.createdAt,
+        ttlMinutes: otpTtlMinutes,
+      });
+      if (isOtpDeleteAfterExpired(expiresAt)) {
+        staleEmailIds.push(emailId);
+        continue;
+      }
     }
     // Inbox automation already acknowledged — drop stale triage/email push cards.
     if (
@@ -172,7 +218,9 @@ export async function listPushAlertNotifications(opts?: {
       ),
     );
   }
-  return Promise.all(kept.map((alert) => toPushAlertReviewNotification(alert)));
+  return Promise.all(
+    kept.map((alert) => toPushAlertReviewNotification(alert, { otpTtlMinutes })),
+  );
 }
 
 export async function countPushAlertNotifications(): Promise<number> {
