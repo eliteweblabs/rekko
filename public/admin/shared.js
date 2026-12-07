@@ -1374,24 +1374,24 @@ export function contactAuthorDisplayParts(client) {
   return { company, person };
 }
 
-/** Best-case one-line label: "Company / First Last" when both exist. */
+/** Best-case one-line label: "First Last / Company" when both exist. */
 export function contactAuthorDisplayLabel(parts) {
   const company = parts?.company || '';
   const person = parts?.person || '';
-  if (company && person) return `${company} / ${person}`;
+  if (person && company) return `${person} / ${company}`;
   return company || person || '';
 }
 
-/** Structured markup so CSS can drop the person when horizontal space is tight. */
+/** Structured markup so CSS can drop the company when horizontal space is tight. */
 export function contactAuthorDisplayHtml(parts) {
   const company = escHtml(parts?.company || '');
   const person = escHtml(parts?.person || '');
   if (company && person) {
     return (
       `<span class="wk-client-author-display">` +
-      `<span class="wk-client-author-co">${company}</span>` +
-      `<span class="wk-client-author-sep" aria-hidden="true"> / </span>` +
       `<span class="wk-client-author-person">${person}</span>` +
+      `<span class="wk-client-author-sep" aria-hidden="true"> / </span>` +
+      `<span class="wk-client-author-co">${company}</span>` +
       `</span>`
     );
   }

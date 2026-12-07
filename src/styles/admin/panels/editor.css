@@ -3718,6 +3718,10 @@ button.de-placeholder-action:active {
   box-sizing: border-box;
   padding: 0.4rem 0.1rem;
 }
+.wk-client-readonly-bar .wk-client-name-link {
+  flex: 1 1 auto;
+  max-width: calc(100% - 7.5rem);
+}
 .wk-client-name-link {
   position: relative;
   display: inline-flex;
@@ -3777,6 +3781,7 @@ button.de-placeholder-action:active {
 }
 .wk-client-readonly-bar .wk-client-name {
   display: block;
+  flex: 1 1 auto;
   min-width: 0;
   text-align: left;
   overflow: hidden;
@@ -3793,14 +3798,16 @@ button.de-placeholder-action:active {
   text-overflow: ellipsis;
   vertical-align: bottom;
 }
-.wk-client-author-co {
+.wk-client-author-person {
   flex-shrink: 0;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.wk-client-author-sep,
-.wk-client-author-person {
+.wk-client-author-sep {
+  flex-shrink: 0;
+}
+.wk-client-author-co {
   flex-shrink: 1;
   min-width: 0;
   overflow: hidden;
@@ -3808,10 +3815,10 @@ button.de-placeholder-action:active {
 }
 @container wk-client-author (max-width: 14rem) {
   .wk-client-author-sep,
-  .wk-client-author-person {
+  .wk-client-author-co {
     display: none;
   }
-  .wk-client-author-co {
+  .wk-client-author-person {
     flex-shrink: 1;
   }
 }

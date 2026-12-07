@@ -40,7 +40,7 @@ import {
 } from './admin-ui.js?v=20260825h';
 import { openReaveShareSheet } from './chat-panel.js?v=20260824a';
 import { queueUndoableDelete } from './shake-undo.js?v=20261202a';
-import { escHtml, adminFetch, readAdminJson, readApiJson, linkifyPlainText, sidebarAuthorIconHtml, ensureContactAuthorIconsReady, resolveContactAuthorName, resolveContactBrandIconUrl, contactAuthorDisplayParts, contactAuthorDisplayLabel, contactAuthorDisplayHtml, mountPanelSkeleton, skeletonHtml, emailInboxEnabled, whenAdminBackgroundPollsArmed, adminBackgroundPollsPending } from './shared.js?v=20261130b';
+import { escHtml, adminFetch, readAdminJson, readApiJson, linkifyPlainText, sidebarAuthorIconHtml, ensureContactAuthorIconsReady, resolveContactAuthorName, resolveContactBrandIconUrl, contactAuthorDisplayParts, contactAuthorDisplayLabel, contactAuthorDisplayHtml, mountPanelSkeleton, skeletonHtml, emailInboxEnabled, whenAdminBackgroundPollsArmed, adminBackgroundPollsPending } from './shared.js?v=20261207a';
 import { postTitle, postLower, postNew, postTitleLabel } from './post-alias.js?v=20260805a';
 import { clientState, clientMapController } from './clients-panel.js?v=20261101a';
 import { mountListFilterTabs } from './filter-tabs.js?v=20260813a';
