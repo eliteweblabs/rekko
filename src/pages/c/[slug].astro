@@ -525,15 +525,17 @@ const submitEndpoint = `/api/c/${encodeURIComponent(uid)}/submit`;
         <main class="wrap">
           <header class="hero">
             {logoUrl ? (
-              <img
-                class="client-logo"
-                src={logoUrl}
-                alt={brandTitle}
-                width="160"
-                height="64"
-                loading="eager"
-                data-logo-fallback
-              />
+              <div class="hero-logo-wrap">
+                <img
+                  class="client-logo"
+                  src={logoUrl}
+                  alt={brandTitle}
+                  width="160"
+                  height="64"
+                  loading="eager"
+                  data-logo-fallback
+                />
+              </div>
             ) : (
               <p class="hero-no-logo" set:html={noLogoFoundHtml} />
             )}
@@ -753,7 +755,7 @@ const submitEndpoint = `/api/c/${encodeURIComponent(uid)}/submit`;
                           <div class="inv-side">
                             {isOutstanding ? (
                               <>
-                                <span class="inv-due">{money(inv.due)}</span>
+                                <span class="inv-due due">{money(inv.due)}</span>
                                 {inv.url && (
                                   <a
                                     class="brand-btn brand-btn-solid pay"
@@ -1155,6 +1157,21 @@ const submitEndpoint = `/api/c/${encodeURIComponent(uid)}/submit`;
       }
       .logo { font-weight: 700; letter-spacing: 2px; font-size: 18px; color: var(--site-fg-muted, #525252); }
       .hero { text-align: center; margin-bottom: 24px; }
+      .hero-logo-wrap {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin: 0 auto 24px;
+        padding: 22px 36px;
+        max-width: min(300px, 88vw);
+        border-radius: 20px;
+        background: radial-gradient(
+          ellipse 85% 75% at 50% 50%,
+          rgba(23, 23, 23, 0.09) 0%,
+          rgba(23, 23, 23, 0.04) 42%,
+          transparent 72%
+        );
+      }
       .hero h1 { margin: 18px 0 4px; font-size: 30px; font-weight: 700; line-height: 1.15; }
       .hero-no-logo {
         margin: 18px auto 4px;
@@ -1186,8 +1203,7 @@ const submitEndpoint = `/api/c/${encodeURIComponent(uid)}/submit`;
         max-height: 72px;
         width: auto;
         height: auto;
-        /* Match .wrap top gap below the fixed header (24px) */
-        margin: 0 auto 24px;
+        margin: 0;
         object-fit: contain;
       }
       .overview-intro {
@@ -1279,22 +1295,24 @@ const submitEndpoint = `/api/c/${encodeURIComponent(uid)}/submit`;
       }
       .tabbar .tab .portal-tab-badge {
         position: absolute;
-        top: 3px;
-        right: 6px;
-        min-width: 16px;
-        height: 16px;
-        padding: 0 4px;
-        font-size: 10px;
+        top: 0;
+        right: 0;
+        transform: translate(40%, -40%);
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        font-size: 11px;
         font-weight: 700;
         line-height: 1;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         pointer-events: none;
-        z-index: 1;
+        z-index: 2;
+        box-shadow: 0 0 0 2px var(--site-canvas, #fff);
       }
       .tabbar .tab.active .portal-tab-badge {
-        box-shadow: 0 0 0 1.5px var(--site-canvas, #fff);
+        box-shadow: 0 0 0 2px var(--site-canvas, #fff);
       }
 
       .panel { display: none; }
@@ -1325,8 +1343,8 @@ const submitEndpoint = `/api/c/${encodeURIComponent(uid)}/submit`;
       }
       .billing-title { font-size: 13px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--site-fg-muted); }
       .billing-total { font-size: 24px; font-weight: 700; }
-      .billing-total.due { color: #fca5a5; }
-      .billing-total.clear { color: #86efac; }
+      .billing-total.due { color: #dc2626; }
+      .billing-total.clear { color: #15803d; }
 
       .bill-group { margin-bottom: 18px; }
       .group-title {
@@ -1348,8 +1366,8 @@ const submitEndpoint = `/api/c/${encodeURIComponent(uid)}/submit`;
         width: 10px; height: 10px; border-radius: 50%; margin-top: 5px;
         background: var(--site-fg-faint); flex-shrink: 0;
       }
-      .uptime-monitor.up .uptime-dot { background: #86efac; }
-      .uptime-monitor.down .uptime-dot { background: #fca5a5; }
+      .uptime-monitor.up .uptime-dot { background: #16a34a; }
+      .uptime-monitor.down .uptime-dot { background: #dc2626; }
       .uptime-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
       .uptime-name { font-weight: 600; font-size: 15px; }
       .uptime-meta { font-size: 13px; color: var(--site-fg-muted); }
@@ -1411,9 +1429,9 @@ const submitEndpoint = `/api/c/${encodeURIComponent(uid)}/submit`;
       .invoice-payments {
         list-style: none;
         margin: 0;
-        padding: 0;
+        padding: 4px 0 6px;
         border-top: 1px solid var(--site-border);
-        background: var(--site-card);
+        background: rgba(23, 23, 23, 0.02);
       }
       .invoice-payments-standalone {
         border-radius: 14px;
@@ -1421,25 +1439,40 @@ const submitEndpoint = `/api/c/${encodeURIComponent(uid)}/submit`;
         border: 1px solid var(--site-card-border);
       }
       .invoice-payment {
-        display: flex;
-        justify-content: space-between;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
         gap: 12px;
-        padding: 11px 16px 11px 28px;
+        padding: 11px 16px;
         border-top: 1px solid var(--site-border);
       }
       .invoice-payment:first-child { border-top: none; }
-      .invoice-payment .pay-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .invoice-payment .pay-main {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        padding-left: 12px;
+        margin-left: 4px;
+        border-left: 2px solid var(--site-border, rgba(23, 23, 23, 0.12));
+      }
       .invoice-payment .pay-date { font-size: 14px; font-weight: 600; }
-      .invoice-payment .pay-meta { font-size: 12px; color: var(--site-fg-faint); }
-      .invoice-payment .pay-amount { font-size: 14px; font-weight: 600; flex: none; color: #86efac; }
+      .invoice-payment .pay-meta { font-size: 12px; color: var(--site-fg-muted, #525252); }
+      .invoice-payment .pay-amount {
+        font-size: 15px;
+        font-weight: 600;
+        text-align: right;
+        white-space: nowrap;
+        color: #15803d;
+      }
       .inv-main { display: flex; flex-direction: column; gap: 2px; }
       .inv-num { font-size: 15px; font-weight: 600; }
       .inv-meta { font-size: 12px; color: var(--site-fg-faint); text-transform: capitalize; }
       .inv-side { display: flex; align-items: center; gap: 12px; }
       .inv-due { font-size: 15px; font-weight: 600; }
-      .inv-due.paid { color: var(--site-fg-muted); }
-      .inv-due.upcoming { color: #fcd34d; }
+      .inv-due.due { color: #dc2626; }
+      .inv-due.paid { color: var(--site-fg, #171717); }
+      .inv-due.upcoming { color: #b45309; }
       .pay.brand-btn {
         padding: 7px 16px;
         font-size: 13px;
