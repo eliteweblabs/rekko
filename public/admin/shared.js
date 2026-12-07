@@ -625,6 +625,61 @@ export function handleAdminUnauthorizedResponse() {
   return handleAdminUnauthorizedResponseCoalesced();
 }
 
+function apiPathFromFetchInput(input) {
+  try {
+    const raw =
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.pathname
+          : input instanceof Request
+            ? input.url
+            : String(input?.url || '');
+    return raw.startsWith('http') ? new URL(raw).pathname : raw.split('?')[0] || '';
+  } catch {
+    return '';
+  }
+}
+
+function readClerkSessionToken(skipCache) {
+  const session = window.Clerk?.session;
+  if (!session?.getToken) return Promise.resolve('');
+  return Promise.resolve(session.getToken(skipCache ? { skipCache: true } : undefined))
+    .then((token) => (typeof token === 'string' ? token : ''))
+    .catch(() => '');
+}
+
+const readCachedClerkSessionToken = coalesceAsync(() => readClerkSessionToken(false));
+const readFreshClerkSessionToken = coalesceAsync(() => readClerkSessionToken(true));
+
+function clerkBearerWithin(reader, ms) {
+  return Promise.race([
+    reader().then((token) => (token ? `Bearer ${token}` : '')),
+    new Promise((resolve) => setTimeout(() => resolve(''), ms)),
+  ]);
+}
+
+/**
+ * Clerk's `__session` cookie dies in about a minute. The Frontend API session
+ * is often still valid. `clerkMiddleware` prefers `Authorization` over that
+ * cookie, so a fresh session JWT lets the request through without a handshake.
+ * Auth probes stay cookie-only — they exist to notice a dead `__session`.
+ */
+async function withClerkSessionBearer(input, init, fresh) {
+  if (init?.__reaveAuthProbe || init?.__reaveSkipBearer) return init;
+  const path = apiPathFromFetchInput(input);
+  if (!path.startsWith('/api/') || path.includes('__clerk')) return init;
+  const headers = new Headers(init?.headers || undefined);
+  if (headers.has('Authorization')) return init;
+  const bearer = await clerkBearerWithin(
+    fresh ? readFreshClerkSessionToken : readCachedClerkSessionToken,
+    fresh ? 2500 : 800,
+  );
+  if (!bearer) return init;
+  headers.set('Authorization', bearer);
+  return { ...(init || {}), headers };
+}
+
 /**
  * Raw fetch() in os-map-loader bypasses adminFetch — wrap once so 401s recover the same way.
  */
@@ -642,36 +697,43 @@ export function installAdminApiFetchGuard() {
     // and back off. Returning it avoids the sign-in sheet and the thrown
     // "Session expired" that the chat was rendering as a dead turn.
     const quiet = init?.__reaveQuiet401 === true;
-    const res = await native(input, init);
+    const authedInit = retried ? init : await withClerkSessionBearer(input, init, false);
+    const res = await native(input, authedInit);
     if (init?.__reaveAuthProbe) return res;
     if (res.status !== 401) return res;
 
-    let path = '';
-    try {
-      const raw =
-        typeof input === 'string'
-          ? input
-          : input instanceof URL
-            ? input.pathname
-            : input instanceof Request
-              ? input.url
-              : String(input?.url || '');
-      path = raw.startsWith('http') ? new URL(raw).pathname : raw.split('?')[0] || '';
-    } catch {
-      return res;
-    }
+    const path = apiPathFromFetchInput(input);
     if (!path.startsWith('/api/') || path.includes('__clerk')) return res;
 
-    if (!retried && (await trySilentAdminSessionRefresh())) {
-      const retriedRes = await native(input, { ...(init || {}), __reaveRetried401: true });
-      if (retriedRes.status !== 401 || quiet) return retriedRes;
+    if (!retried) {
+      const freshInit = await withClerkSessionBearer(
+        input,
+        { ...(init || {}), __reaveRetried401: true },
+        true,
+      );
+      const freshRes = await native(input, freshInit);
+      if (freshRes.status !== 401) return freshRes;
+      if (await trySilentAdminSessionRefresh()) {
+        const retriedRes = await native(input, {
+          ...(init || {}),
+          __reaveRetried401: true,
+          __reaveSkipBearer: true,
+        });
+        if (retriedRes.status !== 401 || quiet) return retriedRes;
+      } else if (quiet) {
+        return freshRes;
+      }
     } else if (quiet) {
       return res;
     }
 
     const authOutcome = await handleAdminUnauthorizedResponse();
     if (authOutcome === ADMIN_AUTH_SILENT_RETRY) {
-      const retriedRes = await native(input, { ...(init || {}), __reaveRetried401: true });
+      const retriedRes = await native(input, {
+        ...(init || {}),
+        __reaveRetried401: true,
+        __reaveSkipBearer: true,
+      });
       if (retriedRes.status !== 401 || quiet) return retriedRes;
     }
     if (quiet) return res;

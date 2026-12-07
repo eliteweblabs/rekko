@@ -692,7 +692,12 @@ export async function sendTestPushNotification(opts = {}) {
 let sleepModeCache = null;
 
 async function fetchSleepModeSettings() {
-  const res = await fetch('/api/push/settings', { cache: 'no-store' });
+  const res = await fetch('/api/push/settings', {
+    cache: 'no-store',
+    // Background poll. A stale cookie must not throw "Session expired" and
+    // lock the chat composer.
+    __reaveQuiet401: true,
+  });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.ok) throw new Error(data.error || 'Could not load sleep mode');
   sleepModeCache = data;

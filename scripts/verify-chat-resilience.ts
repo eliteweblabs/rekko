@@ -229,6 +229,11 @@ await test('leftover progress without a live run does not count as active', () =
   assert.equal(isChatRunActive({ running: true }), true);
   assert.equal(isChatRunActive(leftover), false);
   assert.equal(isChatRunActive(null), false);
+  assert.equal(
+    isChatRunActive({ running: true, authPending: true }),
+    false,
+    'a 401 must not keep the composer locked as if the agent were still running',
+  );
 });
 
 await test('combineAbortSignals aborts when either signal fires', async () => {

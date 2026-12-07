@@ -454,12 +454,17 @@ export function diagnosticStatus() {
   return { mode, overrides, modules, anyEnabled: isAnyDiagnosticEnabled() };
 }
 
-/** Patch fetch once for the fetch module — admin /api paths only. */
+/**
+ * Patch fetch once for the fetch module — admin /api paths only.
+ * Wrap whatever fetch is installed now (the 401 guard). Do not call
+ * `__reaveNativeFetch` — that skips cookie recovery and turns a stale
+ * Clerk `__session` into a raw 401 the chat renders as "session expired".
+ */
 export function installDiagnosticFetchTrace() {
   if (typeof window === 'undefined' || window.__reaveDiagFetchPatched) return;
   window.__reaveDiagFetchPatched = true;
   const fetchTracer = createTracer('fetch');
-  const native = window.__reaveNativeFetch || window.fetch.bind(window);
+  const previous = window.fetch.bind(window);
 
   window.fetch = async function diagnosticFetch(input, init) {
     const enabled = fetchTracer.enabled();
@@ -475,19 +480,19 @@ export function installDiagnosticFetchTrace() {
               : String(input?.url || '');
       path = raw.startsWith('http') ? new URL(raw).pathname : raw.split('?')[0] || '';
     } catch {
-      return native(input, init);
+      return previous(input, init);
     }
 
     const traceThis = enabled && path.startsWith('/api/') && !path.includes('__clerk');
     const method = (init?.method || 'GET').toUpperCase();
-    if (!traceThis) return native(input, init);
+    if (!traceThis) return previous(input, init);
 
     const label = `${method} ${path}`;
-    if (!enabled) return native(input, init);
+    if (!enabled) return previous(input, init);
     const t0 = performance.now();
     fetchTracer.enter(label, { method, path });
     try {
-      const res = await native(input, init);
+      const res = await previous(input, init);
       fetchTracer.leave(label, {
         ms: Math.round(performance.now() - t0),
         status: res.status,

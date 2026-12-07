@@ -893,7 +893,6 @@ type RunProgressStatus = {
   authPending?: boolean;
 };
 
-const CHAT_AUTH_HOLD_MS = 20_000;
 const CHAT_AUTH_PROBE_MS = 15_000;
 let chatAuthFailSince = 0;
 let chatAuthNextProbeAt = 0;
@@ -906,10 +905,6 @@ function noteChatAuthFailure(): void {
 function clearChatAuthFailure(): void {
   chatAuthFailSince = 0;
   chatAuthNextProbeAt = 0;
-}
-
-function chatAuthHoldRunning(): boolean {
-  return chatAuthFailSince > 0 && Date.now() - chatAuthFailSince < CHAT_AUTH_HOLD_MS;
 }
 
 function isChatAuthError(err: unknown): boolean {
@@ -926,8 +921,19 @@ function chatAuthNotice(): ChatTurnNotice {
 
 const CONNECTION_LOST_NOTE = CHAT_CONNECTION_LOST_STREAM_HINT;
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'));
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 function throwIfAborted(signal?: AbortSignal): void {
@@ -961,7 +967,9 @@ async function fetchRunProgress(threadId: string): Promise<RunProgressStatus | n
     return null;
   }
   if (chatAuthFailSince && Date.now() < chatAuthNextProbeAt) {
-    return { running: chatAuthHoldRunning(), progress: null, authPending: true };
+    // Back off the probe, but do not pretend the agent is still working.
+    // That held Stop on screen and made the next Send a no-op.
+    return { running: false, progress: null, authPending: true };
   }
   try {
     const res = await fetch(`/api/chats/${encodeURIComponent(threadId)}/progress`, {
@@ -970,7 +978,7 @@ async function fetchRunProgress(threadId: string): Promise<RunProgressStatus | n
     } as QuietFetchInit);
     if (res.status === 401) {
       noteChatAuthFailure();
-      return { running: chatAuthHoldRunning(), progress: null, authPending: true };
+      return { running: false, progress: null, authPending: true };
     }
     if (!res.ok) return null;
     clearChatAuthFailure();
@@ -979,7 +987,7 @@ async function fetchRunProgress(threadId: string): Promise<RunProgressStatus | n
   } catch (err) {
     if (isChatAuthError(err)) {
       noteChatAuthFailure();
-      return { running: chatAuthHoldRunning(), progress: null, authPending: true };
+      return { running: false, progress: null, authPending: true };
     }
     return null;
   }
@@ -1038,12 +1046,8 @@ async function* recoverTurnFromServer(
     throwIfAborted(signal);
     const status = await fetchRunProgress(threadId);
     if (status?.authPending) {
-      if (status.running) {
-        await sleep(RECOVERY_POLL_MS);
-        continue;
-      }
-      // A 401 is not "the run died". Stop following it and leave the reply
-      // that already streamed, instead of writing a connection-lost note.
+      // A 401 is not "the run died" and it is not "still working" either.
+      // Stop following it so the composer unlocks instead of spinning.
       onNotice?.(chatAuthNotice());
       return;
     }
@@ -1063,7 +1067,7 @@ async function* recoverTurnFromServer(
         yield shown;
       }
     }
-    await sleep(RECOVERY_POLL_MS);
+    await sleep(RECOVERY_POLL_MS, signal);
   }
 
   throwIfAborted(signal);
@@ -1166,6 +1170,7 @@ function createChatAdapter(
       };
 
       onTurnNoticeRef.current?.(null);
+      clearChatAuthFailure();
       propsRef.current?.onAgentRunChange?.(true);
       resumeAgentTones();
       emitProgress({ phase: 'thinking', round: 1 });
@@ -1267,7 +1272,13 @@ function createChatAdapter(
           let idlePolls = 0;
           const watchServerIdle = window.setInterval(() => {
             void fetchRunProgress(threadId).then((status) => {
-              if (!status || status.authPending) return;
+              if (!status) return;
+              if (status.authPending) {
+                // Cookie miss — drop the open stream so this turn can finish
+                // and the next message is not stuck behind Stop.
+                if (!serverFinished.signal.aborted) serverFinished.abort();
+                return;
+              }
               if (isChatRunActive(status)) {
                 sawServerRunning = true;
                 idlePolls = 0;
@@ -3239,6 +3250,12 @@ function ClaudeComposer({
   const sentByTouchRef = useRef(false);
   /** Last typed value — survives a post-deploy reload if runtime text is briefly empty. */
   const typedDraftRef = useRef('');
+  /**
+   * Text already in the box when this turn started. Cleared once if it is just
+   * the sent bubble echoing back. A later edit — including retyping that same
+   * message — is a new draft and must stay.
+   */
+  const sentEchoSnapshotRef = useRef<string | null>(null);
   const sendNow = useCallback(() => {
     composeTrace('react.send', { threadId }, 'info', { snap: true });
     clearChatComposeDraft(threadId);
@@ -3270,8 +3287,28 @@ function ClaudeComposer({
     } catch {
       /* already idle */
     }
-    sendNow();
-  }, [pendingSteerRef, sendNow, threadId, threadRuntime]);
+    // cancelRun clears isRunning on a later frame. composer.send() no-ops
+    // while canSend is still false, which is the "I hit Send and nothing
+    // happened" lock after a session-expired turn.
+    const started = performance.now();
+    const attempt = () => {
+      if (composer.getState().canSend) {
+        sendNow();
+        return;
+      }
+      if (performance.now() - started > 2000) {
+        try {
+          threadRuntime.cancelRun();
+        } catch {
+          /* already idle */
+        }
+        if (composer.getState().canSend) sendNow();
+        return;
+      }
+      requestAnimationFrame(attempt);
+    };
+    attempt();
+  }, [composer, pendingSteerRef, sendNow, threadId, threadRuntime]);
   const fireSend = useCallback(() => {
     if (deployQueueMode) {
       queueDeploySend();
@@ -3286,9 +3323,21 @@ function ClaudeComposer({
   useCapComposerAttachments();
 
   useLayoutEffect(() => {
+    if (!isRunning) {
+      sentEchoSnapshotRef.current = null;
+      return;
+    }
     const current = composer.getState().text ?? '';
-    if (!current.trim() || !isSentComposerEcho(current, lastUserText)) return;
+    if (sentEchoSnapshotRef.current === null) {
+      sentEchoSnapshotRef.current = current;
+    } else if (current !== sentEchoSnapshotRef.current) {
+      sentEchoSnapshotRef.current = '';
+      return;
+    }
+    if (!current.trim() || current !== sentEchoSnapshotRef.current) return;
+    if (!isSentComposerEcho(current, lastUserText)) return;
     composeTrace('react.clear-sent-echo', { len: current.length }, 'info', { snap: true });
+    sentEchoSnapshotRef.current = '';
     composer.setText('');
     typedDraftRef.current = '';
     clearChatComposeDraft(threadId);
@@ -3300,7 +3349,7 @@ function ClaudeComposer({
       renderMentionEditor(el, '');
       syncMentionEditorEmpty(el, '');
     }
-  }, [composer, lastUserText, onQueuedChange, propsRef, threadId]);
+  }, [composer, isRunning, lastUserText, onQueuedChange, propsRef, threadId]);
 
   useEffect(() => {
     onFocusInputReady?.(helpers.focusInput);

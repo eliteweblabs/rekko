@@ -56,11 +56,14 @@ export function clearAgentProgress(userId: string, threadId: string): void {
 /**
  * The progress API is only "still going" when a replica owns the run.
  * Leftover in-memory progress after `clearAgentRun` must not keep the composer locked.
+ * A 401 (`authPending`) is a cookie miss, not a live turn — treating it as running
+ * leaves Stop up and swallows the next send.
  */
 export function isChatRunActive(
-  status: { running?: boolean } | null | undefined,
+  status: { running?: boolean; authPending?: boolean } | null | undefined,
 ): boolean {
-  return Boolean(status?.running);
+  if (!status || status.authPending) return false;
+  return Boolean(status.running);
 }
 
 /**

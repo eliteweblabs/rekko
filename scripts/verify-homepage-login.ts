@@ -588,6 +588,18 @@ const sharedJs = readFileSync('public/admin/shared.js', 'utf8');
 assert.match(sharedJs, /export function clerkHandshakeUrl/);
 assert.match(sharedJs, /export const recoverAdminSessionOn401/);
 assert.match(sharedJs, /export function installAdminApiFetchGuard/);
+assert.match(
+  sharedJs,
+  /withClerkSessionBearer/,
+  'admin fetch must retry a 401 with a fresh Clerk session JWT',
+);
+const diagJs = readFileSync('public/shared/reave-diagnostic.js', 'utf8');
+assert.doesNotMatch(
+  diagJs,
+  /const native = window\.__reaveNativeFetch/,
+  'diagnostic fetch trace must wrap the 401 guard, not skip it via __reaveNativeFetch',
+);
+assert.match(diagJs, /const previous = window\.fetch\.bind\(window\)/);
 assert.match(sharedJs, /markAdminServerSessionStale/);
 assert.match(
   sharedJs,
