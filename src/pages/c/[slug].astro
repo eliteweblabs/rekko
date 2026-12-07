@@ -55,6 +55,7 @@ import SiteBackground from '../../components/SiteBackground.astro';
 import ThemeInit from '../../components/ThemeInit.astro';
 import PlausibleScript from '../../components/PlausibleScript.astro';
 import { companyHtmlStyleAttr } from '../../lib/companyBrandColors';
+import { resolvePortalBrandColors, portalClientSurfaceCssVars } from '../../lib/portalBrandColors';
 import '../../styles/brand.css';
 import '../../styles/mobile-touch.css';
 import PortalOutreachSheet from '../../components/PortalOutreachSheet.astro';
@@ -438,10 +439,24 @@ const clientFirstName = contact ? splitClientNameParts(contact).firstName : '';
 const outreachGreetingName = contact ? contactGreetingName(contact) : company;
 
 const submitEndpoint = `/api/c/${encodeURIComponent(uid)}/submit`;
+
+const clientPortalBrandStyle =
+  contact && uid
+    ? await resolvePortalBrandColors(uid, portal).then((colors) =>
+        colors
+          ? Object.entries(portalClientSurfaceCssVars(colors))
+              .map(([key, value]) => `${key}: ${value}`)
+              .join('; ')
+          : '',
+      )
+    : '';
+const htmlStyleAttr = [companyHtmlStyleAttr(org.fonts, org.brandPrimary, org.brandSecondary, org.headerLogoSize), clientPortalBrandStyle]
+  .filter(Boolean)
+  .join('; ');
 ---
 
 <!doctype html>
-<html lang="en" style={companyHtmlStyleAttr(org.fonts, org.brandPrimary, org.brandSecondary, org.headerLogoSize)}>
+<html lang="en" style={htmlStyleAttr}>
   <head>
     <ThemeInit />
     <meta charset="UTF-8" />

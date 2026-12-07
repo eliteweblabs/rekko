@@ -256,6 +256,33 @@ export async function resolvePortalBrandColors(uid: string, portal: ClientPortal
   return extracted;
 }
 
+/** In-progress (active) status chip on the light client portal surface. */
+export function portalStatusActiveChipColors(colors: PortalBrandColors): { fg: string; bg: string } {
+  const fallback = { fg: '#15803d', bg: 'rgba(21, 128, 61, 0.14)' };
+  if (isLightPortalBrand(colors)) return fallback;
+
+  const primaryRgb = parseHexColor(colors.primary);
+  if (!primaryRgb) return fallback;
+
+  const { h, s, l } = rgbToHsl(primaryRgb);
+  if (s < 0.14) return fallback;
+
+  const fgRgb = hslToRgb(h, Math.min(0.82, Math.max(0.48, s)), Math.max(0.3, Math.min(0.38, l * 0.62)));
+  return {
+    fg: rgbToHex(fgRgb),
+    bg: `rgba(${colors.primaryRgb}, 0.14)`,
+  };
+}
+
+/** CSS vars for /c/:uid — logo-derived accents plus light-surface chip colors. */
+export function portalClientSurfaceCssVars(colors: PortalBrandColors): Record<string, string> {
+  const vars = portalBrandCssVars(colors);
+  const chip = portalStatusActiveChipColors(colors);
+  vars['--portal-status-active-fg'] = chip.fg;
+  vars['--portal-status-active-bg'] = chip.bg;
+  return vars;
+}
+
 export function portalBrandCssVars(colors: PortalBrandColors): Record<string, string> {
   const gradient = `linear-gradient(135deg, ${colors.primary}, ${colors.secondary})`;
   const light = isLightPortalBrand(colors);
