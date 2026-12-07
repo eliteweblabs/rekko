@@ -14513,16 +14513,24 @@ function filteredInboxEvents() {
 function formatSentSourceLabel(source) {
   const key = String(source || '').trim();
   const labels = {
-    admin_compose: 'Compose',
+    admin_compose: 'New message',
     admin_reply: 'Reply',
-    admin_followup: 'Reply',
-    share_sheet: 'Share',
+    admin_followup: 'Follow-up',
+    share_sheet: 'Share sheet',
     agent: 'Agent',
-    client_portal: 'Portal',
-    resend_sync: 'Resend',
-    unknown: 'Sent',
+    client_portal: 'Client portal',
+    resend_sync: 'Resend sync',
+    unknown: 'Unknown',
   };
-  return labels[key] || key.replace(/_/g, ' ') || 'Sent';
+  return labels[key] || key.replace(/_/g, ' ') || 'Unknown';
+}
+
+function formatSentSourceHint(source) {
+  const key = String(source || '').trim();
+  if (key === 'admin_compose') {
+    return 'Sent from the Compose tab — not a draft; drafts stay under Drafts until you send.';
+  }
+  return 'How this message left Reave — separate from inbox triage labels and from Drafts.';
 }
 
 function sentDeliveryStatusKey(ev) {
@@ -22606,19 +22614,23 @@ function renderEmailPane() {
     detail.className = 'em-detail';
     const bodyHtmlSource = String(sent.bodyHtml || '').trim();
     const plainBody = String(sent.bodyText || '').trim();
-    let detailHtml =
-      `<div class="em-item-row"><span class="em-status em-status-sent">${escHtml(formatSentSourceLabel(sent.source))}</span>${sentDeliveryBadgeHtml(sent)}</div>` +
-      `<div class="em-detail-meta">` +
+    const deliveryBadge = sentDeliveryBadgeHtml(sent);
+    let detailHtml = deliveryBadge
+      ? `<div class="em-item-row em-sent-detail-badges">${deliveryBadge}</div>`
+      : '';
+    detailHtml +=
+      `<div class="em-detail-meta em-detail-meta--sent">` +
         `<span><strong>To</strong> ${escHtml(sent.toEmail || '(unknown)')}</span>` +
         (sent.jobTitle || sent.jobSlug
-          ? `<span class="em-detail-project"><strong>Project</strong> <button type="button" class="project-link-chip em-project-link">${escHtml(sent.jobTitle || sent.jobSlug)}</button></span>`
+          ? `<span class="em-detail-project"><strong>Project</strong> <button type="button" class="project-link-chip project-link-chip--sm em-project-link">${escHtml(sent.jobTitle || sent.jobSlug)}</button></span>`
           : '') +
         `<span><strong>Sent</strong> ${escHtml(new Date(sent.sentAt).toLocaleString())}</span>` +
+        `<span class="em-detail-source" title="${escHtml(formatSentSourceHint(sent.source))}"><strong>Source</strong> ${escHtml(formatSentSourceLabel(sent.source))}</span>` +
         (sent.resendId
           ? `<span><strong>Resend ID</strong> <code class="em-resend-id">${escHtml(sent.resendId)}</code></span>`
           : '') +
-      `</div>` +
-      (sentDeliveryDetailHtml(sent) ? `<div class="em-detail-meta">${sentDeliveryDetailHtml(sent)}</div>` : '');
+        (sentDeliveryDetailHtml(sent) || '') +
+      `</div>`;
     if (bodyHtmlSource) {
       detailHtml +=
         `<div class="em-detail-body-html"><iframe class="em-detail-body-frame" scrolling="no" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Sent message"></iframe></div>`;

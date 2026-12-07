@@ -1,6 +1,7 @@
 /**
  * Sync online reviews from external APIs (Google Places today; manual for others).
  */
+import { searchPlaceDetails } from './googlePlaceDetails.ts';
 import { getGoogleMapsApiKey } from './googleMapsApiKey';
 import {
   getOnlineReviewsConfig,
@@ -45,6 +46,76 @@ export function extractGooglePlaceId(raw: string | null | undefined): string | n
   return null;
 }
 
+/** Business title from a /maps/place/…/ URL when Google omits ChIJ from share links. */
+export function businessNameFromMapsUrl(raw: string): string | null {
+  const input = String(raw ?? '').trim();
+  if (!input) return null;
+  try {
+    const url = new URL(input);
+    const match = url.pathname.match(/\/place\/([^/@]+)/);
+    if (!match?.[1]) return null;
+    return decodeURIComponent(match[1].replace(/\+/g, ' ')).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function mapsCoordsForBias(url: string): string | undefined {
+  const match = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (!match) return undefined;
+  return `${match[1]},${match[2]}`;
+}
+
+/**
+ * Turn a ChIJ id, Maps share link (incl. maps.app.goo.gl), or business name into a Places place id.
+ */
+export async function resolveGooglePlaceIdInput(raw: string | null | undefined): Promise<string | null> {
+  const input = String(raw ?? '').trim();
+  if (!input) return null;
+
+  if (/^ChI[A-Za-z0-9_-]{20,}$/.test(input)) {
+    return input.replace(/^places\//, '');
+  }
+
+  const direct = extractGooglePlaceId(input);
+  if (direct) return direct.replace(/^places\//, '');
+
+  const looksLikeUrl = /^https?:\/\//i.test(input) || input.includes('goo.gl') || input.includes('google.com/maps');
+  let mapsUrl = input;
+
+  if (looksLikeUrl) {
+    try {
+      const res = await fetch(input.startsWith('http') ? input : `https://${input}`, {
+        redirect: 'follow',
+      });
+      mapsUrl = res.url;
+      const fromRedirect = extractGooglePlaceId(mapsUrl);
+      if (fromRedirect) return fromRedirect.replace(/^places\//, '');
+    } catch {
+      /* fall through */
+    }
+
+    const name = businessNameFromMapsUrl(mapsUrl);
+    if (name) {
+      const details = await searchPlaceDetails(name, {
+        locationBias: mapsCoordsForBias(mapsUrl),
+      });
+      if (details?.placeId) return details.placeId.replace(/^places\//, '');
+    }
+    return null;
+  }
+
+  const details = await searchPlaceDetails(input);
+  return details?.placeId ? details.placeId.replace(/^places\//, '') : null;
+}
+
+async function resolveGooglePlaceIdForSync(raw: string): Promise<string | null> {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^ChI[A-Za-z0-9_-]{20,}$/.test(trimmed)) return trimmed.replace(/^places\//, '');
+  return resolveGooglePlaceIdInput(trimmed);
+}
+
 async function fetchGoogleReviews(placeId: string): Promise<GoogleReview[]> {
   const apiKey = getGoogleMapsApiKey();
   if (!apiKey) throw new Error('GOOGLE_MAPS_API_KEY not configured');
@@ -85,13 +156,19 @@ export async function syncGoogleReviews(options?: {
   }
 
   const config = await getOnlineReviewsConfig();
-  const placeId =
-    options?.placeId?.trim() ||
-    config.googlePlaceId?.trim() ||
-    null;
+  const placeIdRaw = options?.placeId?.trim() || config.googlePlaceId?.trim() || null;
 
+  if (!placeIdRaw) {
+    result.errors.push('Configure a Google listing in Reviews settings (Maps link or business name).');
+    await recordSyncResult(result.errors.join(' '));
+    return result;
+  }
+
+  const placeId = await resolveGooglePlaceIdForSync(placeIdRaw);
   if (!placeId) {
-    result.errors.push('Configure a Google Place ID in Reviews settings.');
+    result.errors.push(
+      'Could not resolve a Google listing from that input — paste a Maps share link or the business name.',
+    );
     await recordSyncResult(result.errors.join(' '));
     return result;
   }

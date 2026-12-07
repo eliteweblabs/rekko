@@ -23,6 +23,7 @@ import {
 import {
   extractGooglePlaceId,
   isGooglePlacesConfigured,
+  resolveGooglePlaceIdInput,
   syncGoogleReviews,
 } from '../../../lib/onlineReviewsSync';
 import { ensureOnlineReviewsScheduler } from '../../../lib/onlineReviewsScheduler';
@@ -111,9 +112,29 @@ export async function POST(context: APIContext): Promise<Response> {
   const action = String(body.action ?? '').trim();
 
   if (action === 'save_config') {
+    let googlePlaceId: string | null | undefined;
+    if (body.googlePlaceId !== undefined) {
+      const raw = String(body.googlePlaceId ?? '').trim();
+      if (!raw) {
+        googlePlaceId = null;
+      } else if (/^ChI[A-Za-z0-9_-]{20,}$/.test(raw) || extractGooglePlaceId(raw)) {
+        googlePlaceId = (extractGooglePlaceId(raw) || raw).replace(/^places\//, '');
+      } else {
+        const resolved = await resolveGooglePlaceIdInput(raw);
+        if (!resolved) {
+          return jsonResponse(
+            {
+              error:
+                'Could not match that to a Google listing. Paste a Maps share link (maps.app.goo.gl is fine) or type the business name.',
+            },
+            400,
+          );
+        }
+        googlePlaceId = resolved;
+      }
+    }
     const config = await saveOnlineReviewsConfig({
-      googlePlaceId:
-        body.googlePlaceId !== undefined ? String(body.googlePlaceId ?? '') : undefined,
+      googlePlaceId,
       syncEnabled: body.syncEnabled !== undefined ? !!body.syncEnabled : undefined,
     });
     return jsonResponse({ ok: true, config });

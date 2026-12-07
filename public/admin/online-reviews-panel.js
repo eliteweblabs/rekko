@@ -98,8 +98,8 @@ function renderSettingsBlock() {
     `<h3 class="or-settings-title">Sync settings</h3>` +
     syncHint +
     `<label class="prof-field">` +
-    `<span class="prof-label">Google Place ID</span>` +
-    `<input type="text" id="or-google-place-id" class="prof-input" placeholder="ChIJ… or paste Maps URL" value="${escHtml(cfg.googlePlaceId || state.suggestedPlaceId || '')}" />` +
+    `<span class="prof-label">Google listing</span>` +
+    `<input type="text" id="or-google-place-id" class="prof-input" placeholder="Maps share link or business name — not ChIJ required" value="${escHtml(cfg.googlePlaceId || state.suggestedPlaceId || '')}" />` +
     `</label>` +
     `<label class="prof-check-row">` +
     `<input type="checkbox" id="or-sync-enabled"${cfg.syncEnabled !== false ? ' checked' : ''} />` +
