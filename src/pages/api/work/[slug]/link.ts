@@ -12,6 +12,7 @@ import {
   listTrackedLinksForJob,
   type TrackedLinkChannel,
 } from '../../../../lib/linkTracking';
+import { loadProjectActionsForJob } from '../../../../lib/projectActivity';
 import { qrCodeDataUrl } from '../../../../lib/qrCode';
 import { isAuditJob } from '../../../../lib/auditReportCard';
 import { jsonResponse } from '../../../../lib/apiResponse';
@@ -31,8 +32,9 @@ export async function GET(context: APIContext): Promise<Response> {
   const job = await storeReadWork(slug);
   if (!job) return jsonResponse({ ok: false, error: 'Not found' }, 404);
 
-  const links = await listTrackedLinksForJob(slug, { limit: 20, since: job.created });
-  return jsonResponse({ ok: true, links });
+  const links = await listTrackedLinksForJob(slug, { limit: 50, since: job.created });
+  const actions = await loadProjectActionsForJob(slug);
+  return jsonResponse({ ok: true, links, actions });
 }
 
 export async function POST(context: APIContext): Promise<Response> {

@@ -504,11 +504,46 @@ function formatShareSendDest(link) {
   return dest;
 }
 
+function renderProjectActionRows(container, actions) {
+  container.innerHTML = '';
+  if (!Array.isArray(actions) || !actions.length) return false;
+
+  for (const action of actions) {
+    if (!action?.at) continue;
+    const row = document.createElement('div');
+    row.className = 'wk-share-log-item';
+    const when = formatLinkTrackWhen(action.at);
+    const opened = action.kind === 'opened' || action.kind === 'client_viewed';
+
+    const main = document.createElement('span');
+    main.className = 'wk-share-log-main';
+    main.textContent = when ? `${action.label} · ${when}` : action.label;
+
+    row.appendChild(main);
+    if (action.meta) {
+      const meta = document.createElement('span');
+      meta.className =
+        'wk-share-log-meta' + (opened || action.kind === 'opened' ? ' wk-share-log-meta--opened' : '');
+      meta.textContent = action.meta;
+      row.appendChild(meta);
+    }
+    container.appendChild(row);
+  }
+  return container.childNodes.length > 0;
+}
+
 function renderShareSendLog(container, links, opts = {}) {
   if (!container) return;
+  const section = container.closest('.wk-share-log-section');
+
+  if (Array.isArray(opts.actions) && opts.actions.length) {
+    const shown = renderProjectActionRows(container, opts.actions);
+    if (section) section.hidden = !shown;
+    return;
+  }
+
   container.innerHTML = '';
   const entries = shareSendLogEntries(links);
-  const section = container.closest('.wk-share-log-section');
   if (!entries.length) {
     if (section) section.hidden = true;
     return;

@@ -17,6 +17,7 @@ import {
 import { parseWorkJobInput } from '../../../lib/workJobInput';
 import { listRelatedForJob } from '../../../lib/projectLinks';
 import { listTrackedLinksForJob } from '../../../lib/linkTracking';
+import { loadProjectActionsForJob } from '../../../lib/projectActivity';
 import { storeListProjectFiles } from '../../../lib/projectFiles';
 import { projectPortalUrl, auditPortalUrl } from '../../../lib/contactApi';
 import { requestOrigin } from '../../../lib/requestOrigin';
@@ -39,9 +40,10 @@ export async function GET(context: APIContext): Promise<Response> {
   if (!doc) return jsonResponse({ ok: false, error: 'Not found' }, 404);
   const related = await listRelatedForJob(slug);
   const tracked_links = await listTrackedLinksForJob(slug, {
-    limit: 20,
+    limit: 50,
     since: doc.created,
   });
+  const actions = await loadProjectActionsForJob(slug);
   const files = await storeListProjectFiles(slug);
   const contactUid = doc.contact_uid?.trim() || '';
   const origin = requestOrigin(context.request);
@@ -50,7 +52,7 @@ export async function GET(context: APIContext): Promise<Response> {
       ? auditPortalUrl(contactUid, slug, { base: origin })
       : projectPortalUrl(contactUid, slug, { base: origin })
     : '';
-  return jsonResponse({ ok: true, ...doc, related, tracked_links, files, portal_url });
+  return jsonResponse({ ok: true, ...doc, related, tracked_links, actions, files, portal_url });
 }
 
 export async function PUT(context: APIContext): Promise<Response> {

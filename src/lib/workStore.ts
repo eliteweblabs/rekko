@@ -744,7 +744,15 @@ export async function storeWriteWork(
       .catch((e) => console.warn('[newsletter] onJobCompleted failed', e));
   }
 
-  if (result.ok) invalidateDashboardCache();
+  if (result.ok) {
+    const { appendProjectActivity } = await import('./projectActivity');
+    if (existingBefore) {
+      void appendProjectActivity(slug, 'updated', result.doc.updated).catch((e) => {
+        console.warn('[work] activity log failed', e);
+      });
+    }
+    invalidateDashboardCache();
+  }
   return result;
 }
 
@@ -768,6 +776,10 @@ async function cleanupDeletedWorkSlug(slug: string): Promise<void> {
   const { storeClearEmailInboxJobLinks } = await import('./emailInboxStore');
   await storeClearEmailInboxJobLinks(slug).catch((e) => {
     console.warn('[work] inbox job-link cleanup failed', e);
+  });
+  const { deleteProjectActivityForJob } = await import('./projectActivity');
+  await deleteProjectActivityForJob(slug).catch((e) => {
+    console.warn('[work] activity cleanup failed', e);
   });
 }
 
@@ -801,6 +813,10 @@ export async function storeTouchClientViewed(
     const { dbTouchClientViewed } = await import('./pgJobs');
     const touched = await dbTouchClientViewed(slug);
     if (!touched) return { ok: false, error: 'Not found' };
+    const { appendProjectActivity } = await import('./projectActivity');
+    void appendProjectActivity(slug, 'client_viewed', touched).catch((e) => {
+      console.warn('[work] client-view activity failed', e);
+    });
     return { ok: true, last_client_viewed_at: touched };
   }
 
@@ -817,6 +833,10 @@ export async function storeTouchClientViewed(
     fm = `${fm.trimEnd()}\n${yamlLine('last_client_viewed_at', now)}`;
   }
   writeFileSync(path, `---\n${fm}\n---\n${fmMatch[2]}`, 'utf8');
+  const { appendProjectActivity } = await import('./projectActivity');
+  void appendProjectActivity(slug, 'client_viewed', now).catch((e) => {
+    console.warn('[work] client-view activity failed', e);
+  });
   return { ok: true, last_client_viewed_at: now };
 }
 

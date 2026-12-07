@@ -380,6 +380,7 @@ async function autosaveWorkQuiet(getPayload, activeEl) {
         workState.jobs = sortWorkJobsForDisplay(workState.jobs);
         refreshWorkSidebarList();
       }
+      void refreshWorkActionLog(slug, workState.actionLogEl);
     }
     const nextDraft = {
       title: payload.title,
@@ -4297,7 +4298,10 @@ function renderEditWorkForm(pane) {
 
       projectPanel.appendChild(fields);
       mountWorkRelatedSection(projectPanel, data.related, data.source_chat_id);
-      mountWorkShareLogSection(projectPanel, shareLogEl, data.tracked_links, slug);
+      workState.actionLogEl = shareLogEl;
+      mountWorkShareLogSection(projectPanel, shareLogEl, data.tracked_links, slug, {
+        actions: data.actions,
+      });
       scroll.appendChild(projectPanel);
 
       const markupPanel = createWorkDetailPanel('markup', activeTab);
@@ -4707,23 +4711,25 @@ function renderWorkLinkTrackStatus(container, links, jobSlug) {
   shell.renderLinkTrackStatus(container, links, { jobSlug });
 }
 
-function renderWorkShareSendLog(container, links, jobSlug) {
-  shell.renderShareSendLog(container, links, { jobSlug });
+function renderWorkShareSendLog(container, links, opts = {}) {
+  shell.renderShareSendLog(container, links, opts);
 }
 
-function mountWorkShareLogSection(container, logEl, links, slug) {
+function mountWorkShareLogSection(container, logEl, links, slug, opts = {}) {
   const section = document.createElement('div');
   section.className = 'wk-share-log-section';
   section.hidden = true;
 
   const title = document.createElement('div');
   title.className = 'wk-share-log-title';
-  title.textContent = 'Sent to client';
+  title.textContent = 'Actions';
   section.appendChild(title);
   section.appendChild(logEl);
 
-  renderWorkShareSendLog(logEl, links, slug);
+  renderWorkShareSendLog(logEl, links, { jobSlug, actions: opts?.actions });
   container.appendChild(section);
+  const hasActions = Array.isArray(opts?.actions) && opts.actions.length;
+  section.hidden = !hasActions;
   return section;
 }
 
@@ -4734,11 +4740,16 @@ async function refreshWorkLinkTrackStatus(container, jobSlug, shareLogEl) {
     const data = await res.json();
     if (res.ok && data.ok) {
       if (container) renderWorkLinkTrackStatus(container, data.links, jobSlug);
-      if (shareLogEl) renderWorkShareSendLog(shareLogEl, data.links, jobSlug);
+      if (shareLogEl) renderWorkShareSendLog(shareLogEl, data.links, { jobSlug, actions: data.actions });
     }
   } catch {
     /* ignore */
   }
+}
+
+async function refreshWorkActionLog(slug, shareLogEl) {
+  if (!slug || !shareLogEl?.isConnected) return;
+  await refreshWorkLinkTrackStatus(null, slug, shareLogEl);
 }
 
 // ---- work deep links & navigation ----
