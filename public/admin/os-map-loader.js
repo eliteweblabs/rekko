@@ -273,7 +273,7 @@ import {
   isDefaultSessionTitle,
   displaySessionTitle,
   DEFAULT_SESSION_TITLE,
-} from './chat-panel.js?v=20261130b';
+} from './chat-panel.js?v=20261207b';
 import {
   initCreateDrawer,
   beginCreateDrawer,

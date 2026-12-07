@@ -338,13 +338,18 @@ async function sharePortalLink(url, title, btn) {
   return ok;
 }
 
-async function createTrackedProjectShare(jobSlug, contactUid, tab) {
+async function createTrackedProjectShare(jobSlug, contactUid, tab, opts = {}) {
   if (!jobSlug || !contactUid) return null;
   try {
     const res = await fetch(`/api/work/${encodeURIComponent(jobSlug)}/link`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contact_uid: contactUid, tab: tab || 'work', channel: 'share' }),
+      body: JSON.stringify({
+        contact_uid: contactUid,
+        tab: tab || 'work',
+        channel: 'share',
+        refresh: !!opts.refresh,
+      }),
     });
     const data = await res.json();
     if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
@@ -374,7 +379,10 @@ async function ensureTrackedShareForState(state) {
   const jobSlug = state.jobSlug?.trim() || '';
   const contactUid = state.recipient?.contactUid?.trim() || '';
   if (!jobSlug || !contactUid) return null;
-  const created = await createTrackedProjectShare(jobSlug, contactUid, state.tab);
+  const created = await createTrackedProjectShare(jobSlug, contactUid, state.tab, {
+    refresh: !!state.refreshTrackedShare,
+  });
+  state.refreshTrackedShare = false;
   if (!created?.url) return null;
   state.trackedShareUrl = created.url;
   state.trackedShareQr = created.qr_data_url || '';
@@ -768,7 +776,30 @@ function buildReaveShareActions(state, opts = {}) {
     onError: () => showChatToast('Copy failed — check browser permissions'),
   });
 
-  actionsEl.append(emailBtn, smsBtn, previewBtn, copyBtn);
+  const actionBtns = [emailBtn, smsBtn, previewBtn, copyBtn];
+
+  if (state.jobSlug && state.recipient?.contactUid) {
+    const refreshBtn = createIosIconBtn({
+      iconKey: 'refresh',
+      label: 'Refresh tracked link',
+      className: 'ios-icon-btn reave-share-icon',
+      onClick: async () => {
+        state.trackedShareUrl = '';
+        state.trackedShareQr = '';
+        state.refreshTrackedShare = true;
+        const tracked = await ensureTrackedShareForState(state);
+        if (!tracked?.url) {
+          showChatToast('Could not refresh link');
+          return;
+        }
+        await loadReaveShareQr({ kind: state.kind, jobSlug: state.jobSlug });
+        showChatToast('New tracked link ready — update anyone who has the old URL');
+      },
+    });
+    actionBtns.push(refreshBtn);
+  }
+
+  actionsEl.append(...actionBtns);
 
   if (navigator.share) {
     const moreBtn = createIosIconBtn({

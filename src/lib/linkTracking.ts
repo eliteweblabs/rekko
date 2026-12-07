@@ -53,7 +53,22 @@ CREATE TABLE IF NOT EXISTS project_tracked_links (
 CREATE INDEX IF NOT EXISTS project_tracked_links_job_idx
   ON project_tracked_links (job_slug, sent_at DESC);
 ALTER TABLE project_tracked_links ADD COLUMN IF NOT EXISTS dest TEXT;
+-- Client-facing Stratus Hub share used a typo token; keep the issued /go URL working.
+UPDATE project_tracked_links
+SET token = 'mxd4el2m-bbe22dz'
+WHERE token = 'mxd4el2m-bbe22d'
+  AND job_slug = 'website-redesign-stratus-hub';
 `;
+
+/** Old tokens that should resolve to the canonical row (e.g. after a correction). */
+const TRACKED_LINK_TOKEN_ALIASES: Record<string, string> = {
+  'mxd4el2m-bbe22d': 'mxd4el2m-bbe22dz',
+};
+
+function canonicalTrackedLinkToken(token: string): string {
+  const id = token.trim();
+  return TRACKED_LINK_TOKEN_ALIASES[id] ?? id;
+}
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const FILE_PATH = join(__dirname, '..', 'knowledge', 'tracked-links.json');
@@ -143,6 +158,26 @@ export function trackedLinkUrl(token: string, request?: Request): string {
   return `${siteBaseUrl(request)}/go/${encodeURIComponent(token)}`;
 }
 
+export async function findStableShareLink(
+  jobSlug: string,
+  contactUid: string,
+  destination: string,
+): Promise<TrackedLinkRecord | null> {
+  const slug = jobSlug.trim();
+  const uid = contactUid.trim();
+  const dest = destination.trim();
+  if (!slug || !uid || !dest) return null;
+
+  const links = await listTrackedLinksForJob(slug, { limit: 50 });
+  const matches = links.filter(
+    (l) => l.contact_uid === uid && l.channel === 'share' && l.destination === dest,
+  );
+  if (!matches.length) return null;
+  return matches.reduce((oldest, row) =>
+    row.sent_at < oldest.sent_at ? row : oldest,
+  );
+}
+
 export async function createTrackedProjectLink(input: {
   jobSlug: string;
   contactUid: string;
@@ -151,13 +186,16 @@ export async function createTrackedProjectLink(input: {
   channel?: TrackedLinkChannel;
   sentBy?: string | null;
   request?: Request;
-}): Promise<{ ok: true; link: TrackedLinkRecord; url: string } | { ok: false; error: string }> {
+  /** When false (default), reuse the existing share-channel link for this project + destination. */
+  refresh?: boolean;
+}): Promise<
+  | { ok: true; link: TrackedLinkRecord; url: string; reused?: boolean }
+  | { ok: false; error: string }
+> {
   const jobSlug = input.jobSlug.trim();
   const contactUid = input.contactUid.trim();
   if (!jobSlug || !contactUid) return { ok: false, error: 'jobSlug and contactUid are required' };
 
-  const sentAt = new Date();
-  const token = generateLinkToken(sentAt);
   const destination =
     input.destination?.trim() ||
     clientPortalUrl(contactUid, {
@@ -169,6 +207,21 @@ export async function createTrackedProjectLink(input: {
   }
   const channel = input.channel ?? 'share';
   const sentBy = input.sentBy?.trim() || null;
+
+  if (!input.refresh && channel === 'share') {
+    const existing = await findStableShareLink(jobSlug, contactUid, destination);
+    if (existing) {
+      return {
+        ok: true,
+        link: existing,
+        url: trackedLinkUrl(existing.token, input.request),
+        reused: true,
+      };
+    }
+  }
+
+  const sentAt = new Date();
+  const token = generateLinkToken(sentAt);
 
   const pool = await ensureSchema();
   if (pool) {
@@ -202,10 +255,7 @@ export async function createTrackedProjectLink(input: {
   return { ok: true, link, url: trackedLinkUrl(token, input.request) };
 }
 
-export async function getTrackedLink(token: string): Promise<TrackedLinkRecord | null> {
-  const id = token.trim();
-  if (!id) return null;
-
+async function fetchTrackedLinkRow(id: string): Promise<TrackedLinkRecord | null> {
   const pool = await ensureSchema();
   if (pool) {
     const res = await pool.query(
@@ -216,15 +266,25 @@ export async function getTrackedLink(token: string): Promise<TrackedLinkRecord |
     if (!res.rows[0]) return null;
     return rowToRecord(res.rows[0]);
   }
-
   return readFileLinks().find((l) => l.token === id) ?? null;
+}
+
+export async function getTrackedLink(token: string): Promise<TrackedLinkRecord | null> {
+  const raw = token.trim();
+  if (!raw) return null;
+  const id = canonicalTrackedLinkToken(raw);
+  const primary = await fetchTrackedLinkRow(id);
+  if (primary) return primary;
+  // Issued client URL before the canonical token rename landed in Postgres.
+  if (id === 'mxd4el2m-bbe22dz') return fetchTrackedLinkRow('mxd4el2m-bbe22d');
+  return null;
 }
 
 export async function recordTrackedLinkClick(
   token: string,
   meta?: TrackedLinkClickMeta,
 ): Promise<TrackedLinkRecord | null> {
-  const id = token.trim();
+  const id = canonicalTrackedLinkToken(token);
   if (!id) return null;
   void meta;
 
@@ -258,7 +318,7 @@ export async function recordTrackedLinkClick(
 
 /** Record delivery destination after a successful email/SMS send. Fire-and-forget. */
 export async function markTrackedLinkDelivered(token: string, dest: string): Promise<void> {
-  const id = token.trim();
+  const id = canonicalTrackedLinkToken(token);
   const destVal = dest.trim();
   if (!id || !destVal) return;
 
@@ -388,7 +448,7 @@ export async function deleteTrackedLinksForJob(jobSlug: string): Promise<number>
 export async function deleteTrackedLink(
   token: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const id = token.trim();
+  const id = canonicalTrackedLinkToken(token);
   if (!id) return { ok: false, error: 'Invalid token' };
 
   const pool = await ensureSchema();
@@ -412,7 +472,7 @@ export async function deleteTrackedLink(
 export async function dismissTrackedLinkView(
   token: string,
 ): Promise<{ ok: true; link: TrackedLinkRecord } | { ok: false; error: string }> {
-  const id = token.trim();
+  const id = canonicalTrackedLinkToken(token);
   if (!id) return { ok: false, error: 'Invalid token' };
 
   const pool = await ensureSchema();

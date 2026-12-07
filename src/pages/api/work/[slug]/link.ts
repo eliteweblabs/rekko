@@ -69,6 +69,8 @@ export async function POST(context: APIContext): Promise<Response> {
     ? (channelRaw as TrackedLinkChannel)
     : 'share';
 
+  const refresh = body.refresh === true || body.refresh === 'true';
+
   const created = await createTrackedProjectLink({
     jobSlug: slug,
     contactUid,
@@ -76,11 +78,18 @@ export async function POST(context: APIContext): Promise<Response> {
     channel,
     sentBy: userId,
     request: context.request,
+    refresh: refresh && channel === 'share',
   });
 
   if (!created.ok) return jsonResponse({ ok: false, error: created.error }, 400);
   const qr_data_url = await qrCodeDataUrl(created.url, 200);
-  return jsonResponse({ ok: true, link: created.link, url: created.url, qr_data_url });
+  return jsonResponse({
+    ok: true,
+    link: created.link,
+    url: created.url,
+    qr_data_url,
+    reused: created.reused === true,
+  });
 }
 
 export async function PATCH(context: APIContext): Promise<Response> {
