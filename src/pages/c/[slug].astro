@@ -123,6 +123,7 @@ if (contact && hasFeature('billing') && isCraterConfigured()) {
 }
 
 const portalBillingView = buildPortalBillingView(billing, clientPayments?.payments);
+const billingOutstandingCount = portalBillingView?.outstandingGroups.length ?? 0;
 
 const money = (n: number) => `$${Number(n).toFixed(2)}`;
 const fmtDate = (s: string | null | undefined) => {
@@ -559,15 +560,35 @@ const submitEndpoint = `/api/c/${encodeURIComponent(uid)}/submit`;
 
           {showTabs && (
             <div class="tabbar" role="tablist">
-              {tabs.map((t) => (
-                <button
-                  class={`tab brand-btn ${t.id === initialTab ? 'brand-btn-solid active' : 'brand-btn-glass'}`}
-                  data-tab-btn={t.id}
-                  type="button"
-                >
-                  {t.label}
-                </button>
-              ))}
+              {tabs.map((t) => {
+                const billingBadge =
+                  t.id === 'billing' && billingOutstandingCount > 0
+                    ? billingOutstandingCount > 99
+                      ? '99+'
+                      : String(billingOutstandingCount)
+                    : '';
+                return (
+                  <button
+                    class={`tab brand-btn ${t.id === initialTab ? 'brand-btn-solid active' : 'brand-btn-glass'}`}
+                    data-tab-btn={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={t.id === initialTab ? 'true' : 'false'}
+                    aria-label={
+                      billingBadge
+                        ? `Billing, ${billingOutstandingCount} unpaid invoice${billingOutstandingCount === 1 ? '' : 's'}`
+                        : undefined
+                    }
+                  >
+                    {t.label}
+                    {billingBadge ? (
+                      <span class="portal-tab-badge count-badge count-badge--xs" aria-hidden="true">
+                        {billingBadge}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -1247,6 +1268,7 @@ const submitEndpoint = `/api/c/${encodeURIComponent(uid)}/submit`;
         border-radius: 14px; margin-bottom: 22px;
       }
       .tabbar .tab.brand-btn {
+        position: relative;
         flex: 1;
         height: auto;
         padding: 10px 8px;
@@ -1254,6 +1276,25 @@ const submitEndpoint = `/api/c/${encodeURIComponent(uid)}/submit`;
         box-shadow: none;
         font-size: 14px;
         font-weight: 600;
+      }
+      .tabbar .tab .portal-tab-badge {
+        position: absolute;
+        top: 3px;
+        right: 6px;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        z-index: 1;
+      }
+      .tabbar .tab.active .portal-tab-badge {
+        box-shadow: 0 0 0 1.5px var(--site-canvas, #fff);
       }
 
       .panel { display: none; }
