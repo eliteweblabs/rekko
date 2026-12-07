@@ -3118,7 +3118,9 @@ function mountWorkClientPicker(parent, initial, onChange, opts = {}) {
 
     const displayParts =
       selected?.authorDisplay || contactAuthorDisplayParts(selected);
-    const displayLabel = contactAuthorDisplayLabel(displayParts) || selected?.name || '';
+    const cachedLabel = resolveContactAuthorName(selected?.uid).trim();
+    const displayLabel =
+      contactAuthorDisplayLabel(displayParts) || selected?.name || cachedLabel || '';
     const name = displayLabel || 'No contact';
     clientNameEl.innerHTML = contactAuthorDisplayHtml(displayParts) || escHtml(name);
 
@@ -4726,7 +4728,7 @@ function mountWorkShareLogSection(container, logEl, links, slug, opts = {}) {
   section.appendChild(title);
   section.appendChild(logEl);
 
-  renderWorkShareSendLog(logEl, links, { jobSlug, actions: opts?.actions });
+  renderWorkShareSendLog(logEl, links, { jobSlug: slug, actions: opts?.actions });
   container.appendChild(section);
   const hasActions = Array.isArray(opts?.actions) && opts.actions.length;
   section.hidden = !hasActions;
