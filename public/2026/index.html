@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>2026 — re&gt;I&lt;o studio</title>
+  <meta name="description" content="Ten new clients re>I<o studio brought online in 2026." />
+  <style>
+    :root {
+      --ink: #fff;
+      --muted: rgba(255, 255, 255, 0.72);
+      --track: rgba(255, 255, 255, 0.28);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #111; }
+    body {
+      font-family: "Space Grotesk", "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+    .stage {
+      position: relative;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
+    }
+    .slide {
+      position: absolute;
+      inset: 0;
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding:
+        calc(env(safe-area-inset-top) + 2.6rem)
+        calc(env(safe-area-inset-right) + 1.35rem)
+        calc(env(safe-area-inset-bottom) + 1.6rem)
+        calc(env(safe-area-inset-left) + 1.35rem);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+    .slide.on { opacity: 1; pointer-events: auto; z-index: 1; }
+    .slide[data-ink="dark"] { --ink: #141414; --muted: rgba(20, 20, 20, 0.62); --track: rgba(20, 20, 20, 0.22); }
+    .kicker {
+      margin: 0 0 0.85rem;
+      font-size: 0.78rem;
+      font-weight: 650;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    h1 {
+      margin: 0;
+      max-width: 16ch;
+      font-size: clamp(3.4rem, 13vw, 8.5rem);
+      font-weight: 700;
+      letter-spacing: -0.045em;
+      line-height: 0.88;
+    }
+    .person {
+      margin: 1.1rem 0 0;
+      font-size: clamp(1.15rem, 2.4vw, 1.55rem);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .line {
+      margin: 0.35rem 0 0;
+      max-width: 28rem;
+      font-size: 1.05rem;
+      line-height: 1.35;
+      color: var(--muted);
+    }
+    .link {
+      align-self: flex-start;
+      margin-top: 1.35rem;
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 0.95rem;
+      font-weight: 650;
+      border-bottom: 1px solid currentColor;
+      padding-bottom: 0.08rem;
+    }
+    .bars {
+      position: absolute;
+      z-index: 2;
+      left: calc(env(safe-area-inset-left) + 0.85rem);
+      right: calc(env(safe-area-inset-right) + 0.85rem);
+      top: calc(env(safe-area-inset-top) + 0.65rem);
+      display: flex;
+      gap: 0.28rem;
+      pointer-events: none;
+    }
+    .bar {
+      flex: 1;
+      height: 3px;
+      border-radius: 99px;
+      background: var(--track);
+      overflow: hidden;
+    }
+    .bar > span {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: var(--ink);
+      border-radius: inherit;
+    }
+    .bar.done > span { width: 100%; }
+    .bar.now > span { width: 100%; }
+    .slide a, .slide .replay { position: relative; z-index: 2; }
+    .replay {
+      margin-top: 1.5rem;
+      align-self: flex-start;
+      border: 0;
+      border-radius: 999px;
+      padding: 0.7rem 1.15rem;
+      font: inherit;
+      font-weight: 700;
+      background: #fff;
+      color: #111;
+      cursor: pointer;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .slide { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <div class="bars" id="bars" aria-hidden="true"></div>
+
+    <section class="slide on" style="background: linear-gradient(145deg, #f472b6 0%, #c026d3 52%, #6366f1 100%)">
+      <p class="kicker">re&gt;I&lt;o studio</p>
+      <h1>2026</h1>
+      <p class="person">Ten new clients.</p>
+      <p class="line">Tap the right side, or scroll, to move through the year.</p>
+    </section>
+
+    <section class="slide" style="background: linear-gradient(160deg, #7c2d12 0%, #c2410c 55%, #fdba74 100%)">
+      <p class="kicker">01</p>
+      <h1>Rothco Built</h1>
+      <p class="person">Scott Rothwell</p>
+      <p class="line">General contracting and federal construction.</p>
+      <a class="link" href="https://rothcollc.com">rothcollc.com</a>
+    </section>
+
+    <section class="slide" data-ink="dark" style="background: linear-gradient(165deg, #fde047 0%, #facc15 45%, #f59e0b 100%)">
+      <p class="kicker">02</p>
+      <h1>Pat the Plumber</h1>
+      <p class="person">Licensed in Massachusetts</p>
+      <p class="line">Emergency plumbing across Essex County and Boston.</p>
+      <a class="link" href="https://pat-the-plumber.com">pat-the-plumber.com</a>
+    </section>
+
+    <section class="slide" style="background: linear-gradient(155deg, #14532d 0%, #166534 40%, #84cc16 100%)">
+      <p class="kicker">03</p>
+      <h1>PDX Paws</h1>
+      <p class="person">Dusan</p>
+      <p class="line">Grooming, sitting, and pack life in Portland.</p>
+      <a class="link" href="https://pdx-paws.com">pdx-paws.com</a>
+    </section>
+
+    <section class="slide" data-ink="dark" style="background: linear-gradient(160deg, #ecfeff 0%, #99f6e4 48%, #5eead4 100%)">
+      <p class="kicker">04</p>
+      <h1>Paws Calls</h1>
+      <p class="person">Dr. Kara Ryczek</p>
+      <p class="line">At-home veterinary care in Western Massachusetts and Connecticut.</p>
+      <a class="link" href="https://drpawscalls.com">drpawscalls.com</a>
+    </section>
+
+    <section class="slide" data-ink="dark" style="background: linear-gradient(165deg, #fff 0%, #f5f0e8 50%, #e7d7c1 100%)">
+      <p class="kicker">05</p>
+      <h1>Felicia Tracy</h1>
+      <p class="person">Lux Cleaning</p>
+      <p class="line">Owner-led house cleaning in Central Massachusetts.</p>
+      <a class="link" href="https://lux.cleaning">lux.cleaning</a>
+    </section>
+
+    <section class="slide" style="background: linear-gradient(155deg, #1e1b4b 0%, #3730a3 48%, #818cf8 100%)">
+      <p class="kicker">06</p>
+      <h1>Stratus Hub</h1>
+      <p class="person">Anthony Vello</p>
+      <p class="line">Salesforce and inbound marketing.</p>
+      <a class="link" href="https://www.stratushub.com">stratushub.com</a>
+    </section>
+
+    <section class="slide" style="background: linear-gradient(160deg, #4c0519 0%, #9f1239 52%, #fb7185 100%)">
+      <p class="kicker">07</p>
+      <h1>Barry Levine</h1>
+      <p class="person">The Law Office of Barry Levine</p>
+      <p class="line">Beverly, Massachusetts.</p>
+      <a class="link" href="https://levineslaw.com">levineslaw.com</a>
+    </section>
+
+    <section class="slide" style="background: linear-gradient(155deg, #7f1d1d 0%, #dc2626 50%, #fdba74 100%)">
+      <p class="kicker">08</p>
+      <h1>CAPCo Fire</h1>
+      <p class="person">Fire protection</p>
+      <a class="link" href="https://capcofire.com">capcofire.com</a>
+    </section>
+
+    <section class="slide" data-ink="dark" style="background: linear-gradient(165deg, #e7e5e4 0%, #d6d3d1 45%, #a8a29e 100%)">
+      <p class="kicker">09</p>
+      <h1>The Solid Builder</h1>
+      <p class="person">Reggie</p>
+      <p class="line">Construction in Peabody, Massachusetts.</p>
+      <a class="link" href="https://thesolidbuilder.com">thesolidbuilder.com</a>
+    </section>
+
+    <section class="slide" style="background: linear-gradient(160deg, #18181b 0%, #27272a 40%, #a16207 100%)">
+      <p class="kicker">10</p>
+      <h1>WooCar</h1>
+      <p class="person">Worcester, Massachusetts</p>
+      <p class="line">Premium private car service.</p>
+    </section>
+
+    <section class="slide" style="background: linear-gradient(145deg, #111 0%, #171717 55%, #3a3a3a 100%)">
+      <p class="kicker">re&gt;I&lt;o studio</p>
+      <h1>That’s the year.</h1>
+      <p class="person">Ten businesses. One studio.</p>
+      <a class="link" href="https://rekko.studio">rekko.studio</a>
+      <button type="button" class="replay" id="replay">Play again</button>
+    </section>
+  </div>
+  <script>
+    (function () {
+      var stage = document.getElementById('stage');
+      var slides = Array.prototype.slice.call(stage.querySelectorAll('.slide'));
+      var bars = document.getElementById('bars');
+      var index = 0;
+      var lockUntil = 0;
+
+      slides.forEach(function () {
+        var bar = document.createElement('div');
+        bar.className = 'bar';
+        bar.appendChild(document.createElement('span'));
+        bars.appendChild(bar);
+      });
+      var barEls = Array.prototype.slice.call(bars.children);
+
+      function paint() {
+        slides.forEach(function (slide, i) {
+          var on = i === index;
+          slide.classList.toggle('on', on);
+          slide.setAttribute('aria-hidden', on ? 'false' : 'true');
+        });
+        var ink = slides[index].getAttribute('data-ink') === 'dark' ? '#141414' : '#fff';
+        var track = slides[index].getAttribute('data-ink') === 'dark' ? 'rgba(20,20,20,0.22)' : 'rgba(255,255,255,0.28)';
+        barEls.forEach(function (bar, i) {
+          bar.classList.toggle('done', i < index);
+          bar.classList.toggle('now', i === index);
+          bar.style.background = track;
+          bar.firstElementChild.style.background = ink;
+        });
+      }
+
+      function go(delta) {
+        var next = index + delta;
+        if (next < 0 || next >= slides.length) return;
+        index = next;
+        paint();
+      }
+
+      var swiped = false;
+      stage.addEventListener('click', function (e) {
+        if (swiped) {
+          swiped = false;
+          return;
+        }
+        if (e.target.closest('a, button')) return;
+        var rect = stage.getBoundingClientRect();
+        go(e.clientX - rect.left < rect.width * 0.28 ? -1 : 1);
+      });
+      document.getElementById('replay').addEventListener('click', function (e) {
+        e.stopPropagation();
+        index = 0;
+        paint();
+      });
+
+      stage.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        var now = Date.now();
+        if (now < lockUntil) return;
+        if (Math.abs(e.deltaY) < 16 && Math.abs(e.deltaX) < 16) return;
+        lockUntil = now + 520;
+        go((e.deltaY + e.deltaX) > 0 ? 1 : -1);
+      }, { passive: false });
+
+      var touchX = null;
+      stage.addEventListener('touchstart', function (e) {
+        touchX = e.changedTouches[0].clientX;
+      }, { passive: true });
+      stage.addEventListener('touchend', function (e) {
+        if (touchX == null) return;
+        var dx = e.changedTouches[0].clientX - touchX;
+        touchX = null;
+        if (Math.abs(dx) < 48) return;
+        swiped = true;
+        setTimeout(function () { swiped = false; }, 500);
+        go(dx < 0 ? 1 : -1);
+      }, { passive: true });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') go(1);
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') go(-1);
+      });
+
+      paint();
+    })();
+  </script>
+</body>
+</html>

@@ -375,6 +375,7 @@ const appHandler = async (
       normalizedPath !== "/nfc" &&
       normalizedPath !== "/contact.vcf" &&
       normalizedPath !== "/dealer-map" &&
+      !normalizedPath.startsWith("/2026") &&
       normalizedPath !== "/test" &&
       normalizedPath !== "/rate-your-experience";
     if (isMarketingLike && !isLevinesLawContentPath(normalizedPath)) {
