@@ -11,8 +11,9 @@
  * PWA refresh channel also follows pwa-refresh-debug rules (standalone PWA by default).
  *
  * Console: window.__reaveDebugLog.copyAll() | .exportAll() | .get('pwa-refresh').entries()
+ * Arm capture: window.__reaveDebugLog.arm() | ?debugLog=1 | localStorage reave:debug-log=1
  *
- * Footer DBG arms capture and shows a selectable on-page trace strip + console echo
+ * Armed mode shows a selectable on-page trace strip + console echo
  * (for copying after a main-thread freeze — arm *before* reproducing).
  */
 
@@ -21,7 +22,7 @@ const LS_FORCE_SESSION = 'reave:debug-log-force';
 const LS_DRAWER_SESSION = 'reave:debug-drawer-active';
 /** Panel expanded (non-modal dock); capture can run while this is closed. */
 const LS_DRAWER_OPEN = 'reave:debug-drawer-open';
-/** User turned off footer capture via DBG — default is on until this is set. */
+/** User turned off capture after arming (persists across reloads until re-armed). */
 const LS_CAPTURE_OFF = 'reave:debug-capture-off';
 const LS_PERSIST_KEY = 'reave:debug-log-buffer';
 const MAX_MEMORY = 400;
@@ -204,10 +205,6 @@ function formatConsoleLine(entry) {
     parts.push(JSON.stringify(entry.detail));
   }
   return parts.join(' ');
-}
-
-function hudMountEl() {
-  return document.getElementById('reave-debug-log-hud-mount') || document.getElementById('reave-trace-hud-mount');
 }
 
 export class ReaveDebugLog {
@@ -403,16 +400,6 @@ function persistCaptureOffPreference(off) {
     else localStorage.removeItem(LS_CAPTURE_OFF);
   } catch {
     /* ignore */
-  }
-}
-
-function shouldDefaultDebugCaptureOnBoot() {
-  if (!hudMountEl()) return false;
-  if (globalDisabled()) return false;
-  try {
-    return localStorage.getItem(LS_CAPTURE_OFF) !== '1';
-  } catch {
-    return true;
   }
 }
 
@@ -799,7 +786,7 @@ export function toggleDebugPanelExpanded() {
   setDebugPanelExpanded(!isDebugPanelExpanded());
 }
 
-/** Footer DBG toggles breadcrumb bar + capture on/off. */
+/** @deprecated footer DBG control removed — use toggleDebugModeArmed */
 export function onFooterDebugBtnClick() {
   toggleDebugModeArmed();
 }
@@ -833,41 +820,30 @@ function ensureHudShell() {
   if (document.getElementById('reave-debug-log-hud')) {
     return document.getElementById('reave-debug-log-hud');
   }
+  // Footer DBG control removed — only a floating control when debug is explicitly on.
+  if (!shouldShowDebugHud()) return null;
 
-  const mount = hudMountEl();
-  const inFooter = Boolean(mount);
-  if (!inFooter && !shouldShowDebugHud()) return null;
-
-  if (!inFooter) ensureDebugDrawer();
+  ensureDebugDrawer();
 
   const hud = document.createElement('div');
   hud.id = 'reave-debug-log-hud';
-  if (inFooter) {
-    hud.className = 'reave-debug-log-hud-in-footer';
-  } else {
-    hud.style.cssText = 'position:fixed;left:0.65rem;bottom:0.65rem;z-index:99997;';
-  }
+  hud.style.cssText = 'position:fixed;left:0.65rem;bottom:0.65rem;z-index:99997;';
 
   const hit = document.createElement('div');
-  hit.className = inFooter ? 'reave-debug-log-hud-hit' : '';
-  if (!inFooter) hit.style.cssText = 'position:relative;display:inline-flex;';
+  hit.style.cssText = 'position:relative;display:inline-flex;';
 
   const panel = document.createElement('div');
   panel.id = 'reave-debug-log-hud-flyout';
   panel.setAttribute('aria-hidden', 'true');
-  if (inFooter) {
-    panel.hidden = true;
-  } else {
-    panel.style.cssText =
-      'position:absolute;left:0;bottom:calc(100% + 0.35rem);width:min(26rem,calc(100vw - 1.3rem));max-height:42vh;overflow:auto;padding:0.45rem 0.55rem;border-radius:8px;' +
-      'background:rgba(15,23,42,0.96);color:#e2e8f0;font:500 0.68rem/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;' +
-      'border:1px solid rgba(148,163,184,0.35);box-shadow:0 8px 24px rgba(0,0,0,0.35);' +
-      'opacity:0;visibility:hidden;transform:translateY(4px);transition:opacity 0.15s ease,visibility 0.15s ease,transform 0.15s ease;pointer-events:none;';
-  }
+  panel.style.cssText =
+    'position:absolute;left:0;bottom:calc(100% + 0.35rem);width:min(26rem,calc(100vw - 1.3rem));max-height:42vh;overflow:auto;padding:0.45rem 0.55rem;border-radius:8px;' +
+    'background:rgba(15,23,42,0.96);color:#e2e8f0;font:500 0.68rem/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;' +
+    'border:1px solid rgba(148,163,184,0.35);box-shadow:0 8px 24px rgba(0,0,0,0.35);' +
+    'opacity:0;visibility:hidden;transform:translateY(4px);transition:opacity 0.15s ease,visibility 0.15s ease,transform 0.15s ease;pointer-events:none;';
 
   const title = document.createElement('div');
   title.textContent = 'debug · trace log';
-  if (!inFooter) title.style.cssText = 'font-weight:700;margin-bottom:0.25rem;color:#93c5fd;';
+  title.style.cssText = 'font-weight:700;margin-bottom:0.25rem;color:#93c5fd;';
   panel.appendChild(title);
 
   const flyoutBody = document.createElement('div');
@@ -876,51 +852,39 @@ function ensureHudShell() {
 
   const btn = document.createElement('button');
   btn.type = 'button';
-  if (inFooter) {
-    btn.title = 'Toggle debug breadcrumbs bar + console (tap before reproducing a freeze)';
-    btn.className = 'footer-nav-btn reave-debug-log-hud-btn';
-  } else {
-    btn.title = 'Debug/trace log — hover to expand; double-click to copy';
-    btn.style.cssText =
-      'display:flex;align-items:center;justify-content:center;width:2.25rem;height:2.25rem;padding:0;border-radius:999px;' +
-      'border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.88);color:#a5b4fc;cursor:pointer;' +
-      'box-shadow:0 4px 14px rgba(0,0,0,0.28);font:700 0.62rem/1 ui-monospace,monospace;';
-  }
+  btn.title = 'Debug/trace log — hover to expand; double-click to copy';
+  btn.style.cssText =
+    'display:flex;align-items:center;justify-content:center;width:2.25rem;height:2.25rem;padding:0;border-radius:999px;' +
+    'border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.88);color:#a5b4fc;cursor:pointer;' +
+    'box-shadow:0 4px 14px rgba(0,0,0,0.28);font:700 0.62rem/1 ui-monospace,monospace;';
   btn.setAttribute('aria-label', 'Debug log');
   btn.setAttribute('aria-expanded', 'false');
-  btn.textContent = inFooter ? 'DBG' : '⌁';
+  btn.textContent = '⌁';
   debugDrawerToggleBtn = btn;
 
-  if (inFooter) {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      onFooterDebugBtnClick();
-    });
-  } else {
-    const showPanel = () => {
-      panel.style.opacity = '1';
-      panel.style.visibility = 'visible';
-      panel.style.transform = 'translateY(0)';
-      panel.style.pointerEvents = 'auto';
-      panel.setAttribute('aria-hidden', 'false');
-      btn.setAttribute('aria-expanded', 'true');
-    };
-    const hidePanel = () => {
-      panel.style.opacity = '0';
-      panel.style.visibility = 'hidden';
-      panel.style.transform = 'translateY(4px)';
-      panel.style.pointerEvents = 'none';
-      panel.setAttribute('aria-hidden', 'true');
-      btn.setAttribute('aria-expanded', 'false');
-    };
-    hit.addEventListener('mouseenter', showPanel);
-    hit.addEventListener('mouseleave', hidePanel);
-    hit.addEventListener('focusin', showPanel);
-    hit.addEventListener('focusout', (e) => {
-      if (!hit.contains(e.relatedTarget)) hidePanel();
-    });
-    btn.addEventListener('click', () => onFooterDebugBtnClick());
-  }
+  const showPanel = () => {
+    panel.style.opacity = '1';
+    panel.style.visibility = 'visible';
+    panel.style.transform = 'translateY(0)';
+    panel.style.pointerEvents = 'auto';
+    panel.setAttribute('aria-hidden', 'false');
+    btn.setAttribute('aria-expanded', 'true');
+  };
+  const hidePanel = () => {
+    panel.style.opacity = '0';
+    panel.style.visibility = 'hidden';
+    panel.style.transform = 'translateY(4px)';
+    panel.style.pointerEvents = 'none';
+    panel.setAttribute('aria-hidden', 'true');
+    btn.setAttribute('aria-expanded', 'false');
+  };
+  hit.addEventListener('mouseenter', showPanel);
+  hit.addEventListener('mouseleave', hidePanel);
+  hit.addEventListener('focusin', showPanel);
+  hit.addEventListener('focusout', (e) => {
+    if (!hit.contains(e.relatedTarget)) hidePanel();
+  });
+  btn.addEventListener('click', () => onFooterDebugBtnClick());
 
   btn.addEventListener('dblclick', async (e) => {
     e.preventDefault();
@@ -928,10 +892,10 @@ function ensureHudShell() {
     btn.title = ok ? 'Copied debug log to clipboard' : 'Copy failed — see console';
   });
 
-  if (!inFooter) hit.appendChild(panel);
+  hit.appendChild(panel);
   hit.appendChild(btn);
   hud.appendChild(hit);
-  (mount || document.body)?.appendChild(hud);
+  document.body?.appendChild(hud);
   hudReady = true;
   restoreDebugModeFromSession();
   return hud;
@@ -1034,19 +998,16 @@ export function clearPersistedDebugLog() {
   }
 }
 
-function bootFooterDebugHud() {
-  if (!hudMountEl()) return;
-  ensureHudShell();
-  if (shouldDefaultDebugCaptureOnBoot() && !isDebugModeArmed()) {
-    setDebugModeArmed(true);
-  }
+function bootDebugLogSession() {
+  // Keep an already-armed session across reloads; do not mount a footer control.
+  restoreDebugModeFromSession();
 }
 
 if (typeof window !== 'undefined') {
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', bootFooterDebugHud, { once: true });
+    document.addEventListener('DOMContentLoaded', bootDebugLogSession, { once: true });
   } else {
-    bootFooterDebugHud();
+    bootDebugLogSession();
   }
 
   window.__reaveDebugLog = {

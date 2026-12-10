@@ -127,7 +127,7 @@ import {
   setToggleSwitch,
   bindConfirmDeleteButton,
   iosIcon,
-} from './admin-ui.js?v=20260904a';
+} from './admin-ui.js?v=20260908a';
 import { createPaneHeader } from './pane-header.js?v=20260821c';
 import { installPwaExternalLinkGuard, installPwaNavGuard } from './push-client.js?v=20260930b';
 import {
@@ -15536,7 +15536,7 @@ function buildEmailDetailHeaderIcons(ev) {
     return icons;
   }
 
-  // Match chat sessions: fold Reply / Share / Archive / Delete into ⋯.
+  // Match chat sessions: fold Reply / Forward / Share / Archive / Delete into ⋯.
   // Lab + Agent / Project stay as beforeIcons on the pane header.
   return [
     createOverflowMenuBtn({
@@ -15548,6 +15548,11 @@ function buildEmailDetailHeaderIcons(ev) {
             label: 'Reply',
             iconKey: 'reply',
             action: () => void startReplyEmail(ev, 'reply'),
+          },
+          {
+            label: 'Forward',
+            iconKey: 'forward',
+            action: () => void startForwardEmail(ev),
           },
         ];
         if (ev.unsubscribe?.available) {
@@ -19840,6 +19845,12 @@ function buildReplySubjectClient(subject) {
   return `Re: ${s || '(no subject)'}`;
 }
 
+function buildForwardSubjectClient(subject) {
+  const s = String(subject || '').trim();
+  if (/^(?:fwd|fw):\s/i.test(s)) return s;
+  return `Fwd: ${s || '(no subject)'}`;
+}
+
 function buildReplyQuoteClient(ev) {
   const body = String(ev.bodyText || ev.bodySnippet || '').trim();
   if (!body) return '';
@@ -19856,6 +19867,48 @@ function buildReplyQuoteSent(ev) {
   const from = defaultEmailComposeFrom() || 'you';
   const quoted = body.split('\n').map((line) => `> ${line}`).join('\n');
   return `\n\n---\nOn ${when}, ${from} wrote:\n${quoted}`;
+}
+
+function buildForwardBodyClient(ev) {
+  const body = String(ev.bodyText || ev.bodySnippet || '').trim();
+  const when = new Date(ev.receivedAt || Date.now()).toLocaleString();
+  const from = ev.from || 'sender';
+  const subject = String(ev.subject || '(no subject)').trim() || '(no subject)';
+  const lines = [
+    '',
+    '',
+    '---------- Forwarded message ----------',
+    `From: ${from}`,
+    `Date: ${when}`,
+    `Subject: ${subject}`,
+    '',
+  ];
+  if (body) lines.push(body);
+  return lines.join('\n');
+}
+
+function buildForwardBodySent(ev) {
+  const body = String(ev.bodyText || '').trim();
+  const when = new Date(ev.sentAt || Date.now()).toLocaleString();
+  const from = defaultEmailComposeFrom() || 'you';
+  const subject = String(ev.subject || '(no subject)').trim() || '(no subject)';
+  const to = String(ev.toEmail || '').trim();
+  const lines = [
+    '',
+    '',
+    '---------- Forwarded message ----------',
+    `From: ${from}`,
+    ...(to ? [`To: ${to}`] : []),
+    `Date: ${when}`,
+    `Subject: ${subject}`,
+    '',
+  ];
+  if (body) lines.push(body);
+  return lines.join('\n');
+}
+
+function emailComposeIsForward(mode = emailState.replyMode) {
+  return mode === 'forward';
 }
 
 function sentRecipientChips(toEmail) {
@@ -20258,6 +20311,7 @@ let emailDraftSaveInFlight = null;
 
 function emailDraftPayload() {
   const { to, cc, from, subject, body } = emailState.compose;
+  const forward = emailComposeIsForward();
   return {
     to: (Array.isArray(to) ? to : []).map(normalizeEmailRecipient).filter(Boolean),
     cc: (Array.isArray(cc) ? cc : []).map(normalizeEmailRecipient).filter(Boolean),
@@ -20265,8 +20319,9 @@ function emailDraftPayload() {
     subject: String(subject || '').trim(),
     body: String(body || ''),
     images: normalizeEmailComposeImages(emailState.compose.images),
-    inReplyToEmailId: emailState.replyToSentId ? null : emailState.replyToId || null,
-    inReplyToOutboundEmailId: emailState.replyToSentId || null,
+    // Forward is a new outbound message — never thread or mark the source handled.
+    inReplyToEmailId: forward || emailState.replyToSentId ? null : emailState.replyToId || null,
+    inReplyToOutboundEmailId: forward ? null : emailState.replyToSentId || null,
     useBrandedTemplate: composeUseBrandedTemplate(emailState.compose.useBrandedTemplate),
   };
 }
@@ -20633,6 +20688,76 @@ async function startReplyEmail(ev, mode = 'reply') {
   });
 }
 
+async function startForwardEmail(ev) {
+  if (!ev?.id) return;
+  if (emailState.composing) await saveActiveEmailDraft(true);
+  emailState.activeId = ev.id;
+  emailState.composing = true;
+  emailState.replyToId = ev.id;
+  emailState.replyToSentId = null;
+  emailState.replyMode = 'forward';
+  emailState.replySourceFull = null;
+  emailState.activeDraftId = null;
+  emailState.activeScheduledId = null;
+  emailState.scheduledAt = null;
+  emailState.sending = false;
+  emailState.compose = emptyEmailCompose();
+  getEmailPanel()?.classList.add('em-pane-active');
+  if (MAP?.type === 'email') syncAdminTabUrl('email', { emailId: null });
+  renderEmailPanel();
+  syncFooterNav();
+
+  const full = await fetchFullEmailRecord(ev);
+  if (!emailState.composing || emailState.replyToId !== ev.id || !emailComposeIsForward()) return;
+  emailState.replySourceFull = full;
+  if (!String(emailState.compose.subject || '').trim()) {
+    emailState.compose.subject = buildForwardSubjectClient(full.subject);
+  }
+  if (!String(emailState.compose.body || '').trim()) {
+    emailState.compose.body = buildForwardBodyClient(full);
+  }
+  renderEmailPanel();
+  void saveActiveEmailDraft(true);
+  requestAnimationFrame(() => {
+    getEmailPanel()?.querySelector('.em-compose-to-input')?.focus();
+  });
+}
+
+async function startForwardSentEmail(sent) {
+  if (!sent?.id) return;
+  if (emailState.composing) await saveActiveEmailDraft(true);
+  emailState.activeId = sent.id;
+  emailState.composing = true;
+  emailState.replyToId = null;
+  emailState.replyToSentId = sent.id;
+  emailState.replyMode = 'forward';
+  emailState.replySourceFull = null;
+  emailState.activeDraftId = null;
+  emailState.activeScheduledId = null;
+  emailState.scheduledAt = null;
+  emailState.sending = false;
+  emailState.compose = emptyEmailCompose();
+  getEmailPanel()?.classList.add('em-pane-active');
+  if (MAP?.type === 'email') syncAdminTabUrl('email', { emailId: null });
+  renderEmailPanel();
+  syncFooterNav();
+
+  const full = await fetchFullSentRecord(sent);
+  if (!emailState.composing || emailState.replyToSentId !== sent.id || !emailComposeIsForward()) return;
+  emailState.replySourceFull = full;
+  if (!String(emailState.compose.subject || '').trim()) {
+    emailState.compose.subject = buildForwardSubjectClient(full.subject);
+  }
+  if (!String(emailState.compose.body || '').trim()) {
+    emailState.compose.body = buildForwardBodySent(full);
+  }
+  renderEmailPanel();
+  void saveActiveEmailDraft(true);
+  requestAnimationFrame(() => {
+    getEmailPanel()?.querySelector('.em-compose-to-input')?.focus();
+  });
+}
+
 function cloneEmailCompose(compose) {
   return {
     to: (Array.isArray(compose?.to) ? compose.to : []).map(normalizeEmailRecipient).filter(Boolean),
@@ -20705,10 +20830,12 @@ function emailSendPayloadFromSnapshot(snap) {
   payload.ccRecipients = ccRecipients;
   const from = normalizeEmailComposeFrom(snap.compose.from);
   if (from) payload.from = from;
-  if (snap.replyToSentId && snap.replyToSentId !== 'null' && snap.replyToSentId !== 'undefined') {
-    payload.inReplyToOutboundEmailId = snap.replyToSentId;
-  } else if (snap.replyToId && snap.replyToId !== 'null' && snap.replyToId !== 'undefined') {
-    payload.inReplyToEmailId = snap.replyToId;
+  if (!emailComposeIsForward(snap.replyMode)) {
+    if (snap.replyToSentId && snap.replyToSentId !== 'null' && snap.replyToSentId !== 'undefined') {
+      payload.inReplyToOutboundEmailId = snap.replyToSentId;
+    } else if (snap.replyToId && snap.replyToId !== 'null' && snap.replyToId !== 'undefined') {
+      payload.inReplyToEmailId = snap.replyToId;
+    }
   }
   if (snap.scheduledAt) payload.scheduledAt = snap.scheduledAt;
   payload.useBrandedTemplate = composeUseBrandedTemplate(snap.compose.useBrandedTemplate);
@@ -20842,8 +20969,8 @@ async function commitQueuedEmailSend(snap) {
           body: snap.compose.body,
           images: snap.compose.images,
           useBrandedTemplate: composeUseBrandedTemplate(snap.compose.useBrandedTemplate),
-          inReplyToEmailId: snap.replyToSentId ? null : snap.replyToId,
-          inReplyToOutboundEmailId: snap.replyToSentId || null,
+          inReplyToEmailId: emailComposeIsForward(snap.replyMode) || snap.replyToSentId ? null : snap.replyToId,
+          inReplyToOutboundEmailId: emailComposeIsForward(snap.replyMode) ? null : snap.replyToSentId || null,
         }),
       });
       const saveData = await readAdminJson(saveRes, 'Scheduled email');
@@ -20875,8 +21002,8 @@ async function commitQueuedEmailSend(snap) {
           body: snap.compose.body,
           images: snap.compose.images,
           useBrandedTemplate: composeUseBrandedTemplate(snap.compose.useBrandedTemplate),
-          inReplyToEmailId: snap.replyToSentId ? null : snap.replyToId,
-          inReplyToOutboundEmailId: snap.replyToSentId || null,
+          inReplyToEmailId: emailComposeIsForward(snap.replyMode) || snap.replyToSentId ? null : snap.replyToId,
+          inReplyToOutboundEmailId: emailComposeIsForward(snap.replyMode) ? null : snap.replyToSentId || null,
           scheduledAt: snap.scheduledAt,
         }),
       });
@@ -21171,11 +21298,13 @@ async function writeEmailComposeWithAgent(btn) {
 function renderEmailComposePane(pane) {
   const composeTitle = emailState.activeDraftId
     ? 'Continue writing email'
-    : emailState.replyToId || emailState.replyToSentId
-      ? emailState.replyMode === 'reply-all'
-        ? 'Reply all'
-        : 'Reply'
-      : 'New message';
+    : emailComposeIsForward()
+      ? 'Forward'
+      : emailState.replyToId || emailState.replyToSentId
+        ? emailState.replyMode === 'reply-all'
+          ? 'Reply all'
+          : 'Reply'
+        : 'New message';
   const composeHeaderIcons = [];
   if (emailState.activeDraftId) {
     composeHeaderIcons.push(
@@ -21225,6 +21354,7 @@ function renderEmailComposePane(pane) {
   if (
     emailState.replyToId &&
     !emailState.replyToSentId &&
+    !emailComposeIsForward() &&
     emailState.replySourceFull &&
     emailHasReplyAllTargets(emailState.replySourceFull)
   ) {
@@ -21388,13 +21518,15 @@ function renderEmailComposePane(pane) {
 
   const hint = document.createElement('p');
   hint.className = 'em-compose-hint';
-  hint.innerHTML = emailState.replyToSentId
-    ? 'Follow-up is sent in the same thread when the prior send has a Resend Message-ID. The quoted text below is from your last message.'
-    : emailState.replyToId
-      ? emailState.replyMode === 'reply-all'
-        ? 'Reply all includes everyone on the original message except your own addresses. The message is marked handled after send.'
-        : 'Reply is sent in the same thread when the original message ID is available. The message is marked handled after send.'
-      : 'Sent via Resend. From defaults to your outbound address — change only for another verified domain.';
+  hint.innerHTML = emailComposeIsForward()
+    ? 'Forward opens a new message with the original below. Pick recipients — it is not threaded as a reply and does not mark the source handled.'
+    : emailState.replyToSentId
+      ? 'Follow-up is sent in the same thread when the prior send has a Resend Message-ID. The quoted text below is from your last message.'
+      : emailState.replyToId
+        ? emailState.replyMode === 'reply-all'
+          ? 'Reply all includes everyone on the original message except your own addresses. The message is marked handled after send.'
+          : 'Reply is sent in the same thread when the original message ID is available. The message is marked handled after send.'
+        : 'Sent via Resend. From defaults to your outbound address — change only for another verified domain.';
   hint.appendChild(document.createElement('br'));
   const shortHint = document.createElement('span');
   shortHint.className = 'em-compose-shortcode-hint';
@@ -22598,6 +22730,11 @@ function renderEmailPane() {
                 label: 'Reply',
                 iconKey: 'reply',
                 action: () => void startReplySentEmail(sent),
+              },
+              {
+                label: 'Forward',
+                iconKey: 'forward',
+                action: () => void startForwardSentEmail(sent),
               },
               {
                 label: 'Share',
