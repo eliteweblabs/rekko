@@ -102,6 +102,31 @@ const scenarios: Scenario[] = [
     expectNotify: true,
   },
   {
+    id: 'railway-project-deletion-delete',
+    label: 'Railway project deletion — personal DELETE (not RAILWAY_ALERT)',
+    email: {
+      from: 'hello@notify.railway.app',
+      subject: 'Scheduled Project Deletion',
+      text:
+        "Railway project 'Wonder Yoga Beverly' has been queued for deletion.\n" +
+        'Upcoming Project Deletion\n' +
+        'https://railway.app/project/example',
+    },
+    extraRules: [
+      {
+        status: 'DELETE',
+        scope: 'personal',
+        phrases: ['Upcoming Project Deletion'],
+        matchMode: 'any',
+        fields: ['body'],
+        notify: false,
+        enabled: true,
+      },
+    ],
+    expectStatus: 'DELETE',
+    expectNotify: false,
+  },
+  {
     id: 'uptime-down',
     label: 'UptimeRobot DOWN',
     email: {

@@ -312,7 +312,8 @@ export const DEFAULT_RULES: EmailRule[] = [
       'Uh oh. Your deployment',
       'crashed within the production environment',
       'failed to leave the wheelhouse',
-      'railway.app',
+      // Omit bare `railway.app` — it matches every Railway notification (including
+      // project-deletion noise) and blocks personal DELETE rules downstream.
     ],
     matchMode: 'any',
     fields: ['subject', 'body'],
