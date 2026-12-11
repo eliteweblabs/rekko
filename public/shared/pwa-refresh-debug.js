@@ -248,20 +248,43 @@ function patchLocationNavigation() {
   }
 }
 
-/** True when nested list PTR or an inner scroller can absorb vertical overscroll. */
+/** Agent chat (and focus chat) own vertical scroll — never treat as page pull-to-reload. */
+function touchInsideChatMessageViewport(target) {
+  if (!(target instanceof Element)) return false;
+  return Boolean(target.closest('#ch-thread-root, .aui-viewport, .aui-root--focus'));
+}
+
+/**
+ * True when nested list PTR or an inner scroller can absorb vertical overscroll.
+ * A long finger-down swipe inside agent chat used to hit PULL_MIN_DY and reload
+ * the whole PWA even though the gesture was just scrolling message history.
+ */
 function touchInsideActivePullRefresh(target) {
   if (!(target instanceof Element)) return false;
+  if (touchInsideChatMessageViewport(target)) return true;
   if (target.closest('.ios-ptr-host.ios-ptr-active, .ios-ptr-host.ios-ptr-refreshing')) return true;
   const scrollHost = target.closest(
-    '.ch-list, .em-list, .de-list, .home-dashboard-scroll, .profile-panel-scroll, .schedule-panel-scroll, .ios-ptr-host',
+    '.ch-list, .em-list, .de-list, .home-dashboard-scroll, .profile-panel-scroll, .schedule-panel-scroll, .ios-ptr-host, .aui-viewport',
   );
   if (scrollHost instanceof Element && scrollHost.scrollTop > 1) return true;
   return false;
 }
 
+/** Document / window must already be at the top before a hand-refresh pull counts. */
+function documentScrollIsAtTop() {
+  const y =
+    window.scrollY ||
+    document.documentElement?.scrollTop ||
+    document.body?.scrollTop ||
+    0;
+  return y <= 1;
+}
+
 /**
  * Admin uses overscroll-behavior:none on html/body — native document pull-to-refresh
  * often fails ("can't refresh"). In standalone, a deliberate top pull runs reload().
+ * Only when the page is already at the top and the gesture is not inside a nested
+ * scroller (especially agent chat).
  */
 function installStandaloneHandRefreshReload() {
   if (!isStandaloneDisplayMode() || !isAdminSpaPath()) return;
@@ -280,6 +303,7 @@ function installStandaloneHandRefreshReload() {
     'touchstart',
     (e) => {
       if (fired || e.touches.length !== 1) return;
+      if (!documentScrollIsAtTop()) return;
       if (touchInsideActivePullRefresh(e.target)) return;
       startY = e.touches[0].clientY;
       startX = e.touches[0].clientX;
@@ -292,7 +316,7 @@ function installStandaloneHandRefreshReload() {
     'touchmove',
     (e) => {
       if (!tracking || fired || e.touches.length !== 1) return;
-      if (touchInsideActivePullRefresh(e.target)) {
+      if (!documentScrollIsAtTop() || touchInsideActivePullRefresh(e.target)) {
         tracking = false;
         return;
       }
