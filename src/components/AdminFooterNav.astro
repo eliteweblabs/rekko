@@ -101,3 +101,712 @@ function footerBtnHidden(button: PrimaryAdminFooterButton): boolean | undefined 
   </div>
 </nav>
 
+
+<style is:global>
+  .admin-footer-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2000;
+    display: flex;
+    justify-content: center;
+    padding:
+      0 max(0.5rem, env(safe-area-inset-right, 0px))
+      calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + var(--footer-nav-bottom-gap, 0px))
+      max(0.5rem, env(safe-area-inset-left, 0px));
+    background: transparent;
+    pointer-events: none;
+    -webkit-user-select: none;
+    user-select: none;
+    transition:
+      left 0.18s ease,
+      justify-content 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /*
+   * PWA shell already covers the home-indicator band. Extra --safe-bottom
+   * padding here was stacking on that band and floating the knob too high.
+   */
+  html.pwa-standalone .admin-footer-nav {
+    padding-bottom: var(--footer-nav-bottom-gap, 8px);
+  }
+
+  /* Desktop split view: center footer in the main pane, not under the sidebar. */
+  body.admin-split-view .admin-footer-nav {
+    left: var(--sidebar-w);
+  }
+
+  .admin-footer-nav-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    width: auto;
+    max-width: none;
+    pointer-events: auto;
+  }
+
+  @media (max-width: 639px) {
+    .admin-footer-nav.footer-nav-collapsed {
+      justify-content: flex-end;
+      padding-right: calc(max(0.5rem, env(safe-area-inset-right, 0px)) + 0.35rem);
+    }
+
+    .admin-footer-nav.footer-nav-collapsed .admin-footer-nav-pill {
+      gap: 0;
+      overflow: visible;
+    }
+
+    .admin-footer-nav.footer-nav-collapsed .admin-footer-nav-bar {
+      overflow: visible;
+    }
+
+    .admin-footer-nav.footer-nav-collapsed .footer-nav-btn:not(#footer-nav-dashboard),
+    .admin-footer-nav.footer-nav-collapsed #footer-nav-work {
+      width: 0;
+      max-width: 0;
+      opacity: 0;
+      margin: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .admin-footer-nav.footer-nav-collapsed #footer-nav-dashboard {
+      color: #fff;
+      background: transparent;
+    }
+
+    .admin-footer-nav.footer-nav-collapsed #footer-nav-dashboard .footer-nav-badge {
+      z-index: 10;
+    }
+
+    .admin-footer-nav.footer-nav-collapsed .footer-nav-btn.footer-nav-btn--save {
+      width: 0;
+      max-width: 0;
+      padding: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    body.footer-chat-inline-dashboard .admin-footer-nav.footer-nav-collapsed {
+      left: auto;
+      right: calc(max(0.5rem, env(safe-area-inset-right, 0px)) + 0.35rem);
+      width: auto;
+      padding-bottom: calc(var(--ch-compose-gap) + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+      padding-left: 0;
+      justify-content: flex-end;
+      align-items: flex-end;
+    }
+
+    html.pwa-standalone body.footer-chat-inline-dashboard .admin-footer-nav.footer-nav-collapsed {
+      padding-bottom: var(--ch-compose-gap);
+    }
+
+    body.footer-chat-inline-dashboard .admin-footer-nav.footer-nav-collapsed .admin-footer-nav-bar {
+      width: auto;
+      flex: 0 0 auto;
+    }
+
+    body.footer-chat-inline-dashboard .admin-footer-nav.footer-nav-collapsed .admin-footer-nav-pill {
+      height: var(--ch-inline-dashboard-w, 2.25rem);
+    }
+
+    body.footer-chat-inline-dashboard .admin-footer-nav.footer-nav-collapsed #footer-nav-dashboard {
+      width: var(--ch-inline-dashboard-w, 2.25rem);
+      max-width: var(--ch-inline-dashboard-w, 2.25rem);
+      height: var(--ch-inline-dashboard-w, 2.25rem);
+      color: var(--nav-icon-active);
+      border: 1px solid var(--panel-border);
+      background: var(--card);
+      box-shadow: var(--shadow-lg);
+    }
+
+    body.footer-chat-inline-dashboard .admin-footer-nav.footer-nav-collapsed #footer-nav-dashboard svg {
+      width: 17px;
+      height: 17px;
+    }
+  }
+
+  .admin-footer-nav-pill {
+    position: relative;
+    flex-shrink: 0;
+    pointer-events: auto;
+    display: flex;
+    align-items: stretch;
+    gap: 0.15rem;
+    height: var(--footer-nav-pill-h);
+    padding: 0;
+    border-radius: var(--radius-input);
+    background: var(--footer-nav-glass-bg);
+    backdrop-filter: var(--footer-nav-glass-blur);
+    -webkit-backdrop-filter: var(--footer-nav-glass-blur);
+    border: var(--footer-nav-glass-border);
+    box-shadow: none;
+    transition: gap 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: visible;
+  }
+
+  .footer-nav-indicator {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 0;
+    border-radius: var(--radius-input);
+    background: var(--brand-gradient);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    transform: translateX(0);
+    transition:
+      transform 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+      width 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 0.18s ease;
+  }
+
+  .footer-nav-indicator.is-visible {
+    opacity: 1;
+  }
+
+  .admin-footer-nav-pill.footer-nav-pill--dragging {
+    touch-action: none;
+  }
+
+  .admin-footer-nav-pill.footer-nav-pill--dragging .footer-nav-btn {
+    pointer-events: none;
+  }
+
+  .footer-nav-indicator.footer-nav-indicator--dragging {
+    transition: none !important;
+    z-index: 2;
+    cursor: grabbing;
+  }
+
+  .admin-footer-nav-pill:not(.footer-nav-pill--dragging) .footer-nav-indicator.is-visible {
+    cursor: grab;
+  }
+
+  .footer-nav-indicator[hidden] {
+    display: none !important;
+  }
+
+  .footer-nav-btn[hidden] {
+    display: none !important;
+  }
+
+  .footer-nav-btn {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--footer-nav-pill-h);
+    height: 100%;
+    max-width: var(--footer-nav-pill-h);
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-input);
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    color: var(--nav-icon);
+    cursor: pointer;
+    flex-shrink: 0;
+    overflow: visible;
+    transition:
+      color 0.15s,
+      background 0.15s,
+      opacity 0.24s ease,
+      max-width 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+      width 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+      margin 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .footer-nav-btn:hover {
+    color: var(--nav-icon-hover);
+  }
+
+  .footer-nav-btn[data-footer-count]:not(.footer-nav-btn--create):not(.footer-nav-btn--save)::after {
+    content: attr(data-footer-count);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    background: var(--tooltip-bg, #ffffff);
+    border: 1px solid var(--tooltip-border, #e2e8f0);
+    color: var(--tooltip-fg, #475569);
+    font-size: 0.68rem;
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 5px;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.12s;
+    z-index: 9999;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+  }
+
+  /* Hover tips only on real pointer hover — sticky :hover after tap kept
+     the dashboard label tip stuck open on mobile. Keyboard still uses focus-visible. */
+  @media (hover: hover) and (pointer: fine) {
+    .footer-nav-btn[data-footer-count]:not(.footer-nav-btn--create):not(.footer-nav-btn--save):hover::after {
+      opacity: 1;
+      visibility: visible;
+    }
+  }
+
+  .footer-nav-btn[data-footer-count]:not(.footer-nav-btn--create):not(.footer-nav-btn--save):focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .footer-nav-btn.active,
+  .footer-nav-btn.footer-nav-btn--create,
+  .footer-nav-btn.footer-nav-btn--create.active {
+    border-radius: var(--radius-input);
+  }
+
+  @media (max-width: 639px) {
+    .admin-footer-nav.footer-nav-collapsed #footer-nav-dashboard {
+      border-radius: var(--radius-input);
+    }
+  }
+
+  .footer-nav-btn.active:not(.footer-nav-btn--create):not(.footer-nav-btn--save) {
+    color: #fff;
+    background: transparent;
+  }
+
+  .footer-nav-btn.active:not(.footer-nav-btn--create):not(.footer-nav-btn--save):hover {
+    color: #fff;
+    filter: brightness(1.08);
+  }
+
+  .footer-nav-btn.footer-nav-btn--create,
+  .footer-nav-btn.footer-nav-btn--create.active {
+    color: #fff;
+    background: var(--create-fab-bg);
+    box-shadow: var(--create-fab-shadow);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .footer-nav-btn.footer-nav-btn--create:hover {
+    color: #fff;
+    filter: brightness(1.08);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(255, 255, 255, 0.2);
+  }
+
+  .footer-nav-btn.footer-nav-btn--create svg {
+    stroke-width: 2.25;
+  }
+
+  .footer-nav-btn.footer-nav-btn--save {
+    width: auto;
+    min-width: var(--footer-nav-pill-h);
+    max-width: none;
+    padding: 0 0.85rem;
+  }
+
+  .footer-nav-save-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+
+  .footer-nav-btn svg,
+  .footer-nav-chat-icon svg,
+  .footer-nav-inbox-icon svg,
+  .footer-nav-schedule-icon svg,
+  .footer-nav-work-icon svg,
+  .footer-nav-todo-icon svg,
+  .footer-nav-clients-icon svg {
+    display: block;
+    pointer-events: none;
+  }
+
+  .footer-nav-btn.footer-nav-btn--create .footer-nav-badge,
+  .footer-nav-btn.footer-nav-btn--save .footer-nav-badge {
+    display: none !important;
+  }
+
+  .footer-nav-btn .footer-nav-badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    /* Center of badge sits on the button's top-right corner */
+    transform: translate(50%, -50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    line-height: 1;
+    text-align: center;
+    pointer-events: none;
+    z-index: 5;
+    transition:
+      opacity 0.2s ease,
+      background 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .footer-nav-badge[hidden] {
+    display: none !important;
+  }
+
+  .reave-trace-hud-mount {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: stretch;
+    flex-shrink: 0;
+  }
+
+  .reave-trace-hud-mount:empty {
+    display: none;
+  }
+
+  .reave-trace-hud-in-footer .reave-trace-hud-hit {
+    position: relative;
+    display: inline-flex;
+    height: 100%;
+  }
+
+  .reave-trace-hud-in-footer .reave-trace-hud-btn svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+    pointer-events: none;
+  }
+
+  .reave-trace-hud-in-footer .reave-trace-hud-panel {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 0.35rem);
+    max-width: min(24rem, calc(100vw - 1.3rem));
+    max-height: 45vh;
+    overflow: auto;
+    padding: 0.45rem 0.55rem;
+    border-radius: 8px;
+    background: var(--card, rgba(15, 23, 42, 0.96));
+    color: var(--text, #e2e8f0);
+    font:
+      500 0.68rem/1.35 ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      monospace;
+    border: 1px solid var(--panel-border, rgba(148, 163, 184, 0.35));
+    box-shadow: var(--shadow-lg, 0 8px 24px rgba(0, 0, 0, 0.35));
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(4px);
+    transition:
+      opacity 0.15s ease,
+      visibility 0.15s ease,
+      transform 0.15s ease;
+    pointer-events: none;
+  }
+
+  .reave-trace-hud-in-footer .reave-trace-hud-panel.is-open {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+
+  .reave-trace-hud-in-footer .reave-trace-hud-panel-title {
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+    color: var(--brand, #93c5fd);
+  }
+
+  .reave-debug-log-hud-in-footer .reave-debug-log-hud-hit {
+    position: relative;
+    display: inline-flex;
+    height: 100%;
+  }
+
+  .reave-debug-log-hud-in-footer .reave-debug-log-hud-btn {
+    font:
+      700 0.62rem/1 ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      monospace;
+    letter-spacing: 0.02em;
+  }
+
+  .reave-debug-copy-sink {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1999;
+    pointer-events: auto;
+    -webkit-user-select: text;
+    user-select: text;
+    border-top: 1px solid rgba(147, 197, 253, 0.35);
+    background: rgba(15, 23, 42, 0.96);
+    color: #e2e8f0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .reave-debug-copy-sink[hidden] {
+    display: none !important;
+  }
+
+  .reave-debug-copy-sink {
+    transition: border-color 0.2s ease;
+  }
+
+  .reave-debug-copy-sink.is-copied {
+    border-top-color: rgba(74, 222, 128, 0.85);
+  }
+
+  .reave-debug-copy-sink-track {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0.32rem 0.5rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+    font:
+      500 0.62rem/1.25 ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      monospace;
+    cursor: pointer;
+  }
+
+  .reave-debug-crumb-chip {
+    flex-shrink: 0;
+    padding: 0.12rem 0.38rem;
+    border-radius: 4px;
+    background: rgba(148, 163, 184, 0.14);
+    white-space: nowrap;
+    color: #e2e8f0;
+  }
+
+  .reave-debug-crumb-chip--new {
+    animation: reave-debug-crumb-in 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes reave-debug-crumb-in {
+    from {
+      opacity: 0;
+      transform: translateX(-10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reave-debug-crumb-chip--new {
+      animation: none;
+    }
+
+    .reave-debug-copy-sink-track {
+      scroll-behavior: auto;
+    }
+  }
+
+  html.reave-debug-crumb-on .admin-footer-nav {
+    bottom: 1.35rem;
+  }
+
+  .reave-debug-log-hud-btn.is-debug-armed {
+    color: var(--brand, #93c5fd);
+    background: rgba(147, 197, 253, 0.14);
+  }
+
+  .reave-debug-log-hud-btn.is-debug-panel-open {
+    box-shadow: inset 0 0 0 1px rgba(147, 197, 253, 0.45);
+  }
+
+  .reave-debug-drawer[hidden] {
+    display: none !important;
+  }
+
+  /* Non-modal dock — no backdrop; the app stays clickable outside the strip. */
+  .reave-debug-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2105;
+    pointer-events: none;
+  }
+
+  .reave-debug-drawer-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    pointer-events: auto;
+    background: var(--card, rgba(15, 23, 42, 0.94));
+    color: var(--text, #e2e8f0);
+    border-left: 1px solid var(--panel-border, rgba(148, 163, 184, 0.35));
+    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.28);
+    transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .reave-debug-drawer.is-collapsed .reave-debug-drawer-panel {
+    width: 2.35rem;
+  }
+
+  .reave-debug-drawer.is-expanded .reave-debug-drawer-panel {
+    width: min(22rem, 42vw);
+  }
+
+  .reave-debug-drawer-tab {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0.65rem 0.2rem;
+    border: 0;
+    background: transparent;
+    color: var(--brand, #93c5fd);
+    cursor: pointer;
+    font:
+      700 0.58rem/1.1 ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      monospace;
+    letter-spacing: 0.08em;
+  }
+
+  .reave-debug-drawer.is-collapsed .reave-debug-drawer-tab {
+    display: flex;
+  }
+
+  .reave-debug-drawer.is-collapsed .reave-debug-drawer-header,
+  .reave-debug-drawer.is-collapsed .reave-debug-drawer-scroll {
+    display: none;
+  }
+
+  .reave-debug-drawer-tab-label {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    transform: rotate(180deg);
+  }
+
+  .reave-debug-drawer-tab-pulse {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 999px;
+    background: #4ade80;
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55);
+    animation: reave-debug-pulse 1.6s ease-out infinite;
+  }
+
+  @keyframes reave-debug-pulse {
+    0% {
+      box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55);
+    }
+    70% {
+      box-shadow: 0 0 0 6px rgba(74, 222, 128, 0);
+    }
+    100% {
+      box-shadow: 0 0 0 0 rgba(74, 222, 128, 0);
+    }
+  }
+
+  .reave-debug-drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-shrink: 0;
+    padding:
+      calc(env(safe-area-inset-top, 0px) + 0.65rem)
+      0.75rem
+      0.55rem
+      0.85rem;
+    border-bottom: 1px solid var(--panel-border, rgba(148, 163, 184, 0.25));
+  }
+
+  .reave-debug-drawer-title {
+    font-weight: 700;
+    font-size: 0.82rem;
+    letter-spacing: 0.02em;
+    color: var(--brand, #93c5fd);
+  }
+
+  .reave-debug-drawer-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .reave-debug-drawer-action {
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.28rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--panel-border, rgba(148, 163, 184, 0.35));
+    background: rgba(148, 163, 184, 0.1);
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .reave-debug-drawer-action--stop {
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fecaca;
+  }
+
+  .reave-debug-drawer-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 0.5rem 0.65rem calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
+    font:
+      500 0.68rem/1.4 ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      monospace;
+  }
+
+  .reave-debug-drawer-line {
+    margin-bottom: 0.12rem;
+    word-break: break-word;
+  }
+
+  @media (max-width: 639px) {
+    .admin-footer-nav.footer-nav-collapsed .reave-trace-hud-mount {
+      width: 0;
+      max-width: 0;
+      opacity: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+  }
+
+  @media print {
+    .admin-footer-nav {
+      display: none !important;
+    }
+  }
+</style>
