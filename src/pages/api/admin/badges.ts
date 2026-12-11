@@ -11,6 +11,7 @@ import { storeListWork } from '../../../lib/workStore';
 import { isTodoDbConfigured, storeListTodos } from '../../../lib/todoStore';
 import { requireDashboardUser } from '../../../lib/dashboardAuth';
 import { jsonResponse } from '../../../lib/apiResponse';
+import { storeListPendingWorkComments } from '../../../lib/workComments';
 
 export const prerender = false;
 
@@ -20,11 +21,12 @@ export async function GET(context: APIContext): Promise<Response> {
   if (auth instanceof Response) return auth;
   const { userId } = auth;
 
-  const [{ threads }, inboxDigest, jobs, reviewsPending] = await Promise.all([
+  const [{ threads }, inboxDigest, jobs, reviewsPending, pendingCommentsList] = await Promise.all([
     storeListChatThreadsForOwner(userId, { archivedOnly: false }),
     storeEmailInboxDigest(true),
     storeListWork(),
     getReviewsPendingCount(),
+    storeListPendingWorkComments(),
   ]);
 
   let todosOpen = 0;
@@ -43,6 +45,12 @@ export async function GET(context: APIContext): Promise<Response> {
     (j) => j.status === 'inquiry' || j.status === 'audit' || j.status === 'active',
   ).length;
 
+  // Build per-slug pending comment counts for row badges
+  const pendingCommentsBySlug: Record<string, number> = {};
+  for (const c of pendingCommentsList) {
+    pendingCommentsBySlug[c.slug] = (pendingCommentsBySlug[c.slug] ?? 0) + 1;
+  }
+
   return jsonResponse({
     ok: true,
     stats: {
@@ -57,6 +65,12 @@ export async function GET(context: APIContext): Promise<Response> {
       projectsPending,
       todosOpen,
       clients: clientsTotal,
+      pendingComments: pendingCommentsList.length,
+      pendingCommentsBySlug,
+      // First pending comment for the banner deep-link
+      pendingCommentFirst: pendingCommentsList.length > 0
+        ? { slug: pendingCommentsList[0].slug, jobTitle: pendingCommentsList[0].jobTitle, id: pendingCommentsList[0].id }
+        : null,
     },
   });
 }
