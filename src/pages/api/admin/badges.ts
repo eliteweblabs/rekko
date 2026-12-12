@@ -9,9 +9,9 @@ import { storeEmailInboxDigest } from '../../../lib/emailInboxStore';
 import { getReviewsPendingCount } from '../../../lib/reviewsPendingCount';
 import { storeListWork } from '../../../lib/workStore';
 import { isTodoDbConfigured, storeListTodos } from '../../../lib/todoStore';
-import { storeListPendingWorkComments } from '../../../lib/workComments';
 import { requireDashboardUser } from '../../../lib/dashboardAuth';
 import { jsonResponse } from '../../../lib/apiResponse';
+import { storeListPendingWorkComments } from '../../../lib/workComments';
 
 export const prerender = false;
 
@@ -21,7 +21,7 @@ export async function GET(context: APIContext): Promise<Response> {
   if (auth instanceof Response) return auth;
   const { userId } = auth;
 
-  const [{ threads }, inboxDigest, jobs, reviewsPending, pendingComments] = await Promise.all([
+  const [{ threads }, inboxDigest, jobs, reviewsPending, pendingCommentsList] = await Promise.all([
     storeListChatThreadsForOwner(userId, { archivedOnly: false }),
     storeEmailInboxDigest(true),
     storeListWork(),
@@ -47,7 +47,7 @@ export async function GET(context: APIContext): Promise<Response> {
 
   // Build per-slug comment count map for work-panel row badges
   const commentsBySlug: Record<string, number> = {};
-  for (const c of pendingComments) {
+  for (const c of pendingCommentsList) {
     commentsBySlug[c.slug] = (commentsBySlug[c.slug] ?? 0) + 1;
   }
 
@@ -65,14 +65,16 @@ export async function GET(context: APIContext): Promise<Response> {
       projectsPending,
       todosOpen,
       clients: clientsTotal,
-      // New: unread client comments across all projects
-      pendingComments: pendingComments.length,
-      // Per-slug map so work-panel rows can show individual counts
+      pendingComments: pendingCommentsList.length,
       pendingCommentsBySlug: commentsBySlug,
-      // First pending comment for deep-link in banner (slug + id)
-      firstPendingComment: pendingComments.length > 0
-        ? { slug: pendingComments[0].slug, id: pendingComments[0].id, jobTitle: pendingComments[0].jobTitle }
-        : null,
+      // First pending comment for the banner deep-link
+      pendingCommentsFirst: pendingCommentsList.length > 0 ? {
+        slug: pendingCommentsList[0].slug,
+        jobTitle: pendingCommentsList[0].jobTitle,
+        authorName: pendingCommentsList[0].authorName,
+        commentId: pendingCommentsList[0].id,
+        text: pendingCommentsList[0].text.slice(0, 120),
+      } : null,
     },
   });
 }
