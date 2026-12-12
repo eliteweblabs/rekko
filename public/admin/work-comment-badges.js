@@ -7,9 +7,8 @@
  *   - Per-row count bubble on each project list item
  *   - Auto-clear on ack (when staff opens the comments section)
  *
- * Data comes from /api/admin/badges (pendingComments, pendingCommentsBySlug,
- * pendingCommentsFirst). Polling is already handled by os-map-loader's
- * refreshFooterBadgesQuiet loop — this module just hooks into the result.
+ * Self-polls /api/admin/badges every 60 s, reads pendingComments,
+ * pendingCommentsBySlug, pendingCommentsFirst from the response.
  *
  * Auto-clear: work-panel.js dispatches a "work-comments-acked" CustomEvent
  * on `document` with detail { slug } when the comment ack POST succeeds.
@@ -18,11 +17,40 @@
 const BANNER_ATTR = 'data-work-comment-banner';
 const ROW_BADGE_CLASS = 'wk-comment-count-badge';
 const BANNER_DEDUP_ATTR = 'data-wc-banner-active';
+const POLL_MS = 60_000;
 
 /** Current known state — updated each poll cycle. */
 let _pendingCount = 0;
 let _bySlug = {};
 let _first = null;
+let _pollTimer = null;
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function escHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function isDashboardActive() {
+  return (
+    !!document.querySelector('.dash-scroll') ||
+    !!document.querySelector('.admin-panel[data-panel="dashboard"].is-active')
+  );
+}
+
+function getDashScroll() {
+  return (
+    document.querySelector('.dash-scroll') ||
+    document.querySelector('.admin-panel[data-panel="dashboard"] .panel-scroll') ||
+    document.querySelector('[data-panel="dashboard"]')
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Footer badge
@@ -49,7 +77,6 @@ function renderWorkFooterBadge(n) {
 // ---------------------------------------------------------------------------
 
 function syncWorkRowBadges(bySlug) {
-  // Update or add badges on existing rows
   document.querySelectorAll('[data-slug]').forEach((row) => {
     const slug = row.dataset.slug;
     if (!slug) return;
@@ -61,8 +88,6 @@ function syncWorkRowBadges(bySlug) {
       if (!badge) {
         badge = document.createElement('span');
         badge.className = `${ROW_BADGE_CLASS} count-badge count-badge--xs`;
-        badge.setAttribute('aria-label', `${count} unread comment${count === 1 ? '' : 's'}`);
-
         // Inject after ch-item-date inside ch-item-row
         const dateEl = row.querySelector('.ch-item-date');
         if (dateEl) {
@@ -85,14 +110,6 @@ function syncWorkRowBadges(bySlug) {
 // Dashboard banner
 // ---------------------------------------------------------------------------
 
-function getDashScroll() {
-  return (
-    document.querySelector('.dash-scroll') ||
-    document.querySelector('.admin-panel[data-panel="dashboard"] .panel-scroll') ||
-    document.querySelector('[data-panel="dashboard"]')
-  );
-}
-
 function getOrCreateAlertsWrap(scroll) {
   let wrap = scroll.querySelector('.dash-review-alerts');
   if (!wrap) {
@@ -103,21 +120,32 @@ function getOrCreateAlertsWrap(scroll) {
   return wrap;
 }
 
-function buildCommentBanner(first, totalCount) {
-  const escHtml = (s) =>
-    String(s || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+function navigateToWorkSlug(slug) {
+  // Try the shell's exposed navigateToWork first (set by os-map-loader)
+  if (window.__reaveShell?.navigateToWork) {
+    window.__reaveShell.navigateToWork(slug);
+    return;
+  }
+  // Fallback: click Projects tab then open the slug
+  const workBtn = document.getElementById('footer-nav-work');
+  if (workBtn) workBtn.click();
+  setTimeout(() => {
+    document.dispatchEvent(
+      new CustomEvent('reave:open-work-slug', { detail: { slug } }),
+    );
+  }, 150);
+}
 
+function buildCommentBanner(first, totalCount) {
   const countLine =
     totalCount === 1
       ? `1 unread comment`
       : `${totalCount} unread comments`;
 
   const preview = String(first.text || '').trim().slice(0, 100);
-  const previewHtml = preview ? `<p>${escHtml(preview)}${first.text && first.text.length > 100 ? '…' : ''}</p>` : '';
+  const previewHtml = preview
+    ? `<p>${escHtml(preview)}${first.text && first.text.length > 100 ? '…' : ''}</p>`
+    : '';
 
   const banner = document.createElement('div');
   banner.className = 'admin-setup-alert admin-setup-alert--urgent';
@@ -134,32 +162,31 @@ function buildCommentBanner(first, totalCount) {
     `</p>` +
     previewHtml;
 
-  copy.querySelector('.admin-setup-alert-project-link')?.addEventListener('click', () => {
-    banner.remove();
-    document.body.removeAttribute(BANNER_DEDUP_ATTR);
-    // Navigate to the project — dispatch the same nav event os-map-loader uses
-    document.dispatchEvent(
-      new CustomEvent('reave:navigate-work', { detail: { slug: first.slug, tab: 'comments' } }),
-    );
-  });
+  const projectLink = copy.querySelector('.admin-setup-alert-project-link');
+  if (projectLink) {
+    projectLink.addEventListener('click', () => {
+      banner.remove();
+      document.body.removeAttribute(BANNER_DEDUP_ATTR);
+      navigateToWorkSlug(first.slug);
+    });
+  }
 
-  // Clicking copy area also navigates
   copy.addEventListener('click', (ev) => {
     if (ev.target.closest('.admin-setup-alert-project-link')) return;
     banner.remove();
     document.body.removeAttribute(BANNER_DEDUP_ATTR);
-    document.dispatchEvent(
-      new CustomEvent('reave:navigate-work', { detail: { slug: first.slug, tab: 'comments' } }),
-    );
+    navigateToWorkSlug(first.slug);
   });
 
-  // Dismiss button
+  // Dismiss X button — same SVG os-map-loader's buildAdminNotice uses
   const dismissBtn = document.createElement('button');
   dismissBtn.type = 'button';
   dismissBtn.className = 'ios-icon-btn admin-setup-alert-dismiss';
   dismissBtn.setAttribute('aria-label', 'Dismiss');
   dismissBtn.innerHTML =
-    `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+    `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" ` +
+    `stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
+    `<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
   dismissBtn.addEventListener('click', () => {
     banner.remove();
     document.body.removeAttribute(BANNER_DEDUP_ATTR);
@@ -198,10 +225,10 @@ function clearCommentBannerForSlug(slug) {
 }
 
 // ---------------------------------------------------------------------------
-// Main sync — called by os-map-loader after each badge poll
+// Sync — apply a stats payload from the badges endpoint
 // ---------------------------------------------------------------------------
 
-export function syncWorkCommentBadges(stats) {
+function applyStats(stats) {
   if (!stats || typeof stats !== 'object') return;
 
   const count = Math.max(0, Number(stats.pendingComments) || 0);
@@ -215,17 +242,50 @@ export function syncWorkCommentBadges(stats) {
   renderWorkFooterBadge(count);
   syncWorkRowBadges(bySlug);
 
-  // Show banner on the dashboard only when there are pending comments
-  const isDashboard =
-    document.body.dataset.adminPanel === 'dashboard' ||
-    !!document.querySelector('.admin-panel[data-panel="dashboard"].is-active, .dash-scroll');
-
-  if (count > 0 && isDashboard && first) {
+  if (count > 0 && isDashboardActive() && first) {
     showCommentBanner(first, count);
   } else if (count === 0) {
     clearCommentBanners();
   }
 }
+
+// ---------------------------------------------------------------------------
+// Badge poll — hits /api/admin/badges (same endpoint as os-map-loader)
+// ---------------------------------------------------------------------------
+
+async function pollBadges() {
+  if (document.hidden) return;
+  try {
+    const res = await fetch('/api/admin/badges', { credentials: 'same-origin', cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.ok && data.stats) applyStats(data.stats);
+  } catch {
+    // Swallow — network errors during background poll are non-fatal
+  }
+}
+
+function startPoll() {
+  if (_pollTimer) return;
+  void pollBadges();
+  _pollTimer = setInterval(pollBadges, POLL_MS);
+}
+
+function stopPoll() {
+  if (_pollTimer) {
+    clearInterval(_pollTimer);
+    _pollTimer = null;
+  }
+}
+
+// Pause poll when tab is hidden, resume on visibility
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    stopPoll();
+  } else {
+    startPoll();
+  }
+});
 
 // ---------------------------------------------------------------------------
 // Auto-ack listener
@@ -237,45 +297,40 @@ document.addEventListener('work-comments-acked', (ev) => {
   const slug = ev.detail?.slug;
   if (!slug) return;
 
-  // Remove this slug's count from local state
   const removed = _bySlug[slug] ?? 0;
   delete _bySlug[slug];
   _pendingCount = Math.max(0, _pendingCount - removed);
 
-  // Update badge
   renderWorkFooterBadge(_pendingCount);
-
-  // Update row badge for this slug
   syncWorkRowBadges(_bySlug);
 
-  // Clear banner if it was for this slug, or all banners if no more pending
   if (_pendingCount === 0) {
     clearCommentBanners();
   } else {
     clearCommentBannerForSlug(slug);
+    // Re-show banner for the next pending comment if dashboard is active
+    if (isDashboardActive()) {
+      const nextFirst = Object.keys(_bySlug).length > 0
+        ? { slug: Object.keys(_bySlug)[0], ..._first }
+        : null;
+      if (nextFirst && _first && nextFirst.slug !== slug) {
+        showCommentBanner(_first, _pendingCount);
+      }
+    }
   }
 });
 
 // ---------------------------------------------------------------------------
-// Listen for reave:navigate-work (fired by banner click-through)
-// Delegates to os-map-loader's navigateToWork via a custom event bridge
+// Re-sync row badges when the work panel re-renders its list
+// (os-map-loader dispatches "reave:work-list-rendered" after each render)
 // ---------------------------------------------------------------------------
 
-document.addEventListener('reave:navigate-work', (ev) => {
-  const slug = ev.detail?.slug;
-  if (!slug) return;
-  // os-map-loader exports navigateToWork; call it if available on the shell
-  if (window.__reaveShell?.navigateToWork) {
-    window.__reaveShell.navigateToWork(slug, { tab: ev.detail?.tab });
-  } else {
-    // Fallback: switch to work panel and let the URL hash open the job
-    const workBtn = document.getElementById('footer-nav-work');
-    if (workBtn) workBtn.click();
-    // After panel opens, try navigating to the slug
-    setTimeout(() => {
-      document.dispatchEvent(
-        new CustomEvent('reave:open-work-slug', { detail: { slug, tab: ev.detail?.tab } }),
-      );
-    }, 120);
-  }
+document.addEventListener('reave:work-list-rendered', () => {
+  syncWorkRowBadges(_bySlug);
 });
+
+// ---------------------------------------------------------------------------
+// Boot
+// ---------------------------------------------------------------------------
+
+startPoll();
