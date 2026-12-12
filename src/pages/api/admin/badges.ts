@@ -11,6 +11,7 @@ import { storeListWork } from '../../../lib/workStore';
 import { isTodoDbConfigured, storeListTodos } from '../../../lib/todoStore';
 import { requireDashboardUser } from '../../../lib/dashboardAuth';
 import { jsonResponse } from '../../../lib/apiResponse';
+import { storeListPendingWorkComments } from '../../../lib/workComments';
 
 export const prerender = false;
 
@@ -20,11 +21,12 @@ export async function GET(context: APIContext): Promise<Response> {
   if (auth instanceof Response) return auth;
   const { userId } = auth;
 
-  const [{ threads }, inboxDigest, jobs, reviewsPending] = await Promise.all([
+  const [{ threads }, inboxDigest, jobs, reviewsPending, pendingCommentsList] = await Promise.all([
     storeListChatThreadsForOwner(userId, { archivedOnly: false }),
     storeEmailInboxDigest(true),
     storeListWork(),
     getReviewsPendingCount(),
+    storeListPendingWorkComments(),
   ]);
 
   let todosOpen = 0;
@@ -43,6 +45,12 @@ export async function GET(context: APIContext): Promise<Response> {
     (j) => j.status === 'inquiry' || j.status === 'audit' || j.status === 'active',
   ).length;
 
+  // Build per-slug comment count map for work-panel row badges
+  const commentsBySlug: Record<string, number> = {};
+  for (const c of pendingCommentsList) {
+    commentsBySlug[c.slug] = (commentsBySlug[c.slug] ?? 0) + 1;
+  }
+
   return jsonResponse({
     ok: true,
     stats: {
@@ -57,6 +65,16 @@ export async function GET(context: APIContext): Promise<Response> {
       projectsPending,
       todosOpen,
       clients: clientsTotal,
+      pendingComments: pendingCommentsList.length,
+      pendingCommentsBySlug: commentsBySlug,
+      // First pending comment for the banner deep-link
+      pendingCommentsFirst: pendingCommentsList.length > 0 ? {
+        slug: pendingCommentsList[0].slug,
+        jobTitle: pendingCommentsList[0].jobTitle,
+        authorName: pendingCommentsList[0].authorName,
+        commentId: pendingCommentsList[0].id,
+        text: pendingCommentsList[0].text.slice(0, 120),
+      } : null,
     },
   });
 }

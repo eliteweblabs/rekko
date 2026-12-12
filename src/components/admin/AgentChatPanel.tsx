@@ -3711,6 +3711,7 @@ function useChatReadingHistory(active: boolean, viewportSelector: string) {
   useEffect(() => {
     if (!active) {
       setReadingHistory(false);
+      setReadingHistoryLock(false);
       return;
     }
     const viewport = document.querySelector(viewportSelector);
@@ -3737,6 +3738,7 @@ function useChatReadingHistory(active: boolean, viewportSelector: string) {
       viewport.removeEventListener('scroll', sync);
       viewport.removeEventListener('wheel', markReading);
       viewport.removeEventListener('touchmove', markReading);
+      setReadingHistoryLock(false);
     };
   }, [active, viewportSelector]);
 
@@ -3745,9 +3747,8 @@ function useChatReadingHistory(active: boolean, viewportSelector: string) {
     if (!readingHistory) {
       window.dispatchEvent(new CustomEvent('reave:chat-viewport-bottom'));
     }
-    return () => {
-      setReadingHistoryLock(false);
-    };
+    // Do not clear the lock in cleanup — that raced every readingHistory flip and
+    // briefly re-enabled auto-scroll / deferred thread sync mid-scroll.
   }, [readingHistory]);
 
   return readingHistory;
