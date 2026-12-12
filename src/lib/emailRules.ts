@@ -47,6 +47,44 @@ export function isAuthLinkRuleStatus(status: string): boolean {
   return status.toUpperCase() === AUTH_LINK_STATUS;
 }
 
+/**
+ * Phrases removed from repo DEFAULT_RULES — prune from persisted catalog rows
+ * on sync (reave.app home merge would otherwise keep them forever).
+ */
+export const RETIRED_CATALOG_PHRASES: Readonly<Record<string, readonly string[]>> = {
+  RAILWAY_ALERT: ['railway.app'],
+};
+
+export function isRetiredCatalogPhrase(status: string, phrase: string): boolean {
+  const key = String(status || '').toUpperCase();
+  const list = RETIRED_CATALOG_PHRASES[key];
+  if (!list?.length) return false;
+  const needle = String(phrase || '').trim().toLowerCase();
+  return list.some((p) => p.toLowerCase() === needle);
+}
+
+export function filterRetiredCatalogPhrases(status: string, phrases: readonly string[]): string[] {
+  return [...phrases].filter((p) => !isRetiredCatalogPhrase(status, p));
+}
+
+/**
+ * Repo catalog phrases are authoritative. Home install keeps owner-added extras
+ * but drops phrases the repo retired (e.g. bare `railway.app` on RAILWAY_ALERT).
+ */
+export function catalogPhrasesAfterRepoSync(
+  status: string,
+  existing: readonly string[],
+  incoming: readonly string[],
+  homeInstall: boolean,
+): string[] {
+  const incomingList = filterRetiredCatalogPhrases(status, incoming);
+  if (!homeInstall) return incomingList;
+  const cleanedExisting = filterRetiredCatalogPhrases(status, existing);
+  const incomingSet = new Set(incomingList.map((p) => p.toLowerCase()));
+  const homeExtras = cleanedExisting.filter((p) => !incomingSet.has(p.toLowerCase()));
+  return [...incomingList, ...homeExtras];
+}
+
 export type MatchMode = 'any' | 'all';
 export type RuleField = 'subject' | 'body' | 'from';
 /** Where a rule applies: every Reave install (repo catalog) vs this install only. */

@@ -526,6 +526,28 @@ assert.equal(
 }
 
 {
+  const def = DEFAULT_RULES.find((r) => r.status === 'RAILWAY_ALERT')!;
+  const stale = testRule({
+    id: '44444444-4444-4444-4444-444444444444',
+    title: 'Railway deploy/build failures',
+    status: 'RAILWAY_ALERT',
+    scope: 'universal',
+    phrases: [...def.phrases, 'railway.app'],
+    fields: ['subject', 'body'],
+    notify: true,
+    sortOrder: 2,
+  });
+  const synced = applyRepoCatalog([stale]);
+  assert.equal(synced.changed, true);
+  const row = synced.rules.find((r) => r.status === 'RAILWAY_ALERT');
+  assert.ok(row);
+  assert.ok(
+    !row!.phrases.some((p) => p.toLowerCase() === 'railway.app'),
+    'repo-retired railway.app must be pruned from persisted catalog on sync',
+  );
+}
+
+{
   const shipment = {
     id: 'ship-1',
     title: 'Shipment tracked',

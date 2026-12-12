@@ -14,6 +14,7 @@ import { serverEnv } from './serverEnv';
 import { tightenSingleWordAnyMatchRules } from './emailTriagePhrases';
 import {
   DEFAULT_RULES,
+  catalogPhrasesAfterRepoSync,
   NOTIFY_ON_UNMATCHED,
   catalogPhraseOverlap,
   coalesceRuleNotifyFields,
@@ -915,24 +916,6 @@ function catalogPhraseListKey(phrases: readonly string[] | null | undefined): st
     .join('|');
 }
 
-/** Keep home-edited phrases and add any new repo catalog phrases. */
-function mergeCatalogPhrases(
-  existing: readonly string[] | null | undefined,
-  incoming: readonly string[] | null | undefined,
-): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const raw of [...(existing || []), ...(incoming || [])]) {
-    const phrase = String(raw || '').trim();
-    if (!phrase) continue;
-    const key = phrase.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(phrase);
-  }
-  return out;
-}
-
 function catalogDefKey(def: EmailRule): string {
   return `${String(def.status || '').toUpperCase()}::${[...def.phrases]
     .map((p) => p.trim().toLowerCase())
@@ -1039,12 +1022,18 @@ export function applyRepoCatalog(rules: EmailRuleRecord[]): { rules: EmailRuleRe
       chosenIds.add(existing.id);
       if (home) {
         const idx = next.findIndex((r) => r.id === existing.id);
-        const mergedPhrases = mergeCatalogPhrases(existing.phrases, payload.phrases);
-        const phrasesChanged = catalogPhraseListKey(mergedPhrases) !== catalogPhraseListKey(existing.phrases);
+        const mergedPhrases = catalogPhrasesAfterRepoSync(
+          def.status,
+          existing.phrases,
+          payload.phrases,
+          true,
+        );
+        const phrasesChanged =
+          catalogPhraseListKey(mergedPhrases) !== catalogPhraseListKey(existing.phrases);
         if (existing.scope !== 'universal' || phrasesChanged) {
           next[idx] = {
             ...existing,
-            phrases: phrasesChanged ? mergedPhrases : existing.phrases,
+            phrases: mergedPhrases,
             scope: 'universal',
             updatedAt: now,
           };
