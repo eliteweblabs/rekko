@@ -15,7 +15,6 @@ import {
 } from '../../../../lib/emailRuleStore';
 import { isRepoCatalogRule } from '../../../../lib/emailRules';
 import { requireDashboardUser } from '../../../../lib/dashboardAuth';
-import { isCanonicalReaveInstall } from '../../../../lib/installConfig';
 import { jsonResponse } from '../../../../lib/apiResponse';
 
 export const prerender = false;
@@ -51,16 +50,6 @@ export async function PUT(context: APIContext): Promise<Response> {
 
   const existing = await storeGetEmailRule(id);
   if (!existing) return jsonResponse({ ok: false, error: 'Not found' }, 404);
-  if (isRepoCatalogRule(existing) && !isCanonicalReaveInstall()) {
-    return jsonResponse(
-      {
-        ok: false,
-        error:
-          'Catalog rules come from DEFAULT_RULES in the repo and update on every deploy. Only the reave.app install can edit them.',
-      },
-      403,
-    );
-  }
 
   const input = parseEmailRuleInput(body);
   if (!input) return jsonResponse({ ok: false, error: 'status is required' }, 400);

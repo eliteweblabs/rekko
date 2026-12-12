@@ -1196,6 +1196,17 @@ function renderRuleEditPane(pane, opts = {}) {
   const form = document.createElement('div');
   form.className = accordion ? 're-form-scroll re-lab-rule-form' : 're-form-scroll';
 
+  const readOnlyCatalog = isCatalogReadOnly(rule);
+  const enabledToggle = createRuleToggle({
+    checked: rule.enabled !== false,
+    label: 'Rule active',
+    onToggle: (on) => {
+      if (readOnlyCatalog) void commitRuleEnabled(rule, on);
+    },
+  });
+  const enabledRow = createRuleToggleRow('Active', enabledToggle);
+  enabledRow.dataset.ruleEnabledRow = '1';
+
   const matchModeIn = document.createElement('input');
   matchModeIn.type = 'hidden';
   matchModeIn.value = rule.matchMode === 'all' ? 'all' : 'any';
@@ -1207,7 +1218,7 @@ function renderRuleEditPane(pane, opts = {}) {
     exemptions: exceptChipSeed,
     targetField: (rule.fields || []).length === 1 ? rule.fields[0] : matchChipSeed.at(-1)?.field || 'subject',
     exemptField: (rule.fields || []).length === 1 ? rule.fields[0] : exceptChipSeed.at(-1)?.field || 'subject',
-    disabled: isCatalogReadOnly(rule),
+    disabled: readOnlyCatalog,
   });
   const matchChips = chipPair.targets;
   const exceptChips = chipPair.exemptions;
@@ -1419,6 +1430,7 @@ function renderRuleEditPane(pane, opts = {}) {
   appendRuleField(form, 'Description', descIn);
   const top = document.createElement('div');
   top.className = 're-rule-top';
+  top.appendChild(enabledRow);
   if (scopeWrap.childNodes.length) {
     top.appendChild(scopeWrap);
   }
@@ -1665,6 +1677,7 @@ function renderRuleEditPane(pane, opts = {}) {
   const ruleInputs = {
     matchChips,
     exceptChips,
+    enabledToggle,
     matchModeIn,
     scopeIn,
     scopeWrap,
@@ -1685,10 +1698,11 @@ function renderRuleEditPane(pane, opts = {}) {
     headerTitleEl,
   };
   const inDrawer = !accordion && shell.isCreateDrawerOpen('rules');
-  if (isCatalogReadOnly(rule)) {
+  if (readOnlyCatalog) {
     ruleAutosaveFlush = null;
     form.classList.add('re-lab-rule-form--catalog');
     form.querySelectorAll('input, textarea, select, button').forEach((el) => {
+      if (el.closest('[data-rule-enabled-row]')) return;
       el.disabled = true;
     });
     // Test / Apply still run against the inbox — catalog rules are read-only edits only.
@@ -1744,7 +1758,7 @@ function collectRulePayload(inputs) {
     notifyPush,
     notifyDashboard,
     notifyActions: isDelete ? [] : notifyActions,
-    enabled: true,
+    enabled: ruleToggleOn(inputs.enabledToggle),
     forwardTo: inputs.forwardIn.value.trim() || null,
     createProject: !isDelete && ruleToggleOn(inputs.createProjectToggle),
     expiresAt,
@@ -1824,6 +1838,7 @@ function bindRuleAutosave(rule, inputs, opts = {}) {
     inputs.scopeIn,
     ...(inputs.processSel ? [inputs.processSel] : []),
     inputs.descIn,
+    inputs.enabledToggle,
     inputs.pushToggle,
     inputs.dashToggle,
     ...inputs.notifyActionsWrap.querySelectorAll('[data-notify-action]'),
@@ -2079,13 +2094,18 @@ function hideRulesLocally(ids) {
   renderRulesEditor();
 }
 
-async function commitDisableRule(rule) {
-  const payload = ruleRecordToPayload(rule, { enabled: false });
+async function commitRuleEnabled(rule, enabled) {
+  const payload = ruleRecordToPayload(rule, { enabled: enabled !== false });
   const data = await fetchRulesApi(`/api/email/rules/${encodeURIComponent(rule.id)}`, {
     method: 'PUT',
     body: JSON.stringify(payload),
   });
   syncRuleListItem(rule.id, payload, data.rule);
+  setRuleEnabledLocally(rule.id, enabled !== false);
+}
+
+async function commitDisableRule(rule) {
+  await commitRuleEnabled(rule, false);
 }
 
 async function disableRule(id) {

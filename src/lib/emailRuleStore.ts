@@ -864,6 +864,11 @@ function catalogDefinition(def: EmailRule) {
   };
 }
 
+/** True when a PUT only flips `enabled` — allowed on catalog rules for every install. */
+export function emailRuleEnabledToggleOnly(prev: EmailRuleRecord, value: RuleInput): boolean {
+  return catalogDefinitionKey(prev) === catalogDefinitionKey(value);
+}
+
 function catalogDefinitionKey(r: {
   title?: string;
   status?: string;
@@ -1407,12 +1412,25 @@ export async function storeUpdateEmailRule(
   const prev = config.rules[idx];
   const home = isCanonicalReaveInstall();
   if (isRepoCatalogRule(prev) && !home) {
-    return {
-      ok: false,
-      error:
-        'Catalog rules come from DEFAULT_RULES in the repo and update on every deploy. Only the reave.app install can edit them.',
-      code: 'forbidden',
+    if (!emailRuleEnabledToggleOnly(prev, value)) {
+      return {
+        ok: false,
+        error:
+          'Catalog rules come from DEFAULT_RULES in the repo and update on every deploy. Only the reave.app install can edit them.',
+        code: 'forbidden',
+      };
+    }
+    config.rules[idx] = {
+      ...prev,
+      enabled: value.enabled !== false,
+      updatedAt: new Date().toISOString(),
     };
+    if (!(await persistConfig(config))) {
+      return { ok: false, error: 'Failed to save rule', code: 'persist' };
+    }
+    const rule = config.rules.find((r) => r.id === id);
+    if (!rule) return { ok: false, error: 'Not found', code: 'not_found' };
+    return { ok: true, rule };
   }
   const colliding = findKeywordCollidingRule(config.rules, value.phrases, { excludeId: id });
   if (colliding) return collisionResult(colliding);
