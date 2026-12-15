@@ -562,8 +562,25 @@ button.aui-chat-btn {
   text-align: center;
 }
 
+.aui-chat-btn--reply {
+  align-items: flex-start;
+  text-align: left;
+}
+
 .aui-chat-btn--reply .aui-chat-btn-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   white-space: normal;
+}
+
+.aui-chat-btn-hint {
+  display: block;
+  margin-top: 0.12rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.3;
+  opacity: 0.72;
 }
 
 .aui-chat-btn--danger {

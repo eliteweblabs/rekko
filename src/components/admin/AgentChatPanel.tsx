@@ -2232,6 +2232,15 @@ function replyButtonClass(reply: ChatReplyResponse): string {
   return `aui-chat-btn aui-chat-btn--reply aui-chat-btn--${reply.variant} aui-chat-btn--md`;
 }
 
+function ReplyLabel({ reply }: { reply: ChatReplyResponse }) {
+  return (
+    <span className="aui-chat-btn-label">
+      {reply.label}
+      {reply.hint ? <span className="aui-chat-btn-hint">{reply.hint}</span> : null}
+    </span>
+  );
+}
+
 function ChatReplyInputControl({
   reply,
   live,
@@ -2257,13 +2266,12 @@ function ChatReplyInputControl({
         type="button"
         className={replyButtonClass(reply)}
         disabled={!live}
-        title={reply.hint || undefined}
         onClick={() => {
           if (!live || !input) return;
           setOpen(true);
         }}
       >
-        <span className="aui-chat-btn-label">{reply.label}</span>
+        <ReplyLabel reply={reply} />
       </button>
     );
   }
@@ -2340,10 +2348,9 @@ function ChatReplyRow({ replies }: { replies: ChatReplyResponse[] }) {
             type="button"
             className={replyButtonClass(reply)}
             disabled={!live}
-            title={reply.hint || undefined}
             onClick={() => commit(reply.text)}
           >
-            <span className="aui-chat-btn-label">{reply.label}</span>
+            <ReplyLabel reply={reply} />
           </button>
         ),
       )}
