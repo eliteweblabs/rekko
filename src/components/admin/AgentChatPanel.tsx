@@ -73,7 +73,9 @@ import {
   isStandalonePwa,
   openChatButtonHref,
   openExternalHref,
+  isValidReplyInput,
   parseAssistantChatButtons,
+  replyMessageForInput,
   withChatReturnHref,
   type ChatReplyResponse,
 } from '../../lib/chatResponseRenderer';
@@ -2226,11 +2228,97 @@ function ChatMarkdownLink(props: { href?: string; children?: ReactNode }) {
   );
 }
 
+function replyButtonClass(reply: ChatReplyResponse): string {
+  return `aui-chat-btn aui-chat-btn--reply aui-chat-btn--${reply.variant} aui-chat-btn--md`;
+}
+
+function ChatReplyInputControl({
+  reply,
+  live,
+  onCommit,
+}: {
+  reply: ChatReplyResponse;
+  live: boolean;
+  onCommit: (text: string) => void;
+}) {
+  const input = reply.input;
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState('');
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const valid = Boolean(input && isValidReplyInput(input.kind, value));
+
+  useEffect(() => {
+    if (open && live) fieldRef.current?.focus();
+  }, [live, open]);
+
+  if (!input || !live || !open) {
+    return (
+      <button
+        type="button"
+        className={replyButtonClass(reply)}
+        disabled={!live}
+        title={reply.hint || undefined}
+        onClick={() => {
+          if (!live || !input) return;
+          setOpen(true);
+        }}
+      >
+        <span className="aui-chat-btn-label">{reply.label}</span>
+      </button>
+    );
+  }
+
+  const commit = () => {
+    const message = replyMessageForInput(reply, value);
+    if (message) onCommit(message);
+  };
+
+  return (
+    <span className="aui-chat-reply-slot">
+      <input
+        ref={fieldRef}
+        className="aui-chat-reply-field"
+        value={value}
+        placeholder={input.placeholder || reply.label}
+        aria-label={reply.label}
+        inputMode={input.kind === 'email' ? 'email' : input.kind === 'text' ? 'text' : 'url'}
+        enterKeyHint={valid ? 'send' : 'done'}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        autoComplete="off"
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            setValue('');
+            setOpen(false);
+            return;
+          }
+          if (event.key === 'Enter' && valid) {
+            event.preventDefault();
+            commit();
+          }
+        }}
+      />
+      {valid ? (
+        <button type="button" className="aui-chat-btn aui-chat-btn--primary aui-chat-btn--md" onClick={commit}>
+          <span className="aui-chat-btn-label">{input.submitLabel}</span>
+        </button>
+      ) : null}
+    </span>
+  );
+}
+
 function ChatReplyRow({ replies }: { replies: ChatReplyResponse[] }) {
   const { send, accepting } = useContext(ChatReplyContext);
   const isLast = useAuiState((s) => s.message.isLast);
   const [spent, setSpent] = useState(false);
   const live = accepting && !spent && isLast;
+  const commit = (text: string) => {
+    if (!live) return;
+    if (send(text)) setSpent(true);
+  };
 
   return (
     <div
@@ -2238,20 +2326,27 @@ function ChatReplyRow({ replies }: { replies: ChatReplyResponse[] }) {
       role="group"
       aria-label={live ? 'Suggested replies' : 'Suggested replies, already answered'}
     >
-      {replies.map((reply, idx) => (
-        <button
-          key={`${reply.text}-${idx}`}
-          type="button"
-          className={`aui-chat-btn aui-chat-btn--reply aui-chat-btn--${reply.variant} aui-chat-btn--md`}
-          disabled={!live}
-          onClick={() => {
-            if (!live) return;
-            if (send(reply.text)) setSpent(true);
-          }}
-        >
-          <span className="aui-chat-btn-label">{reply.label}</span>
-        </button>
-      ))}
+      {replies.map((reply, idx) =>
+        reply.input ? (
+          <ChatReplyInputControl
+            key={`${reply.label}-${idx}`}
+            reply={reply}
+            live={live}
+            onCommit={commit}
+          />
+        ) : (
+          <button
+            key={`${reply.text}-${idx}`}
+            type="button"
+            className={replyButtonClass(reply)}
+            disabled={!live}
+            title={reply.hint || undefined}
+            onClick={() => commit(reply.text)}
+          >
+            <span className="aui-chat-btn-label">{reply.label}</span>
+          </button>
+        ),
+      )}
     </div>
   );
 }

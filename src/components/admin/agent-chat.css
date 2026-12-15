@@ -581,6 +581,41 @@ button.aui-chat-btn {
   cursor: default;
 }
 
+.aui-chat-reply-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: 100%;
+  flex: 0 1 auto;
+}
+
+.aui-chat-reply-field {
+  box-sizing: border-box;
+  width: 14rem;
+  max-width: 100%;
+  min-width: 9rem;
+  margin: 0;
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.aui-chat-reply-field:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--card-border));
+}
+
+.aui-chat-reply-field::placeholder {
+  font-weight: 500;
+  opacity: 0.55;
+}
+
 .aui-msg-actions {
   display: flex;
   gap: 0.35rem;

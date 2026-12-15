@@ -5,8 +5,10 @@
 import assert from 'node:assert/strict';
 import {
   classifyChatButtonHref,
+  isValidReplyInput,
   parseAssistantChatButtons,
   parseWorkChatReturn,
+  replyMessageForInput,
   withChatReturnHref,
 } from '../src/lib/chatResponseRenderer.ts';
 
@@ -113,6 +115,65 @@ test('accepts a replies wrapper, caps the list, and drops empties', () => {
   );
   assert.equal(parsed.replies[0]?.variant, 'primary');
   assert.equal(parsed.replies[5]?.variant, 'secondary');
+});
+
+test('an input reply opens a field and submits the typed value', () => {
+  const parsed = parseAssistantChatButtons(
+    [
+      'Where should this live?',
+      '```json',
+      JSON.stringify([
+        { type: 'reply', label: 'rekko.studio/x7' },
+        { type: 'reply', label: 'A separate domain', input: 'domain', placeholder: 'yourdomain.com' },
+      ]),
+      '```',
+    ].join('\n'),
+  );
+  const custom = parsed.replies[1];
+  assert.equal(custom?.input?.kind, 'domain');
+  assert.equal(custom?.input?.submitLabel, 'Submit');
+  assert.equal(isValidReplyInput('domain', 'nope'), false);
+  assert.equal(isValidReplyInput('domain', 'https://Trimble.com/pricing'), true);
+  assert.ok(custom);
+  assert.equal(replyMessageForInput(custom, 'https://Trimble.com/pricing'), 'A separate domain: trimble.com');
+});
+
+test('a short choice list becomes buttons, and the open option stays a field', () => {
+  const parsed = parseAssistantChatButtons(
+    [
+      "Ready to build. I'll start the page now — where do you want it hosted? Just confirm the URL and I'll start writing the first section immediately:",
+      '',
+      '- rekko.studio/x7 — live in minutes, shareable today',
+      '- rekko.studio/trimble-x7 — same speed, slightly more descriptive',
+      '- A separate domain — more professional for buyer-facing, takes a day to wire',
+    ].join('\n'),
+  );
+  assert.equal(
+    parsed.text,
+    "Ready to build. I'll start the page now — where do you want it hosted? Just confirm the URL and I'll start writing the first section immediately:",
+  );
+  assert.deepEqual(
+    parsed.replies.map((reply) => reply.label),
+    ['rekko.studio/x7', 'rekko.studio/trimble-x7', 'A separate domain'],
+  );
+  assert.equal(parsed.replies[0]?.input, undefined);
+  assert.equal(parsed.replies[0]?.variant, 'secondary');
+  assert.equal(parsed.replies[2]?.variant, 'secondary');
+  assert.equal(parsed.replies[0]?.hint, 'live in minutes, shareable today');
+  assert.equal(parsed.replies[2]?.input?.kind, 'domain');
+  assert.equal(parsed.replies[2]?.input?.placeholder, 'yourdomain.com');
+});
+
+test('a question followed by explanation bullets stays prose', () => {
+  const source = [
+    'What shipped?',
+    '',
+    '- The invoice stays in draft until you send it and the client pays.',
+    '- Filters file mail in the deleted queue for review later.',
+  ].join('\n');
+  const parsed = parseAssistantChatButtons(source);
+  assert.equal(parsed.replies.length, 0);
+  assert.equal(parsed.text, source);
 });
 
 for (const line of results) console.log(line);

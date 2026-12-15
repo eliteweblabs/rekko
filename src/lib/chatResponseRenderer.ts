@@ -8,11 +8,14 @@ import { isSafeLinkHref } from './safeLinkUrl';
  * { "type": "button", "label": "Open project", "href": "https://…" }
  * ```
  *
- * And reply buttons, which send a short message back into the chat:
+ * And reply buttons, which send a short message back into the chat.
+ * A choice that needs a typed value uses `input` and opens a field in that
+ * button's place; Submit appears once the value is valid:
  * ```json
  * [
- *   { "type": "reply", "label": "Yes, send it", "variant": "primary" },
- *   { "type": "reply", "label": "Not yet", "variant": "secondary" }
+ *   { "type": "reply", "label": "rekko.studio/x7" },
+ *   { "type": "reply", "label": "rekko.studio/trimble-x7" },
+ *   { "type": "reply", "label": "A separate domain", "input": "domain", "placeholder": "yourdomain.com" }
  * ]
  * ```
  */
@@ -28,13 +31,26 @@ export type ChatButtonResponse = {
 
 export type ChatReplyVariant = 'primary' | 'secondary' | 'danger';
 
+export type ChatReplyInputKind = 'text' | 'email' | 'domain' | 'url';
+
+/** A reply that looks like a button, then opens an inline field. */
+export type ChatReplyInput = {
+  kind: ChatReplyInputKind;
+  placeholder: string;
+  submitLabel: string;
+};
+
 export type ChatReplyResponse = {
   type: 'reply';
   /** Visible label. */
   label: string;
-  /** Message sent when tapped. Defaults to the label. */
+  /** Message sent when tapped. Defaults to the label. `{value}` is replaced for input replies. */
   text: string;
   variant: ChatReplyVariant;
+  /** When set, the control opens a field instead of sending on the first tap. */
+  input?: ChatReplyInput;
+  /** Optional extra detail, shown as a tooltip. Not sent. */
+  hint?: string;
 };
 
 export type ChatActionResponse = {
@@ -225,8 +241,65 @@ function replyVariant(raw: unknown, label: string, index: number): ChatReplyVari
   return index === 0 ? 'primary' : 'secondary';
 }
 
+function defaultReplyPlaceholder(kind: ChatReplyInputKind): string {
+  if (kind === 'email') return 'you@email.com';
+  if (kind === 'domain') return 'yourdomain.com';
+  if (kind === 'url') return 'https://';
+  return '';
+}
+
+function parseInputKind(raw: unknown): ChatReplyInputKind | null {
+  if (raw === true) return 'text';
+  if (raw === 'text' || raw === 'email' || raw === 'domain' || raw === 'url') return raw;
+  if (!raw || typeof raw !== 'object') return null;
+  const nested = raw as { kind?: unknown; type?: unknown };
+  const kind = nested.kind ?? nested.type;
+  if (kind === undefined) return 'text';
+  return parseInputKind(kind);
+}
+
+function replyInputFrom(data: {
+  input?: unknown;
+  placeholder?: unknown;
+  submit?: unknown;
+}): ChatReplyInput | null {
+  const kind = parseInputKind(data.input);
+  if (!kind) return null;
+  const nested =
+    data.input && typeof data.input === 'object'
+      ? (data.input as { placeholder?: unknown; submit?: unknown; submitLabel?: unknown })
+      : null;
+  const placeholderSource =
+    typeof data.placeholder === 'string'
+      ? data.placeholder
+      : typeof nested?.placeholder === 'string'
+        ? nested.placeholder
+        : defaultReplyPlaceholder(kind);
+  const submitSource =
+    typeof data.submit === 'string'
+      ? data.submit
+      : typeof nested?.submit === 'string'
+        ? nested.submit
+        : typeof nested?.submitLabel === 'string'
+          ? nested.submitLabel
+          : 'Submit';
+  return {
+    kind,
+    placeholder: cleanReplyField(placeholderSource, 40) || defaultReplyPlaceholder(kind),
+    submitLabel: cleanReplyField(submitSource, 24) || 'Submit',
+  };
+}
+
 function normalizeReply(
-  data: { label?: unknown; text?: unknown; variant?: unknown },
+  data: {
+    label?: unknown;
+    text?: unknown;
+    variant?: unknown;
+    input?: unknown;
+    placeholder?: unknown;
+    submit?: unknown;
+    hint?: unknown;
+  },
   index: number,
 ): ChatReplyResponse | null {
   if (typeof data.label !== 'string') return null;
@@ -235,15 +308,151 @@ function normalizeReply(
   const textSource = typeof data.text === 'string' && data.text.trim() ? data.text : data.label;
   const text = cleanReplyField(textSource, MAX_REPLY_TEXT);
   if (!text) return null;
-  return { type: 'reply', label, text, variant: replyVariant(data.variant, label, index) };
+  const hint = typeof data.hint === 'string' ? cleanReplyField(data.hint, 140) : '';
+  const input = replyInputFrom(data);
+  return {
+    type: 'reply',
+    label,
+    text,
+    variant: replyVariant(data.variant, label, index),
+    ...(input ? { input } : {}),
+    ...(hint ? { hint } : {}),
+  };
 }
 
 function pushReply(out: ChatReplyResponse[], seen: Set<string>, reply: ChatReplyResponse | null): void {
   if (!reply || out.length >= MAX_CHAT_REPLIES) return;
-  const key = reply.text.toLowerCase();
+  const key = reply.input
+    ? `input:${reply.input.kind}:${reply.label.toLowerCase()}`
+    : reply.text.toLowerCase();
   if (seen.has(key)) return;
   seen.add(key);
   out.push(reply);
+}
+
+const CHOICE_LIST_RE =
+  /(?:^|\n)((?:[ \t]*(?:[-*•]|\d+[.)])[ \t]+(?!\[[ xX]\])[^\n]+(?:\n|$)){2,4})\s*$/;
+
+function choiceLead(line: string): { label: string; hint: string } | null {
+  const body = line.replace(/^[ \t]*(?:[-*•]|\d+[.)])[ \t]+/, '').trim();
+  if (/^\[[ xX]\]/.test(body)) return null;
+  const plain = body.replace(/\*\*(.+?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
+  const parts = plain.split(/\s+[—–]\s+|\s+-\s+/);
+  const label = cleanReplyField(parts[0] ?? '', MAX_REPLY_LABEL);
+  const hint = cleanReplyField(parts.slice(1).join(' — '), 140);
+  if (!label || label.length > 48) return null;
+  if (/[.!?]$/.test(label)) return null;
+  return { label, hint };
+}
+
+/** A concrete host or path is a finished choice. "A separate domain" is not. */
+function looksLikeConcreteChoice(label: string): boolean {
+  return !/\s/.test(label) && /[./]/.test(label);
+}
+
+function inferredInput(label: string): ChatReplyInput | null {
+  if (looksLikeConcreteChoice(label)) return null;
+  if (/\b(e-?mail)\b/i.test(label)) {
+    return { kind: 'email', placeholder: defaultReplyPlaceholder('email'), submitLabel: 'Submit' };
+  }
+  if (/\b(domain|website|web address)\b/i.test(label)) {
+    return { kind: 'domain', placeholder: defaultReplyPlaceholder('domain'), submitLabel: 'Submit' };
+  }
+  if (/\b(url|link)\b/i.test(label)) {
+    return { kind: 'url', placeholder: defaultReplyPlaceholder('url'), submitLabel: 'Submit' };
+  }
+  if (/^(other|something else|custom|none of these|a different\b|my own\b|type |enter )/i.test(label)) {
+    return { kind: 'text', placeholder: '', submitLabel: 'Submit' };
+  }
+  return null;
+}
+
+function splitTrailingChoiceList(text: string): { prose: string; items: { label: string; hint: string }[] } | null {
+  const match = text.match(CHOICE_LIST_RE);
+  if (!match || match.index === undefined) return null;
+  const lines = match[1].split('\n').map((line) => line.trim()).filter(Boolean);
+  if (lines.length < 2 || lines.length > 4) return null;
+  const items: { label: string; hint: string }[] = [];
+  for (const line of lines) {
+    const lead = choiceLead(line);
+    if (!lead) return null;
+    items.push(lead);
+  }
+  const prose = text.slice(0, match.index).trim();
+  if (!prose.includes('?')) return null;
+  return { prose, items };
+}
+
+/**
+ * When the model asks a question and ends with a short menu, turn that menu
+ * into reply buttons. A choice that still needs a value (a domain, an email,
+ * "other") opens a field instead of sending on the first tap.
+ */
+export function inferChoiceReplies(text: string): { text: string; replies: ChatReplyResponse[] } | null {
+  const split = splitTrailingChoiceList(text);
+  if (!split) return null;
+  const replies: ChatReplyResponse[] = [];
+  const seen = new Set<string>();
+  split.items.forEach((item, index) => {
+    const input = inferredInput(item.label);
+    pushReply(
+      replies,
+      seen,
+      normalizeReply(
+        {
+          label: item.label,
+          hint: item.hint,
+          variant: 'secondary',
+          ...(input ? { input: input.kind } : {}),
+        },
+        index,
+      ),
+    );
+  });
+  if (replies.length < 2) return null;
+  return { text: split.prose, replies };
+}
+
+function stripChoiceListMatchingReplies(text: string, replies: ChatReplyResponse[]): string {
+  const split = splitTrailingChoiceList(text);
+  if (!split) return text;
+  const labels = new Set(replies.map((reply) => reply.label.toLowerCase()));
+  if (!split.items.every((item) => labels.has(item.label.toLowerCase()))) return text;
+  return split.prose;
+}
+
+/** Value the owner typed into an input reply, ready to send. Null when it is not valid yet. */
+export function replyMessageForInput(reply: ChatReplyResponse, raw: string): string | null {
+  if (!reply.input) return null;
+  const value = canonicalReplyInput(reply.input.kind, raw);
+  if (!value || !isValidReplyInput(reply.input.kind, value)) return null;
+  if (reply.text.includes('{value}')) return reply.text.replaceAll('{value}', value);
+  return `${reply.label}: ${value}`;
+}
+
+export function canonicalReplyInput(kind: ChatReplyInputKind, raw: string): string {
+  const value = raw.trim();
+  if (kind === 'email') return value.toLowerCase();
+  if (kind === 'domain') {
+    return value
+      .replace(/^https?:\/\//i, '')
+      .replace(/\/.*$/, '')
+      .replace(/\.$/, '')
+      .toLowerCase();
+  }
+  return value;
+}
+
+export function isValidReplyInput(kind: ChatReplyInputKind, raw: string): boolean {
+  const value = canonicalReplyInput(kind, raw);
+  if (!value || value.length > 200) return false;
+  if (kind === 'text') return true;
+  if (kind === 'email') return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+  if (kind === 'domain') {
+    return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i.test(value);
+  }
+  if (/^https?:\/\/\S+$/i.test(value)) return true;
+  return isValidReplyInput('domain', value);
 }
 
 /** Pull tap-to-reply choices out of structured blocks. Link buttons are ignored. */
@@ -271,13 +480,17 @@ export function collectChatReplies(structured: StructuredChatResponse[]): ChatRe
         continue;
       }
       if (!opt || typeof opt !== 'object') continue;
-      const choice = opt as { label?: unknown; text?: unknown; variant?: unknown };
+      const choice = opt as {
+        label?: unknown;
+        text?: unknown;
+        variant?: unknown;
+        input?: unknown;
+        placeholder?: unknown;
+        submit?: unknown;
+        hint?: unknown;
+      };
       const label = typeof choice.label === 'string' ? choice.label : typeof choice.text === 'string' ? choice.text : '';
-      pushReply(
-        out,
-        seen,
-        normalizeReply({ label, text: choice.text, variant: choice.variant }, out.length),
-      );
+      pushReply(out, seen, normalizeReply({ ...choice, label }, out.length));
     }
   }
   return out;
@@ -325,9 +538,12 @@ export function parseAssistantChatButtons(text: string): {
     (item): item is ChatButtonResponse =>
       isButtonResponse(item) && !isRedundantInChatButton(item.href),
   );
-  return {
-    text: stripStructuredJsonBlocks(text),
-    buttons,
-    replies: collectChatReplies(structured),
-  };
+  const stripped = stripStructuredJsonBlocks(text);
+  const replies = collectChatReplies(structured);
+  if (replies.length > 0) {
+    return { text: stripChoiceListMatchingReplies(stripped, replies), buttons, replies };
+  }
+  const inferred = inferChoiceReplies(stripped);
+  if (inferred) return { text: inferred.text, buttons, replies: inferred.replies };
+  return { text: stripped, buttons, replies };
 }
