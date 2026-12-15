@@ -96,6 +96,7 @@ import {
 } from './emailAuthLinkParser';
 import {
   aiConfidenceThreshold,
+  isCertainFraudulentEmail,
   mapAiLabelToOutcome,
   runAiClassify,
   shouldAgentFirstClassify,
@@ -693,6 +694,8 @@ export async function processInboundEmail(
   let aiTrusted = false;
   let needsExplain = false;
   let aiClassify: AiClassifyResult | null = null;
+  /** Unknown sender, junk label, ≥85%, and the reason names the attack. */
+  let certainFraudDelete = false;
 
   if (ruleSilencesNotifications) {
     pushAudit(
@@ -711,7 +714,12 @@ export async function processInboundEmail(
 
   if (agentFirst && aiEnabled() && allowUnmatchedAgent) {
     aiClassify = await runAiClassify(email, jobs, contactName, clientKind, receivedAt);
-    if (aiClassify && aiClassify.label === 'junk') {
+    // Known contacts stay in the inbox. Unknown senders: a junk label that
+    // names phishing/malware at high confidence is deleted. Any other junk
+    // label is a marketing mislabel and stays internal.
+    if (aiClassify && isCertainFraudulentEmail(aiClassify) && !contactUid) {
+      certainFraudDelete = true;
+    } else if (aiClassify && aiClassify.label === 'junk') {
       pushAudit(
         'ai',
         'AI marketing/non-work is not Junk',
@@ -723,7 +731,10 @@ export async function processInboundEmail(
         reason: `Not spam. ${aiClassify.reason}`.trim(),
       };
     }
-    if (aiClassify && aiClassify.confidence >= confidenceMin) {
+    if (certainFraudDelete) {
+      needsExplain = false;
+      aiTrusted = Boolean(aiClassify && aiClassify.confidence >= confidenceMin);
+    } else if (aiClassify && aiClassify.confidence >= confidenceMin) {
       aiTrusted = true;
     } else {
       needsExplain = true;
@@ -1159,13 +1170,40 @@ export async function processInboundEmail(
     inboxStatusOverride = 'DELETE';
   }
 
+  // Wins over AUTH_LINK / trusted-internal. A DocuSign phish must not keep
+  // an Activate button or an inbox row just because a sign-in rule matched.
+  if (certainFraudDelete && aiClassify) {
+    category = 'auto_deleted';
+    action = 'deleted';
+    inboxStatusOverride = 'DELETE';
+    isVerificationCode = false;
+    isAuthLink = false;
+    authActionUrl = null;
+    jobSlug = null;
+    jobTitle = null;
+    proposedMeetingStart = null;
+    schedulingNote = '';
+    proposedMeetingDurationMinutes = null;
+    routeNote = aiClassify.reason
+      ? `Deleted — certain phishing. ${aiClassify.reason}`
+      : 'Deleted — certain phishing';
+    pushAudit(
+      'ai',
+      'Certain phishing — delete',
+      `${Math.round(aiClassify.confidence * 100)}% confidence · filed in Deleted, not the inbox`,
+    );
+  }
+
   const suppressedAsJunk =
-    !isVerificationCode &&
-    !isAuthLink &&
-    (category === 'junk' ||
-      action === 'junk' ||
-      ruleResult.status.toUpperCase() === 'DELETE' ||
-      ruleResult.status.toUpperCase() === 'AUTO_ARCHIVED');
+    certainFraudDelete ||
+    (!isVerificationCode &&
+      !isAuthLink &&
+      (category === 'junk' ||
+        category === 'auto_deleted' ||
+        action === 'junk' ||
+        action === 'deleted' ||
+        ruleResult.status.toUpperCase() === 'DELETE' ||
+        ruleResult.status.toUpperCase() === 'AUTO_ARCHIVED'));
   // Operational alerts (e.g. Google "Security alert") must not become urgent client-replies
   // just because a project happens to share the subject line.
   const suppressedAsOperationalAlert = isOperationalAlertStatus(ruleResult.status);
@@ -1354,7 +1392,7 @@ export async function processInboundEmail(
     );
   }
 
-  if (needsExplain && !noKeywordRule) {
+  if (needsExplain && !noKeywordRule && !certainFraudDelete && action !== 'deleted') {
     // Prefer review visibility over silent junk when we're unsure.
     // Always stamp needs_explain so meeting/project review banners do not
     // appear alongside the triage "Explain" alert for the same email.

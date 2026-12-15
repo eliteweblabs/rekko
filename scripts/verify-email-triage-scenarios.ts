@@ -28,7 +28,7 @@ import {
   triageRuleMatchMode,
 } from '../src/lib/emailTriagePhrases';
 import { looksLikeSpamFilterHit } from '../src/lib/emailSpamFilter';
-import { mapAiLabelToOutcome } from '../src/lib/emailAiClassify';
+import { isCertainFraudulentEmail, mapAiLabelToOutcome } from '../src/lib/emailAiClassify';
 
 type Scenario = {
   id: string;
@@ -626,6 +626,47 @@ function main() {
     );
 
     assert.equal(mapAiLabelToOutcome('junk').category, 'internal');
+    assert.equal(
+      isCertainFraudulentEmail({
+        label: 'junk',
+        confidence: 0.92,
+        reason:
+          "Classic DocuSign phishing: unknown sender, Review & Sign links to google.ae rather than docusign.com. Malicious/phishing content qualifies as junk.",
+      }),
+      true,
+    );
+    assert.equal(
+      isCertainFraudulentEmail({
+        label: 'junk',
+        confidence: 0.92,
+        reason: 'Weekly marketing newsletter',
+      }),
+      false,
+    );
+    assert.equal(
+      isCertainFraudulentEmail({
+        label: 'junk',
+        confidence: 0.74,
+        reason: 'Classic phishing email impersonating DocuSign',
+      }),
+      false,
+    );
+    assert.equal(
+      isCertainFraudulentEmail({
+        label: 'alert',
+        confidence: 0.95,
+        reason: 'Phishing attempt was blocked',
+      }),
+      false,
+    );
+    assert.equal(
+      isCertainFraudulentEmail({
+        label: 'junk',
+        confidence: 0.91,
+        reason: 'Google fraud alert: suspicious sign-in was blocked',
+      }),
+      false,
+    );
     assert.equal(looksLikeSpamFilterHit({ 'X-Spam-Flag': 'YES' }).hit, true);
     assert.equal(looksLikeSpamFilterHit({ 'X-Spam-Flag': 'YES' }, { knownContact: true }).hit, false);
     assert.equal(looksLikeSpamFilterHit({ 'X-Spam-Score': '2.1' }).hit, false);

@@ -68,6 +68,37 @@ const AI_LABELS = new Set<string>([
   'review',
 ]);
 
+/**
+ * Confidence at which an unknown sender's junk label is deleted when the
+ * reason actually names phishing, malware, impersonation, or a scam.
+ * Stricter than the normal trust gate (0.72): newsletters the model
+ * mislabels as junk stay internal.
+ */
+export const CERTAIN_FRAUD_CONFIDENCE = 0.85;
+
+const CERTAIN_FRAUD_BENIGN =
+  /\b(?:phish(?:ing)?|scam|fraud)\s+(?:attempt\s+)?(?:was\s+)?(?:blocked|detected|prevented|stopped|reported)\b|\breported\s+(?:a\s+)?phish|\bfraud\s+(?:alert|notice|detection|warning|prevention)\b|\bsuspicious\s+(?:sign-?in|login|activity)\b/i;
+
+const CERTAIN_FRAUD_ASSERTION =
+  /\b(?:phish(?:ing)?|malware|impersonat\w*|spoof(?:ed|ing)?|scam|fraudulent|credential[-\s]?harvest\w*|malicious)\b|\bfake\s+(?:docusign|docu-?sign|invoice|login|sign-?in|security|bank|payment|wire)\b/i;
+
+/**
+ * True when the model is sure this message is the attack, not a newsletter
+ * it mislabeled, and not a notice that an attack was blocked.
+ */
+export function isCertainFraudulentEmail(ai: {
+  label: string;
+  confidence: number;
+  reason?: string | null;
+  summary?: string | null;
+}): boolean {
+  if (ai.label !== 'junk') return false;
+  if (!(ai.confidence >= CERTAIN_FRAUD_CONFIDENCE)) return false;
+  const hay = `${ai.reason || ''} ${ai.summary || ''}`;
+  if (CERTAIN_FRAUD_BENIGN.test(hay)) return false;
+  return CERTAIN_FRAUD_ASSERTION.test(hay);
+}
+
 /** Minimum confidence to trust the agent label (else fall back to rules). */
 export function aiConfidenceThreshold(): number {
   const raw = serverEnv('EMAIL_AI_CONFIDENCE_MIN')?.trim();
@@ -191,7 +222,7 @@ Labels (pick exactly one):
 - failed_payment: payment FAILED, past due, outstanding balance, upcoming minimum payment, Stripe Capital loan debit / "debit initiated", loan capital reminder — NOT a receipt
 - Prefer internal or review (not receipt) for income notices like "Payment of $… from …", "you received a payment", "payment from" — those are money in, not expenses
 - Prefer internal (not receipt) for shipment tracking, package shipped, and Amazon shipping-confirmation mail — those auto-archive; they are not tax receipts
-- junk: only phishing / malware / obvious spam-filter abuse. Newsletters, marketing, social notifications, and personal shopping are internal — never junk.
+- junk: only when the message itself is phishing, malware, impersonation, or a scam. Name that in reason (phishing, malware, impersonation, or scam). Newsletters, marketing, social notifications, and personal shopping are internal — never junk. A notice that phishing was blocked, or a fraud / suspicious-sign-in alert, is alert — not junk.
 - NEVER use junk when Known contact is a name — known senders are not junk (use internal or review).
 - google_alert: Google Alerts / news digests / keyword monitors — never a new client project
 - alert: uptime, security, monitoring, deploy failures, unusual sign-in warnings (not OTP/activation)

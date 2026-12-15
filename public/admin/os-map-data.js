@@ -401,7 +401,7 @@ const EMAIL_TRIAGE_NODES = [
   { id: 'et_meeting', title: 'Meeting automation', sub: 'Intent + clock in email · never invent · read on every path · Confirm archives', icon: '📅', hue: 120, status: true, group: 'et_automate', x: 1160, y: 180 },
   { id: 'et_project', title: 'Project automation', sub: 'Match existing · skip if forwarded', icon: '💼', hue: 195, status: true, group: 'et_automate', x: 1160, y: 300 },
   { id: 'et_file', title: 'File to job', sub: 'Append note · attachments', icon: '📎', hue: 210, status: true, group: 'et_automate', x: 1160, y: 420 },
-  { id: 'et_sort', title: 'Spam · archive · delete', sub: 'Junk = spam filter only · DELETE → Deleted · archive stays Archive', icon: '🗂️', hue: 25, status: true, group: 'et_automate', x: 1160, y: 540 },
+  { id: 'et_sort', title: 'Spam · archive · delete', sub: 'Junk = spam filter · phishing ≥0.85 → Deleted · archive stays Archive', icon: '🗂️', hue: 25, status: true, group: 'et_automate', x: 1160, y: 540 },
 
   // Surfaces
   { id: 'et_inbox', title: 'Inbox log', sub: 'App Postgres · wipe sample seed on first API', icon: '🗃️', brand: 'postgresql', hue: 215, status: true, group: 'et_surfaces', x: 1440, y: 160 },
