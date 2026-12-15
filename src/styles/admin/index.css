@@ -2,6 +2,7 @@
 @import './special-page.css';
 @import './shell.css';
 @import './panels/editor.css';
+@import './panels/uploader.css';
 @import './panels/chat.css';
 @import './panels/email.css';
 @import './panels/dialogs-drawer.css';

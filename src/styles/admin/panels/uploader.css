@@ -1,0 +1,211 @@
+/**
+ * Shared upload preview — project notes, file repository, media library, picker, email.
+ */
+
+.upl-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: 0.55rem;
+  width: 100%;
+  margin: 0.75rem 0;
+}
+.upl-strip:empty {
+  display: none;
+}
+
+.upl-tile {
+  position: relative;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  line-height: 0;
+}
+.upl-tile--inline {
+  display: block;
+  margin: 0.85rem 0;
+}
+
+.upl-frame {
+  position: relative;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: color-mix(in srgb, var(--fg) 5%, var(--card, #fff));
+}
+.upl-tile--thumb .upl-frame {
+  aspect-ratio: 1;
+}
+
+.upl-img {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  max-height: min(68vh, 520px);
+  object-fit: contain;
+  object-position: center;
+  background: color-mix(in srgb, var(--fg) 4%, var(--card, #fff));
+}
+.upl-frame .wk-md-img {
+  border: 0;
+  border-radius: 0;
+}
+.upl-tile--thumb .upl-img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+
+.upl-doc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 7.5rem;
+  padding: 0.75rem;
+  color: var(--muted);
+}
+.upl-tile--thumb .upl-doc {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+}
+.upl-doc-name {
+  max-width: 100%;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upl-veil {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  pointer-events: none;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.08) 46%, transparent);
+}
+.upl-shimmer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.upl-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 40%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0.08) 60%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: upl-shimmer 1.15s ease-in-out infinite;
+}
+@keyframes upl-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.upl-bar {
+  position: relative;
+  z-index: 1;
+  height: 3px;
+  margin: 0 0.7rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  overflow: hidden;
+}
+.upl-bar-fill {
+  display: block;
+  height: 100%;
+  width: 40%;
+  border-radius: inherit;
+  background: #fff;
+  transform: translateX(-120%);
+  animation: upl-indeterminate 1.05s ease-in-out infinite;
+}
+.upl-tile--metered .upl-bar-fill {
+  width: 100%;
+  animation: none;
+  transform: scaleX(var(--upl-p, 0));
+  transform-origin: left center;
+  transition: transform 160ms linear;
+}
+@keyframes upl-indeterminate {
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+.upl-label {
+  position: relative;
+  z-index: 1;
+  padding: 0.4rem 0.75rem 0.6rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  color: #fff;
+}
+
+.upl-tile--done .upl-veil {
+  opacity: 0;
+  transition: opacity 280ms ease;
+}
+.upl-tile--fail .upl-shimmer::after,
+.upl-tile--fail .upl-bar-fill {
+  animation: none;
+}
+.upl-tile--fail .upl-veil {
+  background: linear-gradient(to top, rgba(140, 30, 30, 0.72), rgba(0, 0, 0, 0.15) 50%, transparent);
+}
+
+.wk-files-drop--busy {
+  animation: upl-drop-pulse 1.4s ease-in-out infinite;
+}
+@keyframes upl-drop-pulse {
+  50% {
+    border-color: color-mix(in srgb, var(--fg) 55%, var(--card-border));
+    background: color-mix(in srgb, var(--fg) 8%, var(--panel));
+  }
+}
+
+.ml-picker-upload-zone .upl-strip {
+  align-self: stretch;
+  width: 100%;
+  margin-top: 0.65rem;
+}
+.ml-attachments > .upl-strip {
+  grid-column: 1 / -1;
+  margin: 0 0 0.35rem;
+}
+.em-compose-images > .upl-tile {
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .upl-shimmer::after,
+  .upl-bar-fill,
+  .wk-files-drop--busy {
+    animation: none;
+  }
+  .upl-tile--metered .upl-bar-fill {
+    transform: scaleX(var(--upl-p, 0.5));
+  }
+}

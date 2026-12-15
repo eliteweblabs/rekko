@@ -58,7 +58,8 @@ import {
   openMediaPicker,
   projectFileMediaFilter,
   fetchMediaAsFile,
-} from './media-picker.js?v=20260813b';
+} from './media-picker.js?v=20261215a';
+import { attachUploadVeil, createUploadPreview, uploadWithProgress } from './file-uploader.js?v=20261215a';
 import { mountProposalSalesFields } from './proposal-sales-fields.js?v=20260831a';
 
 /** Injected by os-map-loader via initWorkPanel(). */
@@ -3492,17 +3493,7 @@ function liftWorkBodyFigure(figure, surface) {
   if (block && block !== figure) block.after(figure);
 }
 
-function insertWorkBodyImage(surface, url, alt) {
-  const img = document.createElement('img');
-  img.className = 'wk-md-img';
-  img.src = url;
-  img.alt = alt || 'Image';
-  img.loading = 'lazy';
-  const figure = document.createElement('figure');
-  figure.className = 'wk-md-figure';
-  figure.contentEditable = 'false';
-  figure.appendChild(img);
-
+function placeWorkBodyBlock(surface, node) {
   const spacer = document.createElement('div');
   spacer.className = 'wk-md-line';
   spacer.innerHTML = '<br>';
@@ -3521,7 +3512,7 @@ function insertWorkBodyImage(surface, url, alt) {
   surface.focus();
   const sel = window.getSelection();
   if (!sel?.rangeCount || !surface.contains(sel.anchorNode)) {
-    surface.appendChild(figure);
+    surface.appendChild(node);
     surface.appendChild(spacer);
     placeCaret();
     return;
@@ -3529,10 +3520,12 @@ function insertWorkBodyImage(surface, url, alt) {
   const range = sel.getRangeAt(0);
   const block = closestWorkBodyBlock(surface, range.startContainer);
   range.deleteContents();
-  if (block) block.after(figure);
-  else range.insertNode(figure);
-  liftWorkBodyFigure(figure, surface);
-  figure.after(spacer);
+  if (block?.parentElement && block !== node) block.after(node);
+  else if (!node.parentElement) range.insertNode(node);
+  if (!node.parentElement) surface.appendChild(node);
+  liftWorkBodyFigure(node, surface);
+  if (!node.parentElement) surface.appendChild(node);
+  node.after(spacer);
   placeCaret();
 }
 
@@ -3585,18 +3578,6 @@ function collectClipboardImageFiles(dt) {
   return out;
 }
 
-async function uploadWorkBodyImage(slug, file) {
-  const form = new FormData();
-  form.append('file', file);
-  const res = await fetch(`/api/work/${encodeURIComponent(slug)}/files`, {
-    method: 'POST',
-    body: form,
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-  return data.file;
-}
-
 /**
  * Notes-style body editor: contenteditable surface synced to markdown (with ![](url) images).
  */
@@ -3644,29 +3625,37 @@ function createWorkBodyEditor(opts = {}) {
       return;
     }
 
+    let preview;
+    if (replaceImg?.isConnected) {
+      replaceImg.classList.add('wk-md-img');
+      const figure = wrapWorkBodyImage(replaceImg);
+      liftWorkBodyFigure(figure, surface);
+      preview = attachUploadVeil(figure);
+    } else {
+      preview = createUploadPreview(resolved, { layout: 'inline' });
+      preview.el.classList.add('wk-md-figure');
+      placeWorkBodyBlock(surface, preview.el);
+    }
+
     uploading += 1;
-    surface.classList.add('wk-md-uploading');
     try {
-      const uploaded = await uploadWorkBodyImage(slug, resolved);
-      if (replaceImg?.isConnected) {
-        replaceImg.src = uploaded.url;
-        replaceImg.alt = uploaded.filename || replaceImg.alt || 'Image';
-        const figure = wrapWorkBodyImage(replaceImg);
-        liftWorkBodyFigure(figure, surface);
-      } else {
-        insertWorkBodyImage(surface, uploaded.url, uploaded.filename || 'Image');
-      }
+      const data = await uploadWithProgress(`/api/work/${encodeURIComponent(slug)}/files`, resolved, {
+        onProgress: (ratio) => preview.setProgress(ratio),
+      });
+      const uploaded = data?.file;
+      if (!data?.ok || !uploaded?.url) throw new Error(data?.error || 'Image upload failed');
+      await preview.reveal(uploaded.url, uploaded.filename || 'Image');
       syncMarkdown();
       opts.onImageUploaded?.(uploaded);
     } catch (e) {
+      const src = preview.el.querySelector('img')?.getAttribute('src') || '';
+      if (!isPersistableWorkImageSrc(src)) preview.el.remove();
+      preview.revoke();
       showWorkEditorToast(e.message || 'Image upload failed');
       throw e;
     } finally {
       uploading -= 1;
-      if (uploading <= 0) {
-        uploading = 0;
-        surface.classList.remove('wk-md-uploading');
-      }
+      if (uploading <= 0) uploading = 0;
     }
   }
 
@@ -5183,33 +5172,67 @@ function mountWorkFilesSection(container, slug, initialFiles) {
     }
   }
 
+  function mountUploadingFileCard(file) {
+    const card = document.createElement('div');
+    card.className = 'wk-file-card wk-file-card--uploading';
+    const preview = createUploadPreview(file, { layout: 'thumb' });
+    card.appendChild(preview.el);
+    const meta = document.createElement('div');
+    meta.className = 'wk-file-meta';
+    const name = document.createElement('span');
+    name.className = 'wk-file-name';
+    name.textContent = file.name || 'file';
+    const status = document.createElement('span');
+    status.className = 'wk-file-size';
+    status.textContent = 'Waiting';
+    meta.append(name, status);
+    card.appendChild(meta);
+    grid.hidden = false;
+    drop.classList.remove('wk-files-drop--empty');
+    grid.appendChild(card);
+    return { file, preview, status };
+  }
+
   async function uploadFilesToProject(files, opts = {}) {
     if (!files?.length) return;
     uploadBtn.disabled = true;
     libraryBtn.disabled = true;
+    drop.classList.add('wk-files-drop--busy');
     updateDeBtnLabel(uploadBtn, 'Uploading…');
+    const jobs = files.map((file) => mountUploadingFileCard(file));
+    const errors = [];
     try {
-      for (const file of files) {
-        const form = new FormData();
-        form.append('file', file);
-        const headers = opts.fromLibrary ? { 'X-From-Media-Library': '1' } : undefined;
-        const res = await fetch(`/api/work/${encodeURIComponent(slug)}/files`, {
-          method: 'POST',
-          body: form,
-          headers,
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      for (const job of jobs) {
+        job.status.textContent = 'Uploading';
+        try {
+          const data = await uploadWithProgress(`/api/work/${encodeURIComponent(slug)}/files`, job.file, {
+            headers: opts.fromLibrary ? { 'X-From-Media-Library': '1' } : undefined,
+            onProgress: (ratio) => {
+              job.preview.setProgress(ratio);
+              job.status.textContent = ratio >= 1 ? 'Finishing' : `${Math.round(ratio * 100)}%`;
+            },
+          });
+          if (!data?.ok) throw new Error(data?.error || 'Upload failed');
+          job.preview.succeed();
+          job.status.textContent = 'Done';
+        } catch (e) {
+          job.preview.fail();
+          job.status.textContent = 'Failed';
+          errors.push(`${job.file.name || 'file'}: ${e.message || 'Upload failed'}`);
+        }
       }
       const listRes = await fetch(`/api/work/${encodeURIComponent(slug)}/files`, { cache: 'no-store' });
       const listData = await listRes.json();
       renderFiles(listData.files || []);
+      for (const job of jobs) job.preview.revoke();
+      if (errors.length) alert(errors.join('\n'));
     } catch (e) {
       alert(`Upload failed: ${e.message}`);
       throw e;
     } finally {
       uploadBtn.disabled = false;
       libraryBtn.disabled = false;
+      drop.classList.remove('wk-files-drop--busy');
       updateDeBtnLabel(uploadBtn, 'Upload files');
     }
   }

@@ -2244,9 +2244,10 @@ html.reave-agent-asleep
 .wk-file-thumb {
   width: 100%;
   aspect-ratio: 1;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  background: color-mix(in srgb, var(--fg) 6%, var(--card));
 }
 .wk-file-doc {
   width: 100%;

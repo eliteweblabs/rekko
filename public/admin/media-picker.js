@@ -3,6 +3,7 @@
  */
 import { escHtml, adminFetch, readAdminJson } from './shared.js?v=20260810a';
 import { closeOsDialogBackdrop, openOsDialogBackdrop } from './os-dialog.js?v=20260826a';
+import { createUploadPreview, ensureUploadStrip, uploadWithProgress } from './file-uploader.js?v=20261215a';
 
 const MEDIA_API = '/api/admin/media';
 const MEDIA_MAX_BYTES = 10 * 1024 * 1024;
@@ -10,13 +11,10 @@ const MEDIA_MAX_BYTES = 10 * 1024 * 1024;
 const DEFAULT_UPLOAD_ACCEPT =
   'image/png,image/jpeg,image/webp,image/avif,image/gif,image/svg+xml,application/pdf,application/zip,.zip,.avif';
 
-/** POST a file into the media library. */
-export async function uploadMediaLibraryFile(file) {
-  const fd = new FormData();
-  fd.append('file', file);
-  const res = await adminFetch(MEDIA_API, { method: 'POST', body: fd });
-  const json = await readAdminJson(res);
-  if (!res.ok || !json.ok) throw new Error(json.error || `HTTP ${res.status}`);
+/** POST a file into the media library. Optional onProgress receives 0..1. */
+export async function uploadMediaLibraryFile(file, opts = {}) {
+  const json = await uploadWithProgress(MEDIA_API, file, { onProgress: opts.onProgress });
+  if (!json?.ok || !json.item) throw new Error(json?.error || 'Upload failed');
   return json.item;
 }
 
@@ -75,6 +73,7 @@ export function openMediaPicker(opts) {
 
   return new Promise((resolve) => {
     let settled = false;
+    const livePreviews = [];
     const onBackdropClick = (ev) => {
       if (ev.target === backdrop) finish(null);
     };
@@ -84,6 +83,7 @@ export function openMediaPicker(opts) {
     const finish = (value) => {
       if (settled) return;
       settled = true;
+      for (const preview of livePreviews) preview.revoke();
       backdrop.dataset.sheetDismiss = 'false';
       backdrop.removeEventListener('click', onBackdropClick);
       document.removeEventListener('keydown', onKey);
@@ -138,17 +138,15 @@ export function openMediaPicker(opts) {
     const setUploadBusy = (busy) => {
       uploadBusy = busy;
       if (!(uploadZone instanceof HTMLElement)) return;
-      uploadZone.classList.toggle('ml-picker-upload-zone--busy', busy);
+      uploadZone.classList.toggle('wk-files-drop--busy', busy);
       const title = uploadZone.querySelector('.ml-picker-upload-title');
       const sub = uploadZone.querySelector('.ml-picker-upload-sub');
       const cta = uploadZone.querySelector('.ml-picker-upload-cta');
-      if (title) title.textContent = busy ? 'Uploading…' : 'Upload';
+      if (title) title.textContent = busy ? 'Uploading' : 'Upload';
       if (sub) {
-        sub.textContent = busy
-          ? 'Adding to the library…'
-          : 'Drop files here or click to browse';
+        sub.textContent = busy ? 'Keep this open — progress shows on each file.' : 'Drop files here or click to browse';
       }
-      if (cta) cta.textContent = busy ? 'Uploading…' : 'Select files';
+      if (cta) cta.textContent = busy ? 'Uploading' : 'Select files';
     };
 
     /** @param {object[]} items */
@@ -214,6 +212,7 @@ export function openMediaPicker(opts) {
       const errors = [];
       let attached = 0;
       let lastAttached = null;
+      const strip = uploadZone instanceof HTMLElement ? ensureUploadStrip(uploadZone) : null;
       try {
         for (const file of picked) {
           const validationError = validateUpload(file);
@@ -221,17 +220,28 @@ export function openMediaPicker(opts) {
             errors.push(`${file.name || 'file'}: ${validationError}`);
             continue;
           }
+          const preview = createUploadPreview(file, { layout: 'thumb' });
+          livePreviews.push(preview);
+          strip?.appendChild(preview.el);
           try {
-            const item = await uploadMediaLibraryFile(file);
+            const item = await uploadMediaLibraryFile(file, {
+              onProgress: (ratio) => preview.setProgress(ratio),
+            });
             if (!item || !filter(item)) {
+              preview.fail();
               errors.push(`${file.name || 'file'}: Not allowed for this picker.`);
               continue;
             }
             const applied = await opts.onPick(item);
-            if (applied === false) continue;
+            if (applied === false) {
+              preview.el.remove();
+              continue;
+            }
+            preview.succeed();
             attached += 1;
             lastAttached = item;
           } catch (e) {
+            preview.fail();
             errors.push(`${file.name || 'file'}: ${e?.message || 'Upload failed'}`);
           }
         }
@@ -251,7 +261,7 @@ export function openMediaPicker(opts) {
         uploadInput.click();
       };
       uploadZone.addEventListener('click', (e) => {
-        if (e.target.closest('.ml-picker-upload-cta')) return;
+        if (e.target.closest('.ml-picker-upload-cta, .upl-strip, .upl-tile')) return;
         openFilePicker();
       });
       uploadZone.querySelector('.ml-picker-upload-cta')?.addEventListener('click', (e) => {

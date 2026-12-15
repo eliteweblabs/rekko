@@ -10,6 +10,7 @@ import {
   isEditableRasterType,
   openImageEditor,
 } from './media-image-editor.js?v=20261026a';
+import { createUploadPreview, uploadWithProgress } from './file-uploader.js?v=20261215a';
 
 const MEDIA_API = '/api/admin/media';
 const ACCEPT =
@@ -400,15 +401,10 @@ async function fetchItems() {
   }
 }
 
-async function uploadFile(file) {
-  const fd = new FormData();
-  fd.append('file', file);
-  const res = await adminFetch(MEDIA_API, { method: 'POST', body: fd });
-  const json = await readAdminJson(res);
-  if (!res.ok || !json.ok) throw new Error(json.error || `HTTP ${res.status}`);
-  if (json.item) {
-    state.items = [json.item, ...state.items.filter((i) => i.id !== json.item.id)];
-  }
+async function uploadFile(file, opts = {}) {
+  const json = await uploadWithProgress(MEDIA_API, file, { onProgress: opts.onProgress });
+  if (!json?.ok || !json.item) throw new Error(json?.error || 'Upload failed');
+  state.items = [json.item, ...state.items.filter((i) => i.id !== json.item.id)];
   return json.item;
 }
 
@@ -454,17 +450,36 @@ async function uploadFiles(fileList) {
   if (!files.length) return;
 
   state.uploading = true;
-  renderAndBind();
+  const root = rootEl();
+  root?.classList.add('ml-is-uploading');
+  const trigger = root?.querySelector('#ml-upload-trigger');
+  if (trigger instanceof HTMLButtonElement) trigger.disabled = true;
+  const anchor =
+    root?.querySelector('.ml-attachments') ||
+    root?.querySelector('.ml-dropzone--empty') ||
+    root?.querySelector('.ml-panel-scroll');
+  const strip = document.createElement('div');
+  strip.className = 'upl-strip';
+  if (anchor instanceof HTMLElement) {
+    if (anchor.classList.contains('ml-dropzone--empty')) anchor.after(strip);
+    else anchor.prepend(strip);
+  }
 
   const errors = [];
+  const previews = [];
   let uploaded = 0;
   let lastItem = null;
   try {
     for (const file of files) {
+      const preview = createUploadPreview(file, { layout: 'thumb' });
+      previews.push(preview);
+      strip.appendChild(preview.el);
       try {
-        lastItem = await uploadFile(file);
+        lastItem = await uploadFile(file, { onProgress: (ratio) => preview.setProgress(ratio) });
+        preview.succeed();
         uploaded += 1;
       } catch (e) {
+        preview.fail();
         errors.push(`${file.name || 'file'}: ${e.message || 'failed'}`);
       }
     }
@@ -490,6 +505,7 @@ async function uploadFiles(fileList) {
     } else {
       renderAndBind();
     }
+    for (const preview of previews) preview.revoke();
   }
 }
 

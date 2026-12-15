@@ -165,7 +165,7 @@ import {
   syncWorkAuditingPoll,
   stopWorkAuditingPoll,
   deleteWork,
-} from './work-panel.js?v=20261130a';
+} from './work-panel.js?v=20261215a';
 import {
   initTodoPanel,
   todoState,
@@ -315,7 +315,7 @@ import { loadSocialLeadScannerTab } from './social-lead-scanner-panel.js?v=20260
 import {
   initMediaPanel,
   loadMediaTab,
-} from './media-panel.js?v=20260826a';
+} from './media-panel.js?v=20261215a';
 import {
   initModulesPanel,
   loadModulesTab,
@@ -341,7 +341,8 @@ import {
   BRANDING_RASTER_PICKER_UPLOAD_ACCEPT,
   validateBrandingMediaUpload,
   validateBrandingRasterMediaUpload,
-} from './media-picker.js?v=20261026b';
+} from './media-picker.js?v=20261215a';
+import { createUploadPreview, uploadWithProgress } from './file-uploader.js?v=20261215a';
 import { openImageEditor, isEditableRasterFile } from './media-image-editor.js?v=20261026a';
 import { bindProfileSignatureEditor } from './profile-signature-editor.js?v=20260826a';
 
@@ -20095,7 +20096,7 @@ async function filesFromClipboardHtml(html) {
   return out;
 }
 
-async function uploadEmailComposeImage(file) {
+async function uploadEmailComposeImage(file, opts = {}) {
   const ext =
     file.type === 'image/jpeg'
       ? 'jpg'
@@ -20110,11 +20111,8 @@ async function uploadEmailComposeImage(file) {
   const upload = file.name && file.name !== uniqueName
     ? new File([file], uniqueName, { type: file.type || `image/${ext === 'jpg' ? 'jpeg' : ext}` })
     : file;
-  const form = new FormData();
-  form.append('file', upload);
-  const res = await adminFetch('/api/admin/media', { method: 'POST', body: form });
-  const json = await readAdminJson(res, 'Image upload');
-  if (!res.ok || !json.ok) throw new Error(json.error || 'Upload failed');
+  const json = await uploadWithProgress('/api/admin/media', upload, { onProgress: opts?.onProgress });
+  if (!json?.ok || !json.item) throw new Error(json.error || 'Upload failed');
   return json.item;
 }
 
@@ -20243,20 +20241,26 @@ async function addEmailComposeImages(files, host) {
       osAlert({ title: 'Too many attachments', bodyHtml: '<p>You can attach up to 8 files to one email.</p>' });
       break;
     }
-    emailComposeUploading += 1;
+    const preview = createUploadPreview(file, { layout: 'thumb' });
     renderEmailComposeImageStrip(host);
+    if (host instanceof HTMLElement) {
+      host.hidden = false;
+      host.appendChild(preview.el);
+    }
     try {
-      const item = await uploadEmailComposeImage(file);
+      const item = await uploadEmailComposeImage(file, { onProgress: (ratio) => preview.setProgress(ratio) });
       const next = mediaItemToComposeImage(item);
       if (next && !current.some((row) => row.mediaId === next.mediaId)) {
         current.push(next);
         emailState.compose.images = [...current];
       }
+      preview.succeed();
     } catch (e) {
+      preview.fail();
       osAlert({ title: 'Could not add image', bodyHtml: `<p>${escHtml(e.message || 'Upload failed')}</p>` });
     } finally {
-      emailComposeUploading = Math.max(0, emailComposeUploading - 1);
       renderEmailComposeImageStrip(host);
+      preview.revoke();
     }
   }
   scheduleEmailDraftSave();
