@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import {
   classifyChatButtonHref,
+  parseAssistantChatButtons,
   parseWorkChatReturn,
   withChatReturnHref,
 } from '../src/lib/chatResponseRenderer.ts';
@@ -52,6 +53,66 @@ test('classifies vendor links as external', () => {
   assert.equal(classifyChatButtonHref('https://porkbun.com/account/login').kind, 'external');
   assert.equal(classifyChatButtonHref('/admin/?tab=email').kind, 'admin');
   assert.equal(classifyChatButtonHref('/c/abc-123').kind, 'portal');
+});
+
+test('parses reply buttons and hides the json fence', () => {
+  const parsed = parseAssistantChatButtons(
+    [
+      'Delete the Acme site?',
+      '```json',
+      JSON.stringify([
+        { type: 'reply', label: 'Yes, delete it', variant: 'danger' },
+        { type: 'reply', label: 'No', variant: 'secondary' },
+      ]),
+      '```',
+    ].join('\n'),
+  );
+  assert.equal(parsed.text, 'Delete the Acme site?');
+  assert.deepEqual(
+    parsed.replies.map((reply) => reply.label),
+    ['Yes, delete it', 'No'],
+  );
+  assert.equal(parsed.replies[0]?.variant, 'danger');
+  assert.equal(parsed.replies[0]?.text, 'Yes, delete it');
+  assert.equal(parsed.replies[1]?.variant, 'secondary');
+  assert.equal(parsed.buttons.length, 0);
+});
+
+test('reply text can differ from the label, and picks share a fence with links', () => {
+  const parsed = parseAssistantChatButtons(
+    [
+      'Which client?',
+      '```json',
+      JSON.stringify([
+        { type: 'reply', label: 'Acme Co', text: 'Acme Co' },
+        { type: 'reply', label: 'Use Beacon', text: 'Beacon Hill' },
+        { type: 'button', label: 'Open work', href: '/admin/?tab=work' },
+      ]),
+      '```',
+    ].join('\n'),
+  );
+  assert.equal(parsed.replies[0]?.variant, 'primary');
+  assert.equal(parsed.replies[1]?.text, 'Beacon Hill');
+  assert.equal(parsed.replies[1]?.variant, 'secondary');
+  assert.equal(parsed.buttons.length, 1);
+  assert.equal(parsed.buttons[0]?.href, '/admin/?tab=work');
+});
+
+test('accepts a replies wrapper, caps the list, and drops empties', () => {
+  const parsed = parseAssistantChatButtons(
+    '```json\n' +
+      JSON.stringify({
+        type: 'replies',
+        options: ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', '  ', { label: 'One' }],
+      }) +
+      '\n```',
+  );
+  assert.deepEqual(
+    parsed.replies.map((reply) => reply.label),
+    ['One', 'Two', 'Three', 'Four', 'Five', 'Six'],
+  );
+  assert.equal(parsed.replies[0]?.variant, 'primary');
+  assert.equal(parsed.replies[5]?.variant, 'secondary');
 });
 
 for (const line of results) console.log(line);

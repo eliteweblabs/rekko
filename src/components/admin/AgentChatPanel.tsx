@@ -75,6 +75,7 @@ import {
   openExternalHref,
   parseAssistantChatButtons,
   withChatReturnHref,
+  type ChatReplyResponse,
 } from '../../lib/chatResponseRenderer';
 import { combineAbortSignals, isSseStalledError, readSseStream } from '../../lib/chatAgentSse';
 import { formatAgentUsageLine, type AgentUsageSummary } from '../../lib/agentUsage';
@@ -2177,6 +2178,18 @@ type ChatNavContextValue = {
 
 const ChatNavContext = createContext<ChatNavContextValue>({ threadId: null, fromFocus: false });
 
+type ChatReplyContextValue = {
+  /** Send this text as the next user message. False when the composer refused it. */
+  send: (text: string) => boolean;
+  /** False while a turn is in flight or the app is reloading after a deploy. */
+  accepting: boolean;
+};
+
+const ChatReplyContext = createContext<ChatReplyContextValue>({
+  send: () => false,
+  accepting: false,
+});
+
 function ChatMarkdownLink(props: { href?: string; children?: ReactNode }) {
   const { threadId, fromFocus } = useContext(ChatNavContext);
   const href = withChatReturnHref(props.href || '', threadId, { fromFocus });
@@ -2213,9 +2226,39 @@ function ChatMarkdownLink(props: { href?: string; children?: ReactNode }) {
   );
 }
 
+function ChatReplyRow({ replies }: { replies: ChatReplyResponse[] }) {
+  const { send, accepting } = useContext(ChatReplyContext);
+  const isLast = useAuiState((s) => s.message.isLast);
+  const [spent, setSpent] = useState(false);
+  const live = accepting && !spent && isLast;
+
+  return (
+    <div
+      className="aui-chat-buttons"
+      role="group"
+      aria-label={live ? 'Suggested replies' : 'Suggested replies, already answered'}
+    >
+      {replies.map((reply, idx) => (
+        <button
+          key={`${reply.text}-${idx}`}
+          type="button"
+          className={`aui-chat-btn aui-chat-btn--reply aui-chat-btn--${reply.variant} aui-chat-btn--md`}
+          disabled={!live}
+          onClick={() => {
+            if (!live) return;
+            if (send(reply.text)) setSpent(true);
+          }}
+        >
+          <span className="aui-chat-btn-label">{reply.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function AssistantTextPart(props: { text?: string; status?: { type?: string } }) {
   const isStreaming = props.status?.type === 'running';
-  const { text, buttons } = useChatRenderer(props.text ?? '', { skipStructured: isStreaming });
+  const { text, buttons, replies } = useChatRenderer(props.text ?? '', { skipStructured: isStreaming });
   const { threadId, fromFocus } = useContext(ChatNavContext);
 
   if (isStreaming) {
@@ -2232,6 +2275,7 @@ function AssistantTextPart(props: { text?: string; status?: { type?: string } })
           components={chatMarkdownComponents}
         />
       ) : null}
+      {replies.length > 0 ? <ChatReplyRow replies={replies} /> : null}
       {buttons.length > 0 ? (
         <div className="aui-chat-buttons">
           {buttons.map((button, idx) => {
@@ -3194,6 +3238,8 @@ function ClaudeComposer({
   turnNotice = null,
   onDismissTurnNotice,
   pendingSteerRef,
+  replySendRef,
+  onReplyBusyChange,
 }: {
   propsRef: RefObject<AgentChatPanelProps>;
   commands: AgentHelperCommand[];
@@ -3213,6 +3259,8 @@ function ClaudeComposer({
   turnNotice?: ChatTurnNotice | null;
   onDismissTurnNotice?: () => void;
   pendingSteerRef: RefObject<boolean>;
+  replySendRef: RefObject<(text: string) => boolean>;
+  onReplyBusyChange?: (busy: boolean) => void;
 }) {
   const fieldRef = useRef<ComposerFieldHandle | null>(null);
   const composer = useComposerRuntime();
@@ -3317,6 +3365,45 @@ function ClaudeComposer({
     if (steerOnSend) steerAndSend();
     else sendNow();
   }, [deployQueueMode, queueDeploySend, sendNow, steerAndSend, steerOnSend]);
+  useEffect(() => {
+    onReplyBusyChange?.(showRunning || deployLiveReloading);
+    return () => onReplyBusyChange?.(false);
+  }, [deployLiveReloading, onReplyBusyChange, showRunning]);
+  useLayoutEffect(() => {
+    replySendRef.current = (raw: string) => {
+      const reply = raw.trim();
+      if (!reply || deployLiveReloading || showRunning) return false;
+      composer.setText(reply);
+      typedDraftRef.current = reply;
+      const el = fieldRef.current?.getElement();
+      if (el instanceof HTMLElement) {
+        renderMentionEditor(el, reply);
+        syncMentionEditorEmpty(el, reply);
+      }
+      propsRef.current?.onComposeDirty?.(false);
+      const canSendNow = composer.getState().canSend;
+      if (!canSendNow && !steerOnSend && !deployQueueMode) {
+        saveChatComposeDraft(threadId, reply);
+        propsRef.current?.onComposeDirty?.(true);
+        return false;
+      }
+      fireSend();
+      return true;
+    };
+    return () => {
+      replySendRef.current = () => false;
+    };
+  }, [
+    composer,
+    deployLiveReloading,
+    deployQueueMode,
+    fireSend,
+    propsRef,
+    replySendRef,
+    showRunning,
+    steerOnSend,
+    threadId,
+  ]);
   const helpers = useSlashHelpers(propsRef, commands, fieldRef, sendBlocked, fireSend);
   const mentions = useMentions(pendingMentionsRef, fieldRef);
   const lastUserText = useAuiState((s) => lastUserMessageText(s.thread.messages));
@@ -4164,6 +4251,19 @@ function AgentChatThreadBody({
     isRunning,
     abandonStuckLocalRun,
   );
+  const replySendRef = useRef<(text: string) => boolean>(() => false);
+  const [composerBusy, setComposerBusy] = useState(false);
+  const onReplyBusyChange = useCallback((busy: boolean) => {
+    setComposerBusy(busy);
+  }, []);
+  const replyAccepting = !composerBusy && !deployChatLock.liveReloading;
+  const replyCtx = useMemo<ChatReplyContextValue>(
+    () => ({
+      send: (text: string) => replySendRef.current(text),
+      accepting: replyAccepting,
+    }),
+    [replyAccepting],
+  );
   const lightbox = useContext(ChatLightboxContext);
   const lightboxOpen = Boolean(lightbox?.isOpen);
   const showThreadStatus = isRunning || recovering;
@@ -4237,6 +4337,7 @@ function AgentChatThreadBody({
   }, []);
 
   return (
+    <ChatReplyContext.Provider value={replyCtx}>
     <ThreadPrimitive.Root className="aui-thread">
       <SteerQueueFlush
         threadId={threadId}
@@ -4265,6 +4366,8 @@ function AgentChatThreadBody({
             turnNotice={turnNotice}
             onDismissTurnNotice={onDismissTurnNotice}
             pendingSteerRef={pendingSteerRef}
+            replySendRef={replySendRef}
+            onReplyBusyChange={onReplyBusyChange}
           />
         </div>
       </AuiIf>
@@ -4321,6 +4424,8 @@ function AgentChatThreadBody({
                 turnNotice={turnNotice}
                 onDismissTurnNotice={onDismissTurnNotice}
                 pendingSteerRef={pendingSteerRef}
+                replySendRef={replySendRef}
+                onReplyBusyChange={onReplyBusyChange}
               />
               <p className="aui-disclaimer">{readCompanyBrandName()} can make mistakes. Double-check results.</p>
             </div>
@@ -4328,6 +4433,7 @@ function AgentChatThreadBody({
         </div>
       </AuiIf>
     </ThreadPrimitive.Root>
+    </ChatReplyContext.Provider>
   );
 }
 

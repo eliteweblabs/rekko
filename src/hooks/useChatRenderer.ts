@@ -1,9 +1,14 @@
 import { useMemo } from 'react';
-import { parseAssistantChatButtons, type ChatButtonResponse } from '../lib/chatResponseRenderer';
+import {
+  parseAssistantChatButtons,
+  type ChatButtonResponse,
+  type ChatReplyResponse,
+} from '../lib/chatResponseRenderer';
 
 export type UseChatRendererResult = {
   text: string;
   buttons: ChatButtonResponse[];
+  replies: ChatReplyResponse[];
   hasStructured: boolean;
 };
 
@@ -20,13 +25,14 @@ export function useChatRenderer(
   const skipStructured = options?.skipStructured ?? false;
   return useMemo(() => {
     if (skipStructured) {
-      return { text: content, buttons: [], hasStructured: false };
+      return { text: content, buttons: [], replies: [], hasStructured: false };
     }
-    const { text, buttons } = parseAssistantChatButtons(content);
+    const { text, buttons, replies } = parseAssistantChatButtons(content);
     return {
       text,
       buttons,
-      hasStructured: buttons.length > 0,
+      replies,
+      hasStructured: buttons.length > 0 || replies.length > 0,
     };
   }, [content, skipStructured]);
 }

@@ -3,9 +3,17 @@ import { isSafeLinkHref } from './safeLinkUrl';
 /**
  * Parse structured button blocks embedded in assistant chat messages.
  *
- * Agents can append:
+ * Agents can append link buttons:
  * ```json
  * { "type": "button", "label": "Open project", "href": "https://…" }
+ * ```
+ *
+ * And reply buttons, which send a short message back into the chat:
+ * ```json
+ * [
+ *   { "type": "reply", "label": "Yes, send it", "variant": "primary" },
+ *   { "type": "reply", "label": "Not yet", "variant": "secondary" }
+ * ]
  * ```
  */
 
@@ -18,11 +26,26 @@ export type ChatButtonResponse = {
   target?: '_blank' | '_self';
 };
 
+export type ChatReplyVariant = 'primary' | 'secondary' | 'danger';
+
+export type ChatReplyResponse = {
+  type: 'reply';
+  /** Visible label. */
+  label: string;
+  /** Message sent when tapped. Defaults to the label. */
+  text: string;
+  variant: ChatReplyVariant;
+};
+
 export type ChatActionResponse = {
   type: 'action';
   action: string;
   params?: Record<string, unknown>;
 };
+
+const MAX_CHAT_REPLIES = 6;
+const MAX_REPLY_LABEL = 80;
+const MAX_REPLY_TEXT = 240;
 
 export type StructuredChatResponse = ChatButtonResponse | ChatActionResponse | Record<string, unknown>;
 
@@ -188,6 +211,78 @@ export function getButtonProps(response: ChatButtonResponse) {
   } as const;
 }
 
+function cleanReplyField(value: string, max: number): string {
+  return value
+    .replace(/[\u0000-\u001F\u007F]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+}
+
+function replyVariant(raw: unknown, label: string, index: number): ChatReplyVariant {
+  if (raw === 'danger' || raw === 'secondary' || raw === 'primary') return raw;
+  if (/^(no|nope|not yet|not now|cancel|never mind|none of these)\b/i.test(label)) return 'secondary';
+  return index === 0 ? 'primary' : 'secondary';
+}
+
+function normalizeReply(
+  data: { label?: unknown; text?: unknown; variant?: unknown },
+  index: number,
+): ChatReplyResponse | null {
+  if (typeof data.label !== 'string') return null;
+  const label = cleanReplyField(data.label, MAX_REPLY_LABEL);
+  if (!label) return null;
+  const textSource = typeof data.text === 'string' && data.text.trim() ? data.text : data.label;
+  const text = cleanReplyField(textSource, MAX_REPLY_TEXT);
+  if (!text) return null;
+  return { type: 'reply', label, text, variant: replyVariant(data.variant, label, index) };
+}
+
+function pushReply(out: ChatReplyResponse[], seen: Set<string>, reply: ChatReplyResponse | null): void {
+  if (!reply || out.length >= MAX_CHAT_REPLIES) return;
+  const key = reply.text.toLowerCase();
+  if (seen.has(key)) return;
+  seen.add(key);
+  out.push(reply);
+}
+
+/** Pull tap-to-reply choices out of structured blocks. Link buttons are ignored. */
+export function collectChatReplies(structured: StructuredChatResponse[]): ChatReplyResponse[] {
+  const out: ChatReplyResponse[] = [];
+  const seen = new Set<string>();
+  for (const item of structured) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as {
+      type?: unknown;
+      label?: unknown;
+      text?: unknown;
+      variant?: unknown;
+      options?: unknown;
+    };
+    if (rec.type === 'reply') {
+      pushReply(out, seen, normalizeReply(rec, out.length));
+      continue;
+    }
+    if (rec.type !== 'replies' || !Array.isArray(rec.options)) continue;
+    for (const opt of rec.options) {
+      if (out.length >= MAX_CHAT_REPLIES) break;
+      if (typeof opt === 'string') {
+        pushReply(out, seen, normalizeReply({ label: opt }, out.length));
+        continue;
+      }
+      if (!opt || typeof opt !== 'object') continue;
+      const choice = opt as { label?: unknown; text?: unknown; variant?: unknown };
+      const label = typeof choice.label === 'string' ? choice.label : typeof choice.text === 'string' ? choice.text : '';
+      pushReply(
+        out,
+        seen,
+        normalizeReply({ label, text: choice.text, variant: choice.variant }, out.length),
+      );
+    }
+  }
+  return out;
+}
+
 export function stripStructuredJsonBlocks(text: string): string {
   return text.replace(JSON_BLOCK_RE, '').trim();
 }
@@ -223,6 +318,7 @@ export function isRedundantInChatButton(href: string): boolean {
 export function parseAssistantChatButtons(text: string): {
   text: string;
   buttons: ChatButtonResponse[];
+  replies: ChatReplyResponse[];
 } {
   const structured = extractStructuredResponses(text);
   const buttons = structured.filter(
@@ -232,5 +328,6 @@ export function parseAssistantChatButtons(text: string): {
   return {
     text: stripStructuredJsonBlocks(text),
     buttons,
+    replies: collectChatReplies(structured),
   };
 }

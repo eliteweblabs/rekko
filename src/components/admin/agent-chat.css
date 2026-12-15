@@ -556,6 +556,31 @@
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
+button.aui-chat-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  text-align: center;
+}
+
+.aui-chat-btn--reply .aui-chat-btn-label {
+  white-space: normal;
+}
+
+.aui-chat-btn--danger {
+  border-color: color-mix(in srgb, var(--danger, #dc2626) 45%, var(--card-border));
+  background: var(--danger-soft-bg, rgba(239, 68, 68, 0.12));
+  color: var(--fg);
+}
+
+.aui-chat-btn--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger, #dc2626) 18%, var(--card));
+}
+
+.aui-chat-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .aui-msg-actions {
   display: flex;
   gap: 0.35rem;
