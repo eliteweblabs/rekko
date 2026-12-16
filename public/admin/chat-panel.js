@@ -1356,8 +1356,16 @@ function scheduleClearChatComposeSession(delayMs = 3400) {
   }, delayMs);
 }
 
+/**
+ * Explicit navigation (new session, open a thread) must replace the pane even
+ * while a compose session or in-flight reply would otherwise block teardown.
+ * Background refresh and tab-return keep the guard.
+ */
+let allowChatPaneTeardown = false;
+
 /** Live compose — dictation, focus, unsent text in this tab. Blocks pane teardown. */
 function isChatComposeLiveEngaged() {
+  if (allowChatPaneTeardown) return false;
   if (chatState.composeSession || chatState.sending) return true;
   if (chatState.composeDirty) return true;
   try {
@@ -1394,6 +1402,30 @@ function clearChatComposeLiveState() {
   } catch {
     /* ignore */
   }
+}
+
+/** Drop compose protection for one synchronous pane render, then restore it. */
+function withChatPaneTeardown(fn) {
+  clearChatComposeLiveState();
+  const prev = allowChatPaneTeardown;
+  allowChatPaneTeardown = true;
+  try {
+    return fn();
+  } finally {
+    allowChatPaneTeardown = prev;
+  }
+}
+
+/** Thread id stamped on the mounted pane. Null when the host predates the stamp. */
+function mountedChatPaneThreadId() {
+  const host = getChatPanel()?.querySelector('#ch-thread-root');
+  if (!(host instanceof HTMLElement)) return null;
+  return host.dataset.threadId || null;
+}
+
+function chatPaneIsStale(id) {
+  const paneThread = mountedChatPaneThreadId();
+  return paneThread != null && paneThread !== id;
 }
 
 function bindChatComposeProtectionEvents() {
@@ -2007,8 +2039,9 @@ function createChatListItem(t) {
       `<span class="em-item-summary ch-item-title">${escHtml(displaySessionTitle(t.title))}</span>` +
     `</span>`;
   item.addEventListener('click', () => {
-    if (t.id === chatState.activeId) return;
-    void openChat(t.id);
+    const paneStale = chatPaneIsStale(t.id);
+    if (t.id === chatState.activeId && !paneStale) return;
+    void openChat(t.id, { force: paneStale });
   });
   return item;
 }
@@ -2654,6 +2687,7 @@ function renderChatPane() {
   const threadHost = document.createElement('div');
   threadHost.className = 'ch-thread-root';
   threadHost.id = 'ch-thread-root';
+  threadHost.dataset.threadId = chatState.activeId || '';
   pane.appendChild(threadHost);
 
   root.classList.add('ch-pane-active');
@@ -2722,8 +2756,14 @@ async function startNewChat(opts = {}) {
     chatState.refetchAttemptedId = null;
     rememberChatActiveId(thread.id);
     chatState.paneLoading = false;
+    chatState.sending = false;
     await waitForAgentChatApi();
-    renderChatPanel();
+    // Compose-live and an in-flight reply block pane teardown so a background
+    // refresh cannot wipe the composer. New Chat is an explicit switch — the
+    // new row must become the open thread, not only a sidebar highlight.
+    withChatPaneTeardown(() => {
+      renderChatPanel();
+    });
   } catch (e) {
     disarmComposerKeyboardBridge();
     chatState.autoFocusComposer = false;
@@ -2737,7 +2777,7 @@ async function openChatImpl(id, opts = {}) {
     syncChatSidebarActiveState({ scroll: true });
     return;
   }
-  if (id === chatState.activeId && force && isChatComposeLiveEngaged()) {
+  if (id === chatState.activeId && force && isChatComposeLiveEngaged() && !chatPaneIsStale(id)) {
     const root = getChatPanel();
     const host = root?.querySelector('#ch-thread-root');
     if (host && window.__reaveAgentChat?.syncMessages) {
@@ -2788,7 +2828,9 @@ async function openChatImpl(id, opts = {}) {
     }
     syncChatSidebarActiveState({ scroll: true });
     const endRender = traceStart('chat:open:render-pane');
-    renderChatPane();
+    withChatPaneTeardown(() => {
+      renderChatPane();
+    });
     endRender();
     endOpen({ ok: true, messages: chatState.messages.length, title: chatState.title });
   } catch (e) {
@@ -2803,7 +2845,9 @@ async function openChatImpl(id, opts = {}) {
       errEl.textContent = `Could not load session: ${e.message}`;
       pane.appendChild(errEl);
     } else {
-      renderChatPane();
+      withChatPaneTeardown(() => {
+        renderChatPane();
+      });
     }
     alert(`Could not load session: ${e.message}`);
   } finally {
