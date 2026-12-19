@@ -1,5 +1,6 @@
 /**
  * GET    /api/work/[slug]/files/[id] — serve file content
+ * GET    /api/work/[slug]/files/[id]?public=1 — serve file content without auth (for media library / public pages)
  * DELETE /api/work/[slug]/files/[id] — remove file from repository
  */
 
@@ -11,11 +12,13 @@ import { jsonResponse } from '../../../../../lib/apiResponse';
 
 export const prerender = false;
 
-
 export async function GET(context: APIContext): Promise<Response> {
-  const auth = await requireDashboardUser(context);
-  if (auth instanceof Response) return auth;
-  const { userId } = auth;
+  const isPublic = context.url.searchParams.get('public') === '1';
+
+  if (!isPublic) {
+    const auth = await requireDashboardUser(context);
+    if (auth instanceof Response) return auth;
+  }
 
   const slug = context.params.slug?.trim() ?? '';
   const id = context.params.id?.trim() ?? '';
@@ -30,14 +33,16 @@ export async function GET(context: APIContext): Promise<Response> {
 
   return new Response(buffer, {
     status: 200,
-    headers: projectFileResponseHeaders(file.mediaType, file.filename, buffer.length),
+    headers: {
+      ...projectFileResponseHeaders(file.mediaType, file.filename, buffer.length),
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    },
   });
 }
 
 export async function DELETE(context: APIContext): Promise<Response> {
   const auth = await requireDashboardUser(context);
   if (auth instanceof Response) return auth;
-  const { userId } = auth;
 
   const slug = context.params.slug?.trim() ?? '';
   const id = context.params.id?.trim() ?? '';
