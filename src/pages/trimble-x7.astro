@@ -4,12 +4,12 @@ import MarketingLayout from '../layouts/MarketingLayout.astro';
 export const prerender = false;
 
 const photos = [
-  { id: 'a2c82345-3f78-4603-812f-4df9be5c072f', alt: 'Trimble X7 full kit layout' },
-  { id: '43741a01-3c20-4fbc-843e-30a9d6584283', alt: 'Trimble X7 scanner close-up' },
-  { id: '5c9a5be3-a01b-46b0-8755-b3616b439ee5', alt: 'Trimble X7 accessories' },
-  { id: '9d0cbe4c-ad13-4d43-8221-1d80a23c6d46', alt: 'Trimble X7 detail' },
-  { id: 'b2135f28-0652-495d-a68d-7d27b3ced9c8', alt: 'Dell laptop with protective case' },
-  { id: 'b7f794b7-0361-41c1-8294-c6458a43ea69', alt: 'Dell laptop case detail' },
+  { src: '/api/media/trimble-x7-img-3626', alt: 'Trimble X7 full kit layout' },
+  { src: '/api/media/trimble-x7-img-3627', alt: 'Trimble X7 scanner close-up' },
+  { src: '/api/media/trimble-x7-img-3681', alt: 'Trimble X7 accessories' },
+  { src: '/api/media/trimble-x7-img-3683', alt: 'Trimble X7 detail' },
+  { src: '/api/media/trimble-x7-dell-case-1', alt: 'Dell laptop with protective case' },
+  { src: '/api/media/trimble-x7-dell-case-2', alt: 'Dell laptop case detail' },
 ];
 ---
 
@@ -18,13 +18,11 @@ const photos = [
   description="Professionally serviced Trimble X7 terrestrial laser scanning system for sale. Complete kit: 5 batteries, dual-bay chargers, T10 tablet with Perspective 2024, tripod, Dell laptop. $24,900 OBO."
 >
   <style>
-    /* ── Reset & base ─────────────────────────────────────────────── */
     .x7 *, .x7 *::before, .x7 *::after { box-sizing: border-box; }
     .x7 { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #111; }
     .x7 img { max-width: 100%; display: block; }
     .x7 a { color: inherit; text-decoration: none; }
 
-    /* ── Tokens ───────────────────────────────────────────────────── */
     :root {
       --x7-red: #E31837;
       --x7-dark: #0a0a0a;
@@ -36,7 +34,6 @@ const photos = [
       --x7-radius: 12px;
     }
 
-    /* ── Buttons ──────────────────────────────────────────────────── */
     .x7-btn {
       display: inline-flex; align-items: center; justify-content: center;
       padding: 14px 28px; border-radius: 8px; font-size: 15px; font-weight: 600;
@@ -49,14 +46,12 @@ const photos = [
     .x7-btn-ghost:hover { border-color: #fff; background: rgba(255,255,255,.1); }
     .x7-btn-full { width: 100%; }
 
-    /* ── Section shell ────────────────────────────────────────────── */
     .x7-section { padding: 72px 24px; }
     .x7-section--alt { background: var(--x7-gray); }
     .x7-inner { max-width: var(--x7-max); margin: 0 auto; }
     .x7-section-title { font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 700; margin: 0 0 8px; text-align: center; }
     .x7-section-sub { text-align: center; color: var(--x7-muted); margin: 0 0 48px; font-size: 1.05rem; }
 
-    /* ── HERO ─────────────────────────────────────────────────────── */
     .x7-hero {
       background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 60%, #16213e 100%);
       color: #fff; padding: 80px 24px 60px;
@@ -83,7 +78,6 @@ const photos = [
     .x7-hero-img { border-radius: var(--x7-radius); overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
     .x7-hero-img img { width: 100%; height: 420px; object-fit: cover; }
 
-    /* ── TRUST BAR ────────────────────────────────────────────────── */
     .x7-trust { background: var(--x7-red); color: #fff; padding: 20px 24px; }
     .x7-trust-inner {
       max-width: var(--x7-max); margin: 0 auto;
@@ -92,23 +86,16 @@ const photos = [
     .x7-trust-item { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: .95rem; }
     .x7-trust-item svg { width: 18px; height: 18px; flex-shrink: 0; }
 
-    /* ── SPECS ────────────────────────────────────────────────────── */
-    .x7-specs-grid {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px;
-    }
+    .x7-specs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px; }
     .x7-spec-group { background: #fff; border: 1px solid var(--x7-border); border-radius: var(--x7-radius); padding: 28px; }
-    .x7-spec-group h3 { font-size: 1rem; font-weight: 700; margin: 0 0 16px; color: var(--x7-red); text-transform: uppercase; letter-spacing: .06em; font-size: .85rem; }
+    .x7-spec-group h3 { font-size: .85rem; font-weight: 700; margin: 0 0 16px; color: var(--x7-red); text-transform: uppercase; letter-spacing: .06em; }
     .x7-spec-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
     .x7-spec-table td { padding: 8px 0; border-bottom: 1px solid #f0f0f0; color: var(--x7-text); }
     .x7-spec-table td:first-child { color: var(--x7-muted); width: 42%; padding-right: 12px; }
     .x7-spec-table tr:last-child td { border-bottom: none; }
 
-    /* ── INCLUDED ─────────────────────────────────────────────────── */
     .x7-included-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin-bottom: 32px; }
-    .x7-included-card {
-      background: #fff; border: 1px solid var(--x7-border); border-radius: var(--x7-radius);
-      padding: 28px;
-    }
+    .x7-included-card { background: #fff; border: 1px solid var(--x7-border); border-radius: var(--x7-radius); padding: 28px; }
     .x7-included-icon { width: 44px; height: 44px; background: #fff0f3; border-radius: 10px; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
     .x7-included-icon svg { width: 22px; height: 22px; color: var(--x7-red); }
     .x7-included-card h4 { font-size: 1rem; font-weight: 700; margin: 0 0 12px; }
@@ -122,12 +109,8 @@ const photos = [
     .x7-service-callout strong { display: block; font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
     .x7-service-callout p { margin: 0; color: var(--x7-muted); font-size: .9rem; line-height: 1.6; }
 
-    /* ── PRICING ──────────────────────────────────────────────────── */
     .x7-pricing-grid { display: grid; grid-template-columns: 320px 1fr; gap: 40px; align-items: start; }
-    .x7-pricing-card {
-      background: var(--x7-dark); color: #fff; border-radius: var(--x7-radius);
-      padding: 36px 32px; text-align: center;
-    }
+    .x7-pricing-card { background: var(--x7-dark); color: #fff; border-radius: var(--x7-radius); padding: 36px 32px; text-align: center; }
     .x7-pricing-label { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: rgba(255,255,255,.5); margin-bottom: 12px; }
     .x7-pricing-amount { font-size: 2.6rem; font-weight: 800; line-height: 1; margin-bottom: 16px; }
     .x7-pricing-amount span { font-size: 1.2rem; font-weight: 500; color: rgba(255,255,255,.5); margin-left: 8px; }
@@ -140,15 +123,11 @@ const photos = [
     .x7-comp-table tr:last-child td { border-bottom: none; }
     .x7-pricing-note { margin: 16px 0 0; font-size: .85rem; color: var(--x7-muted); line-height: 1.6; font-style: italic; }
 
-    /* ── GALLERY ──────────────────────────────────────────────────── */
-    .x7-gallery {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
-    }
+    .x7-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
     .x7-gallery-item { border-radius: 8px; overflow: hidden; aspect-ratio: 4/3; display: block; }
     .x7-gallery-item img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease; }
     .x7-gallery-item:hover img { transform: scale(1.04); }
 
-    /* ── FORM ─────────────────────────────────────────────────────── */
     .x7-form-wrap { max-width: 680px; margin: 0 auto; }
     .x7-form { display: flex; flex-direction: column; gap: 20px; }
     .x7-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
@@ -162,7 +141,6 @@ const photos = [
     .x7-form textarea { resize: vertical; min-height: 120px; }
     .x7-form-note { text-align: center; font-size: .85rem; color: var(--x7-muted); margin: 0; min-height: 20px; }
 
-    /* ── STICKY FOOTER BAR ────────────────────────────────────────── */
     .x7-footer-bar {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
       background: var(--x7-dark); color: #fff; padding: 14px 24px;
@@ -176,7 +154,6 @@ const photos = [
     .x7-footer-bar span { font-size: .85rem; color: rgba(255,255,255,.55); }
     .x7 { padding-bottom: 72px; }
 
-    /* ── RESPONSIVE ───────────────────────────────────────────────── */
     @media (max-width: 900px) {
       .x7-hero-inner { grid-template-columns: 1fr; gap: 40px; }
       .x7-hero-img { order: -1; }
@@ -218,7 +195,7 @@ const photos = [
         </div>
         <div class="x7-hero-img">
           <img
-            src="/api/work/trimble-x7-scanner-listing-page/files/a2c82345-3f78-4603-812f-4df9be5c072f"
+            src="/api/media/trimble-x7-img-3626"
             alt="Trimble X7 3D Laser Scanner complete kit"
             loading="eager"
           />
@@ -412,12 +389,12 @@ const photos = [
           {photos.map((photo) => (
             <a
               class="x7-gallery-item"
-              href={`/api/work/trimble-x7-scanner-listing-page/files/${photo.id}`}
+              href={photo.src}
               target="_blank"
               rel="noopener"
             >
               <img
-                src={`/api/work/trimble-x7-scanner-listing-page/files/${photo.id}`}
+                src={photo.src}
                 alt={photo.alt}
                 loading="lazy"
               />
