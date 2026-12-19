@@ -350,10 +350,11 @@ const appHandler = async (
       normalizedPath === "/apple-touch-icon-precomposed.png";
     const isSeoPath = normalizedPath === "/sitemap.xml" || normalizedPath === "/robots.txt";
     const isSiteManifest = /^\/sites\/[^/]+\/manifest\.json$/.test(normalizedPath);
-    // Client micro-sites hosted inline in this repo (e.g. /resolvedata, /barbers).
+    // Client micro-sites and standalone listing pages hosted inline in this repo.
     const isClientSitePath =
       normalizedPath.startsWith("/resolvedata") ||
-      normalizedPath.startsWith("/barbers");
+      normalizedPath.startsWith("/barbers") ||
+      normalizedPath.startsWith("/trimble-x7");
     const isMarketingLike =
       normalizedPath !== "/admin" &&
       !isBrowserIconPath &&

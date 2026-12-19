@@ -4,12 +4,12 @@ import MarketingLayout from '../layouts/MarketingLayout.astro';
 export const prerender = false;
 
 const photos = [
-  { id: 'a2c82345-3f78-4603-812f-4df9be5c072f', alt: 'Trimble X7 full kit layout' },
-  { id: '43741a01-3c20-4fbc-843e-30a9d6584283', alt: 'Trimble X7 scanner close-up' },
-  { id: '5c9a5be3-a01b-46b0-8755-b3616b439ee5', alt: 'Trimble X7 accessories' },
-  { id: '9d0cbe4c-ad13-4d43-8221-1d80a23c6d46', alt: 'Trimble X7 detail' },
-  { id: 'b2135f28-0652-495d-a68d-7d27b3ced9c8', alt: 'Dell laptop with protective case' },
-  { id: 'b7f794b7-0361-41c1-8294-c6458a43ea69', alt: 'Dell laptop case detail' },
+  { src: '/api/media/trimble-x7-img-3626', alt: 'Trimble X7 full kit layout' },
+  { src: '/api/media/trimble-x7-img-3627', alt: 'Trimble X7 scanner close-up' },
+  { src: '/api/media/trimble-x7-img-3681', alt: 'Trimble X7 accessories' },
+  { src: '/api/media/trimble-x7-img-3683', alt: 'Trimble X7 detail' },
+  { src: '/api/media/trimble-x7-dell-case-1', alt: 'Dell laptop with protective case' },
+  { src: '/api/media/trimble-x7-dell-case-2', alt: 'Dell laptop case detail' },
 ];
 ---
 
@@ -17,31 +17,185 @@ const photos = [
   title="Trimble X7 3D Laser Scanner — $24,900 OBO | Complete Package"
   description="Professionally serviced Trimble X7 terrestrial laser scanning system for sale. Complete kit: 5 batteries, dual-bay chargers, T10 tablet with Perspective 2024, tripod, Dell laptop. $24,900 OBO."
 >
+  <style>
+    .x7 *, .x7 *::before, .x7 *::after { box-sizing: border-box; }
+    .x7 { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #111; }
+    .x7 img { max-width: 100%; display: block; }
+    .x7 a { color: inherit; text-decoration: none; }
+
+    :root {
+      --x7-red: #E31837;
+      --x7-dark: #0a0a0a;
+      --x7-gray: #f4f4f4;
+      --x7-border: #e0e0e0;
+      --x7-text: #333;
+      --x7-muted: #666;
+      --x7-max: 1200px;
+      --x7-radius: 12px;
+    }
+
+    .x7-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 14px 28px; border-radius: 8px; font-size: 15px; font-weight: 600;
+      cursor: pointer; border: none; transition: all .18s ease; white-space: nowrap;
+      text-decoration: none;
+    }
+    .x7-btn-primary { background: var(--x7-red); color: #fff; }
+    .x7-btn-primary:hover { background: #c01530; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(227,24,55,.3); }
+    .x7-btn-ghost { background: transparent; color: #fff; border: 2px solid rgba(255,255,255,.5); }
+    .x7-btn-ghost:hover { border-color: #fff; background: rgba(255,255,255,.1); }
+    .x7-btn-full { width: 100%; }
+
+    .x7-section { padding: 72px 24px; }
+    .x7-section--alt { background: var(--x7-gray); }
+    .x7-inner { max-width: var(--x7-max); margin: 0 auto; }
+    .x7-section-title { font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 700; margin: 0 0 8px; text-align: center; }
+    .x7-section-sub { text-align: center; color: var(--x7-muted); margin: 0 0 48px; font-size: 1.05rem; }
+
+    .x7-hero {
+      background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 60%, #16213e 100%);
+      color: #fff; padding: 80px 24px 60px;
+    }
+    .x7-hero-inner {
+      max-width: var(--x7-max); margin: 0 auto;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center;
+    }
+    .x7-badge {
+      display: inline-block; background: var(--x7-red); color: #fff;
+      font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+      padding: 6px 14px; border-radius: 4px; margin-bottom: 20px;
+    }
+    .x7-hero h1 {
+      font-size: clamp(2.2rem, 5vw, 3.4rem); font-weight: 800; line-height: 1.1;
+      margin: 0 0 16px; letter-spacing: -.02em;
+    }
+    .x7-hero h1 span { color: var(--x7-red); }
+    .x7-hero-sub { color: rgba(255,255,255,.7); font-size: 1.05rem; margin: 0 0 28px; }
+    .x7-price-block { display: flex; align-items: baseline; gap: 10px; margin-bottom: 32px; }
+    .x7-price { font-size: clamp(2.4rem, 5vw, 3.2rem); font-weight: 800; color: #fff; }
+    .x7-obo { font-size: 1.1rem; color: rgba(255,255,255,.5); font-weight: 500; }
+    .x7-hero-actions { display: flex; gap: 14px; flex-wrap: wrap; }
+    .x7-hero-img { border-radius: var(--x7-radius); overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+    .x7-hero-img img { width: 100%; height: 420px; object-fit: cover; }
+
+    .x7-trust { background: var(--x7-red); color: #fff; padding: 20px 24px; }
+    .x7-trust-inner {
+      max-width: var(--x7-max); margin: 0 auto;
+      display: flex; justify-content: center; flex-wrap: wrap; gap: 32px;
+    }
+    .x7-trust-item { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: .95rem; }
+    .x7-trust-item svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+    .x7-specs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px; }
+    .x7-spec-group { background: #fff; border: 1px solid var(--x7-border); border-radius: var(--x7-radius); padding: 28px; }
+    .x7-spec-group h3 { font-size: .85rem; font-weight: 700; margin: 0 0 16px; color: var(--x7-red); text-transform: uppercase; letter-spacing: .06em; }
+    .x7-spec-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    .x7-spec-table td { padding: 8px 0; border-bottom: 1px solid #f0f0f0; color: var(--x7-text); }
+    .x7-spec-table td:first-child { color: var(--x7-muted); width: 42%; padding-right: 12px; }
+    .x7-spec-table tr:last-child td { border-bottom: none; }
+
+    .x7-included-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin-bottom: 32px; }
+    .x7-included-card { background: #fff; border: 1px solid var(--x7-border); border-radius: var(--x7-radius); padding: 28px; }
+    .x7-included-icon { width: 44px; height: 44px; background: #fff0f3; border-radius: 10px; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+    .x7-included-icon svg { width: 22px; height: 22px; color: var(--x7-red); }
+    .x7-included-card h4 { font-size: 1rem; font-weight: 700; margin: 0 0 12px; }
+    .x7-included-card ul { margin: 0; padding: 0 0 0 16px; color: var(--x7-text); font-size: .9rem; }
+    .x7-included-card ul li { margin-bottom: 6px; line-height: 1.5; }
+    .x7-service-callout {
+      background: #fff; border: 2px solid var(--x7-red); border-radius: var(--x7-radius);
+      padding: 24px 28px; display: flex; gap: 16px; align-items: flex-start;
+    }
+    .x7-service-callout svg { width: 28px; height: 28px; color: var(--x7-red); flex-shrink: 0; margin-top: 2px; }
+    .x7-service-callout strong { display: block; font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
+    .x7-service-callout p { margin: 0; color: var(--x7-muted); font-size: .9rem; line-height: 1.6; }
+
+    .x7-pricing-grid { display: grid; grid-template-columns: 320px 1fr; gap: 40px; align-items: start; }
+    .x7-pricing-card { background: var(--x7-dark); color: #fff; border-radius: var(--x7-radius); padding: 36px 32px; text-align: center; }
+    .x7-pricing-label { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: rgba(255,255,255,.5); margin-bottom: 12px; }
+    .x7-pricing-amount { font-size: 2.6rem; font-weight: 800; line-height: 1; margin-bottom: 16px; }
+    .x7-pricing-amount span { font-size: 1.2rem; font-weight: 500; color: rgba(255,255,255,.5); margin-left: 8px; }
+    .x7-pricing-card p { color: rgba(255,255,255,.65); font-size: .9rem; margin: 0 0 28px; line-height: 1.6; }
+    .x7-pricing-context h3 { font-size: 1rem; font-weight: 700; margin: 0 0 20px; }
+    .x7-comp-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    .x7-comp-table th { text-align: left; font-weight: 600; padding: 10px 12px; background: #fff; border-bottom: 2px solid var(--x7-border); font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--x7-muted); }
+    .x7-comp-table td { padding: 12px; border-bottom: 1px solid var(--x7-border); line-height: 1.4; }
+    .x7-comp-table td:last-child { font-weight: 700; white-space: nowrap; }
+    .x7-comp-table tr:last-child td { border-bottom: none; }
+    .x7-pricing-note { margin: 16px 0 0; font-size: .85rem; color: var(--x7-muted); line-height: 1.6; font-style: italic; }
+
+    .x7-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .x7-gallery-item { border-radius: 8px; overflow: hidden; aspect-ratio: 4/3; display: block; }
+    .x7-gallery-item img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease; }
+    .x7-gallery-item:hover img { transform: scale(1.04); }
+
+    .x7-form-wrap { max-width: 680px; margin: 0 auto; }
+    .x7-form { display: flex; flex-direction: column; gap: 20px; }
+    .x7-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .x7-form label { display: flex; flex-direction: column; gap: 8px; font-size: .9rem; font-weight: 600; color: var(--x7-text); }
+    .x7-form input, .x7-form textarea {
+      width: 100%; padding: 12px 16px; border: 1px solid var(--x7-border);
+      border-radius: 8px; font-size: 1rem; color: var(--x7-text); background: #fff;
+      transition: border-color .15s;
+    }
+    .x7-form input:focus, .x7-form textarea:focus { outline: none; border-color: var(--x7-red); box-shadow: 0 0 0 3px rgba(227,24,55,.1); }
+    .x7-form textarea { resize: vertical; min-height: 120px; }
+    .x7-form-note { text-align: center; font-size: .85rem; color: var(--x7-muted); margin: 0; min-height: 20px; }
+
+    .x7-footer-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+      background: var(--x7-dark); color: #fff; padding: 14px 24px;
+      border-top: 1px solid rgba(255,255,255,.1);
+    }
+    .x7-footer-bar-inner {
+      max-width: var(--x7-max); margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .x7-footer-bar strong { display: block; font-size: .95rem; }
+    .x7-footer-bar span { font-size: .85rem; color: rgba(255,255,255,.55); }
+    .x7 { padding-bottom: 72px; }
+
+    @media (max-width: 900px) {
+      .x7-hero-inner { grid-template-columns: 1fr; gap: 40px; }
+      .x7-hero-img { order: -1; }
+      .x7-hero-img img { height: 300px; }
+      .x7-specs-grid { grid-template-columns: 1fr; }
+      .x7-included-grid { grid-template-columns: 1fr; }
+      .x7-pricing-grid { grid-template-columns: 1fr; }
+      .x7-gallery { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .x7-section { padding: 48px 16px; }
+      .x7-hero { padding: 48px 16px 40px; }
+      .x7-hero-actions { flex-direction: column; }
+      .x7-btn { width: 100%; text-align: center; }
+      .x7-form-row { grid-template-columns: 1fr; }
+      .x7-gallery { grid-template-columns: 1fr; }
+      .x7-trust-inner { gap: 16px; }
+      .x7-footer-bar-inner { flex-direction: column; gap: 10px; text-align: center; }
+    }
+  </style>
+
   <div class="x7">
 
-    <!-- ═══════════════════════════════════════════════
-         HERO
-    ══════════════════════════════════════════════════ -->
+    <!-- HERO -->
     <section class="x7-hero">
       <div class="x7-hero-inner">
         <div class="x7-hero-text">
           <div class="x7-badge">For Sale — Complete Package</div>
           <h1>Trimble X7<br/><span>3D Laser Scanner</span></h1>
-          <p class="x7-hero-sub">
-            Professionally serviced · Excellent cosmetic condition · Complete accessory kit
-          </p>
+          <p class="x7-hero-sub">Professionally serviced · Excellent condition · Complete accessory kit</p>
           <div class="x7-price-block">
             <span class="x7-price">$24,900</span>
             <span class="x7-obo">OBO</span>
           </div>
           <div class="x7-hero-actions">
-            <a href="#inquiry" class="x7-btn-primary">Request Information</a>
-            <a href="#gallery" class="x7-btn-ghost">View Photos</a>
+            <a href="#inquiry" class="x7-btn x7-btn-primary">Request Information</a>
+            <a href="#gallery" class="x7-btn x7-btn-ghost">View Photos</a>
           </div>
         </div>
         <div class="x7-hero-img">
           <img
-            src={`/api/work/trimble-x7-scanner-listing-page/files/a2c82345-3f78-4603-812f-4df9be5c072f`}
+            src="/api/media/trimble-x7-img-3626"
             alt="Trimble X7 3D Laser Scanner complete kit"
             loading="eager"
           />
@@ -49,9 +203,7 @@ const photos = [
       </div>
     </section>
 
-    <!-- ═══════════════════════════════════════════════
-         TRUST BAR
-    ══════════════════════════════════════════════════ -->
+    <!-- TRUST BAR -->
     <div class="x7-trust">
       <div class="x7-trust-inner">
         <div class="x7-trust-item">
@@ -73,11 +225,9 @@ const photos = [
       </div>
     </div>
 
-    <!-- ═══════════════════════════════════════════════
-         FACTORY SPECS
-    ══════════════════════════════════════════════════ -->
+    <!-- FACTORY SPECS -->
     <section class="x7-section" id="specs">
-      <div class="x7-section-inner">
+      <div class="x7-inner">
         <h2 class="x7-section-title">Factory Specifications</h2>
         <p class="x7-section-sub">Trimble X7 — Terrestrial Laser Scanning System</p>
         <div class="x7-specs-grid">
@@ -100,7 +250,7 @@ const photos = [
               <tbody>
                 <tr><td>Integrated Camera</td><td>15 MP HDR, full-dome</td></tr>
                 <tr><td>Auto-Registration</td><td>Trimble AutoAlign™ — no targets required</td></tr>
-                <tr><td>Dual-Axis Compensator</td><td>±15° range · 1" accuracy</td></tr>
+                <tr><td>Dual-Axis Compensator</td><td>±15° range · 1″ accuracy</td></tr>
                 <tr><td>Leveling</td><td>Automatic electronic leveling</td></tr>
                 <tr><td>Color Point Cloud</td><td>Yes — panoramic HDR</td></tr>
               </tbody>
@@ -134,12 +284,9 @@ const photos = [
       </div>
     </section>
 
-
-    <!-- ═══════════════════════════════════════════════
-         WHAT'S INCLUDED
-    ══════════════════════════════════════════════════ -->
+    <!-- WHAT'S INCLUDED -->
     <section class="x7-section x7-section--alt" id="included">
-      <div class="x7-section-inner">
+      <div class="x7-inner">
         <h2 class="x7-section-title">What's Included</h2>
         <p class="x7-section-sub">Everything you need to be operational from day one</p>
         <div class="x7-included-grid">
@@ -154,7 +301,7 @@ const photos = [
               <li>Excellent cosmetic condition</li>
               <li>Prior-owner engraving noted</li>
               <li>Fully operational &amp; recently serviced</li>
-              <li>Service record available</li>
+              <li>Service record available on request</li>
             </ul>
           </div>
           <div class="x7-included-card">
@@ -191,7 +338,6 @@ const photos = [
             </ul>
           </div>
         </div>
-
         <div class="x7-service-callout">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
           <div>
@@ -202,19 +348,17 @@ const photos = [
       </div>
     </section>
 
-    <!-- ═══════════════════════════════════════════════
-         PRICING
-    ══════════════════════════════════════════════════ -->
+    <!-- PRICING -->
     <section class="x7-section" id="pricing">
-      <div class="x7-section-inner">
+      <div class="x7-inner">
         <h2 class="x7-section-title">Pricing</h2>
         <p class="x7-section-sub">Priced competitively against the used-equipment market</p>
         <div class="x7-pricing-grid">
-          <div class="x7-pricing-card x7-pricing-card--ask">
+          <div class="x7-pricing-card">
             <div class="x7-pricing-label">Asking Price</div>
             <div class="x7-pricing-amount">$24,900 <span>OBO</span></div>
             <p>Complete kit as described. Motivated seller — reasonable offers considered.</p>
-            <a href="#inquiry" class="x7-btn-primary">Make an Offer</a>
+            <a href="#inquiry" class="x7-btn x7-btn-primary">Make an Offer</a>
           </div>
           <div class="x7-pricing-context">
             <h3>Market Context</h3>
@@ -230,30 +374,27 @@ const photos = [
                 <tr><td>AllTerra Central — X7 w/ T10x, software &amp; warranty</td><td>$28,495</td></tr>
               </tbody>
             </table>
-            <p class="x7-pricing-note">A transferable Trimble Perspective or FieldLink license could materially change the valuation. Software license transferability is pending confirmation.</p>
+            <p class="x7-pricing-note">A transferable Trimble Perspective or FieldLink license could materially change the valuation. Software license transferability pending confirmation.</p>
           </div>
         </div>
       </div>
     </section>
 
-
-    <!-- ═══════════════════════════════════════════════
-         PHOTO GALLERY
-    ══════════════════════════════════════════════════ -->
+    <!-- PHOTO GALLERY -->
     <section class="x7-section x7-section--alt" id="gallery">
-      <div class="x7-section-inner">
+      <div class="x7-inner">
         <h2 class="x7-section-title">Photo Gallery</h2>
         <p class="x7-section-sub">Actual unit — photos of the equipment for sale</p>
         <div class="x7-gallery">
           {photos.map((photo) => (
             <a
               class="x7-gallery-item"
-              href={`/api/work/trimble-x7-scanner-listing-page/files/${photo.id}`}
+              href={photo.src}
               target="_blank"
               rel="noopener"
             >
               <img
-                src={`/api/work/trimble-x7-scanner-listing-page/files/${photo.id}`}
+                src={photo.src}
                 alt={photo.alt}
                 loading="lazy"
               />
@@ -263,560 +404,84 @@ const photos = [
       </div>
     </section>
 
-    <!-- ═══════════════════════════════════════════════
-         INQUIRY FORM
-    ══════════════════════════════════════════════════ -->
+    <!-- INQUIRY FORM -->
     <section class="x7-section" id="inquiry">
-      <div class="x7-section-inner x7-section-inner--narrow">
+      <div class="x7-inner">
         <h2 class="x7-section-title">Request Information</h2>
-        <p class="x7-section-sub">Serious inquiries only. Provide your contact details and we'll respond promptly.</p>
-        <form class="x7-form" id="x7-inquiry-form">
-          <div class="x7-form-row">
+        <p class="x7-section-sub">Serious inquiries only. We'll respond promptly.</p>
+        <div class="x7-form-wrap">
+          <form class="x7-form" id="x7-inquiry-form">
+            <div class="x7-form-row">
+              <label>
+                Full Name *
+                <input type="text" name="name" required placeholder="John Smith" />
+              </label>
+              <label>
+                Company
+                <input type="text" name="company" placeholder="ABC Surveying, Inc." />
+              </label>
+            </div>
+            <div class="x7-form-row">
+              <label>
+                Email Address *
+                <input type="email" name="email" required placeholder="john@company.com" />
+              </label>
+              <label>
+                Phone Number
+                <input type="tel" name="phone" placeholder="(555) 000-0000" />
+              </label>
+            </div>
             <label>
-              Full Name *
-              <input type="text" name="name" required placeholder="John Smith" />
+              Message
+              <textarea name="message" rows="4" placeholder="Tell us about your interest, intended use, or any questions about the equipment…"></textarea>
             </label>
-            <label>
-              Company
-              <input type="text" name="company" placeholder="ABC Surveying, Inc." />
-            </label>
-          </div>
-          <div class="x7-form-row">
-            <label>
-              Email Address *
-              <input type="email" name="email" required placeholder="john@company.com" />
-            </label>
-            <label>
-              Phone Number
-              <input type="tel" name="phone" placeholder="(555) 000-0000" />
-            </label>
-          </div>
-          <label>
-            Message
-            <textarea name="message" rows="4" placeholder="Tell us about your interest, intended use, or any questions about the equipment…"></textarea>
-          </label>
-          <button type="submit" class="x7-btn-primary x7-btn-full">Send Inquiry</button>
-          <p class="x7-form-note" id="x7-form-status"></p>
-        </form>
+            <button type="submit" class="x7-btn x7-btn-primary x7-btn-full">Send Inquiry</button>
+            <p class="x7-form-note" id="x7-form-status"></p>
+          </form>
+        </div>
       </div>
     </section>
 
-    <!-- ═══════════════════════════════════════════════
-         FOOTER BAR
-    ══════════════════════════════════════════════════ -->
+    <!-- STICKY FOOTER BAR -->
     <div class="x7-footer-bar">
       <div class="x7-footer-bar-inner">
         <div>
           <strong>Trimble X7 3D Laser Scanner</strong>
           <span>Complete Package · $24,900 OBO</span>
         </div>
-        <a href="#inquiry" class="x7-btn-primary">Request Information</a>
+        <a href="#inquiry" class="x7-btn x7-btn-primary">Request Information</a>
       </div>
     </div>
 
-  </div><!-- /.x7 -->
-</MarketingLayout>
+  </div>
 
-<script>
-  const form = document.getElementById('x7-inquiry-form') as HTMLFormElement | null;
-  const status = document.getElementById('x7-form-status');
-
-  form?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!form || !status) return;
-    const btn = form.querySelector('button[type="submit"]') as HTMLButtonElement | null;
-    if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
-    const data = new FormData(form);
-    const payload = {
-      name: data.get('name'),
-      company: data.get('company'),
-      email: data.get('email'),
-      phone: data.get('phone'),
-      message: data.get('message'),
-      subject: 'Trimble X7 Inquiry — rekko.studio/trimble-x7',
-    };
-    try {
-      const res = await fetch('/api/contact-form', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+  <script>
+    const form = document.getElementById('x7-inquiry-form') as HTMLFormElement;
+    const status = document.getElementById('x7-form-status');
+    if (form && status) {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(form));
+        status.textContent = 'Sending…';
+        try {
+          const res = await fetch('/api/contact-form', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...data, subject: 'Trimble X7 Inquiry', page: 'trimble-x7' }),
+          });
+          if (res.ok) {
+            status.textContent = '✓ Message sent — we\'ll be in touch shortly.';
+            status.style.color = '#16a34a';
+            form.reset();
+          } else {
+            status.textContent = 'Something went wrong. Please email us directly.';
+            status.style.color = '#dc2626';
+          }
+        } catch {
+          status.textContent = 'Network error. Please try again.';
+          status.style.color = '#dc2626';
+        }
       });
-      if (res.ok) {
-        form.reset();
-        status.textContent = "✓ Your inquiry has been received. We'll be in touch shortly.";
-        status.style.color = '#4ade80';
-      } else {
-        throw new Error('server error');
-      }
-    } catch {
-      status.textContent = 'Something went wrong — please email us directly.';
-      status.style.color = '#f87171';
-    } finally {
-      if (btn) { btn.disabled = false; btn.textContent = 'Send Inquiry'; }
     }
-  });
-</script>
-
-<style>
-  /* ── Root ──────────────────────────────────────── */
-  .x7 {
-    font-family: inherit;
-    color: inherit;
-  }
-
-  /* ── Hero ──────────────────────────────────────── */
-  .x7-hero {
-    background: linear-gradient(135deg,
-      color-mix(in srgb, var(--bg, #0b1220) 95%, var(--accent, #2563eb) 5%) 0%,
-      color-mix(in srgb, var(--surface, #111827) 100%, transparent) 100%
-    );
-    padding: 5rem 1.25rem 4rem;
-    border-bottom: 1px solid color-mix(in srgb, var(--panel-border, #1f2937) 80%, white 5%);
-  }
-  .x7-hero-inner {
-    max-width: 1100px;
-    margin: 0 auto;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 3rem;
-    align-items: center;
-  }
-  .x7-badge {
-    display: inline-block;
-    margin-bottom: 1rem;
-    padding: 0.3rem 0.85rem;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--accent, #2563eb) 18%, transparent);
-    color: var(--accent, #60a5fa);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .x7-hero-text h1 {
-    font-size: clamp(2.2rem, 5vw, 3.5rem);
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    line-height: 1.05;
-    margin: 0 0 0.75rem;
-  }
-  .x7-hero-text h1 span {
-    color: var(--accent, #60a5fa);
-  }
-  .x7-hero-sub {
-    color: var(--muted, #94a3b8);
-    margin: 0 0 1.5rem;
-    font-size: 0.95rem;
-  }
-  .x7-price-block {
-    display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
-    margin-bottom: 1.75rem;
-  }
-  .x7-price {
-    font-size: clamp(2rem, 4vw, 2.8rem);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-  }
-  .x7-obo {
-    font-size: 1rem;
-    color: var(--muted, #94a3b8);
-    font-weight: 600;
-  }
-  .x7-hero-actions {
-    display: flex;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-  }
-  .x7-hero-img {
-    border-radius: 16px;
-    overflow: hidden;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
-    aspect-ratio: 4/3;
-  }
-  .x7-hero-img img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  /* ── Trust bar ─────────────────────────────────── */
-  .x7-trust {
-    background: color-mix(in srgb, var(--surface, #111827) 100%, white 2%);
-    border-bottom: 1px solid color-mix(in srgb, var(--panel-border, #1f2937) 80%, transparent);
-    padding: 1rem 1.25rem;
-  }
-  .x7-trust-inner {
-    max-width: 1100px;
-    margin: 0 auto;
-    display: flex;
-    gap: 2rem;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  .x7-trust-item {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: var(--muted, #94a3b8);
-  }
-  .x7-trust-item svg {
-    width: 1.1rem;
-    height: 1.1rem;
-    color: var(--accent, #60a5fa);
-    flex-shrink: 0;
-  }
-
-  /* ── Sections ──────────────────────────────────── */
-  .x7-section {
-    padding: 4.5rem 1.25rem;
-  }
-  .x7-section--alt {
-    background: color-mix(in srgb, var(--surface, #111827) 60%, var(--bg, #0b1220) 40%);
-  }
-  .x7-section-inner {
-    max-width: 1100px;
-    margin: 0 auto;
-  }
-  .x7-section-inner--narrow {
-    max-width: 680px;
-  }
-  .x7-section-title {
-    font-size: clamp(1.5rem, 3vw, 2rem);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    margin: 0 0 0.4rem;
-  }
-  .x7-section-sub {
-    color: var(--muted, #94a3b8);
-    margin: 0 0 2.25rem;
-  }
-
-  /* ── Spec tables ───────────────────────────────── */
-  .x7-specs-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 1.25rem;
-  }
-  .x7-spec-group {
-    background: color-mix(in srgb, var(--surface, #111827) 90%, white 3%);
-    border: 1px solid color-mix(in srgb, var(--panel-border, #1f2937) 80%, white 5%);
-    border-radius: 12px;
-    padding: 1.25rem 1.4rem 1.4rem;
-  }
-  .x7-spec-group h3 {
-    margin: 0 0 0.9rem;
-    font-size: 0.82rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-    color: var(--accent, #60a5fa);
-  }
-  .x7-spec-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.83rem;
-  }
-  .x7-spec-table td {
-    padding: 0.45rem 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--panel-border, #334155) 50%, transparent);
-    vertical-align: top;
-  }
-  .x7-spec-table td:first-child {
-    color: var(--muted, #94a3b8);
-    width: 42%;
-    padding-right: 0.75rem;
-  }
-
-  /* ── What's Included ───────────────────────────── */
-  .x7-included-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 1rem;
-    margin-bottom: 1.5rem;
-  }
-  .x7-included-card {
-    background: color-mix(in srgb, var(--bg, #0b1220) 85%, white 3%);
-    border: 1px solid color-mix(in srgb, var(--panel-border, #1f2937) 80%, white 5%);
-    border-radius: 12px;
-    padding: 1.2rem 1.1rem 1.3rem;
-  }
-  .x7-included-icon {
-    width: 2.2rem;
-    height: 2.2rem;
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--accent, #2563eb) 16%, transparent);
-    display: grid;
-    place-items: center;
-    margin-bottom: 0.75rem;
-  }
-  .x7-included-icon svg {
-    width: 1.1rem;
-    height: 1.1rem;
-    color: var(--accent, #60a5fa);
-  }
-  .x7-included-card h4 {
-    margin: 0 0 0.6rem;
-    font-size: 0.88rem;
-    font-weight: 700;
-  }
-  .x7-included-card ul {
-    margin: 0;
-    padding-left: 1.1rem;
-    font-size: 0.8rem;
-    color: var(--muted, #94a3b8);
-    line-height: 1.65;
-  }
-  .x7-service-callout {
-    display: flex;
-    gap: 1rem;
-    align-items: flex-start;
-    background: color-mix(in srgb, var(--accent, #2563eb) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--accent, #2563eb) 30%, transparent);
-    border-radius: 12px;
-    padding: 1.1rem 1.25rem;
-  }
-  .x7-service-callout svg {
-    width: 1.5rem;
-    height: 1.5rem;
-    color: var(--accent, #60a5fa);
-    flex-shrink: 0;
-    margin-top: 0.1rem;
-  }
-  .x7-service-callout strong {
-    display: block;
-    margin-bottom: 0.25rem;
-    font-size: 0.9rem;
-  }
-  .x7-service-callout p {
-    margin: 0;
-    font-size: 0.82rem;
-    color: var(--muted, #94a3b8);
-  }
-
-  /* ── Pricing ───────────────────────────────────── */
-  .x7-pricing-grid {
-    display: grid;
-    grid-template-columns: 1fr 2fr;
-    gap: 1.5rem;
-    align-items: start;
-  }
-  .x7-pricing-card {
-    border-radius: 16px;
-    padding: 1.75rem 1.5rem;
-    text-align: center;
-  }
-  .x7-pricing-card--ask {
-    background: color-mix(in srgb, var(--accent, #2563eb) 14%, var(--surface, #111827));
-    border: 1px solid color-mix(in srgb, var(--accent, #2563eb) 35%, transparent);
-  }
-  .x7-pricing-label {
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--accent, #60a5fa);
-    margin-bottom: 0.5rem;
-  }
-  .x7-pricing-amount {
-    font-size: 2.25rem;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    margin-bottom: 0.6rem;
-  }
-  .x7-pricing-amount span {
-    font-size: 1.1rem;
-    color: var(--muted, #94a3b8);
-  }
-  .x7-pricing-card p {
-    font-size: 0.82rem;
-    color: var(--muted, #94a3b8);
-    margin: 0 0 1.25rem;
-  }
-  .x7-pricing-context {
-    background: color-mix(in srgb, var(--surface, #111827) 90%, white 3%);
-    border: 1px solid color-mix(in srgb, var(--panel-border, #1f2937) 80%, white 5%);
-    border-radius: 16px;
-    padding: 1.5rem;
-  }
-  .x7-pricing-context h3 {
-    margin: 0 0 1rem;
-    font-size: 0.95rem;
-    font-weight: 700;
-  }
-  .x7-comp-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.8rem;
-    margin-bottom: 0.9rem;
-  }
-  .x7-comp-table th {
-    text-align: left;
-    color: var(--muted, #94a3b8);
-    font-weight: 600;
-    padding-bottom: 0.5rem;
-    border-bottom: 1px solid color-mix(in srgb, var(--panel-border, #334155) 60%, transparent);
-  }
-  .x7-comp-table td {
-    padding: 0.5rem 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--panel-border, #334155) 40%, transparent);
-    vertical-align: top;
-  }
-  .x7-comp-table td:last-child {
-    text-align: right;
-    font-weight: 700;
-    white-space: nowrap;
-    padding-left: 0.75rem;
-  }
-  .x7-pricing-note {
-    font-size: 0.77rem;
-    color: var(--muted, #64748b);
-    margin: 0;
-  }
-
-  /* ── Gallery ───────────────────────────────────── */
-  .x7-gallery {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.75rem;
-  }
-  .x7-gallery-item {
-    display: block;
-    border-radius: 10px;
-    overflow: hidden;
-    aspect-ratio: 4/3;
-    background: color-mix(in srgb, var(--surface, #111827) 100%, transparent);
-    border: 1px solid color-mix(in srgb, var(--panel-border, #1f2937) 80%, white 5%);
-    transition: opacity 0.2s;
-  }
-  .x7-gallery-item:hover { opacity: 0.85; }
-  .x7-gallery-item img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  /* ── Form ──────────────────────────────────────── */
-  .x7-form {
-    background: color-mix(in srgb, var(--surface, #111827) 90%, white 3%);
-    border: 1px solid color-mix(in srgb, var(--panel-border, #1f2937) 80%, white 5%);
-    border-radius: 16px;
-    padding: 2rem 1.75rem;
-  }
-  .x7-form-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.9rem;
-    margin-bottom: 0.9rem;
-  }
-  .x7-form label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    font-size: 0.8rem;
-    font-weight: 600;
-  }
-  .x7-form input,
-  .x7-form textarea {
-    min-height: 42px;
-    padding: 0.5rem 0.75rem;
-    border-radius: 8px;
-    border: 1px solid color-mix(in srgb, var(--panel-border, #334155) 90%, white);
-    background: color-mix(in srgb, var(--bg, #0b1220) 92%, white 4%);
-    color: inherit;
-    font: inherit;
-    font-size: 0.88rem;
-    resize: vertical;
-  }
-  .x7-form textarea { margin-bottom: 1rem; }
-  .x7-form-note {
-    margin: 0.75rem 0 0;
-    font-size: 0.82rem;
-    text-align: center;
-  }
-
-  /* ── Buttons ───────────────────────────────────── */
-  .x7-btn-primary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    padding: 0 1.4rem;
-    border-radius: 10px;
-    background: var(--accent, #2563eb);
-    color: #fff;
-    font: inherit;
-    font-weight: 700;
-    font-size: 0.88rem;
-    text-decoration: none;
-    border: none;
-    cursor: pointer;
-    transition: opacity 0.15s;
-  }
-  .x7-btn-primary:hover { opacity: 0.88; }
-  .x7-btn-ghost {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    padding: 0 1.4rem;
-    border-radius: 10px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-weight: 600;
-    font-size: 0.88rem;
-    text-decoration: none;
-    border: 1px solid color-mix(in srgb, var(--panel-border, #334155) 90%, white);
-    cursor: pointer;
-    transition: background 0.15s;
-  }
-  .x7-btn-ghost:hover {
-    background: color-mix(in srgb, var(--surface, #111827) 100%, white 4%);
-  }
-  .x7-btn-full { width: 100%; }
-
-  /* ── Sticky footer bar ─────────────────────────── */
-  .x7-footer-bar {
-    position: sticky;
-    bottom: 0;
-    background: color-mix(in srgb, var(--bg, #0b1220) 94%, transparent);
-    backdrop-filter: blur(16px);
-    border-top: 1px solid color-mix(in srgb, var(--panel-border, #1f2937) 80%, white 5%);
-    padding: 0.75rem 1.25rem;
-    z-index: 50;
-  }
-  .x7-footer-bar-inner {
-    max-width: 1100px;
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-  .x7-footer-bar strong { display: block; font-size: 0.88rem; }
-  .x7-footer-bar span { font-size: 0.78rem; color: var(--muted, #94a3b8); }
-
-  /* ── Responsive ────────────────────────────────── */
-  @media (max-width: 900px) {
-    .x7-hero-inner,
-    .x7-specs-grid,
-    .x7-pricing-grid {
-      grid-template-columns: 1fr;
-    }
-    .x7-hero-img { order: -1; }
-    .x7-included-grid { grid-template-columns: repeat(2, 1fr); }
-    .x7-gallery { grid-template-columns: repeat(2, 1fr); }
-  }
-  @media (max-width: 540px) {
-    .x7-form-row { grid-template-columns: 1fr; }
-    .x7-included-grid,
-    .x7-gallery { grid-template-columns: 1fr; }
-    .x7-hero-actions { flex-direction: column; }
-  }
-</style>
+  </script>
+</MarketingLayout>
