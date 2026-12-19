@@ -18,6 +18,7 @@ let hostedSitesCache: {
   sites: AnalyticsSiteOption[];
   warnings: string[];
 } | null = null;
+let hostedSitesInflight: Promise<{ sites: AnalyticsSiteOption[]; warnings: string[] }> | null = null;
 
 function mapHostedUrls(
   urls: Array<{ url: string; friendlyName: string }>,
@@ -48,19 +49,15 @@ export async function listRailwayAnalyticsSites(opts: {
   };
 }
 
-/** Apex custom domains on Railway + Kinsta — the Analytics fleet source of truth. */
-export async function listHostedAnalyticsSites(opts: {
-  fresh?: boolean;
-} = {}): Promise<{ sites: AnalyticsSiteOption[]; warnings: string[] }> {
-  if (!opts.fresh && hostedSitesCache && Date.now() - hostedSitesCache.at < HOSTED_SITES_TTL_MS) {
-    return { sites: hostedSitesCache.sites, warnings: hostedSitesCache.warnings };
-  }
-
+async function refreshHostedAnalyticsSites(fresh?: boolean): Promise<{
+  sites: AnalyticsSiteOption[];
+  warnings: string[];
+}> {
   const warnings: string[] = [];
   const parts: AnalyticsSiteOption[] = [];
 
   if (isRailwayConfigured()) {
-    const collected = await railwayCollectMonitorUrls();
+    const collected = await railwayCollectMonitorUrls({ fresh });
     if (!collected.ok) {
       warnings.push(collected.error);
     } else {
@@ -70,7 +67,7 @@ export async function listHostedAnalyticsSites(opts: {
   }
 
   if (isKinstaConfigured()) {
-    const collected = await kinstaCollectMonitorUrls();
+    const collected = await kinstaCollectMonitorUrls({ fresh });
     if (!collected.ok) {
       warnings.push(collected.error);
     } else {
@@ -81,6 +78,35 @@ export async function listHostedAnalyticsSites(opts: {
   const sites = mergeAnalyticsSites(parts);
   hostedSitesCache = { at: Date.now(), sites, warnings };
   return { sites, warnings };
+}
+
+/** Apex custom domains on Railway + Kinsta — the Analytics fleet source of truth. */
+export async function listHostedAnalyticsSites(opts: {
+  fresh?: boolean;
+} = {}): Promise<{ sites: AnalyticsSiteOption[]; warnings: string[] }> {
+  if (!opts.fresh && hostedSitesCache && Date.now() - hostedSitesCache.at < HOSTED_SITES_TTL_MS) {
+    return { sites: hostedSitesCache.sites, warnings: hostedSitesCache.warnings };
+  }
+  if (!opts.fresh && hostedSitesInflight) return hostedSitesInflight;
+
+  // Stale-while-revalidate: a cold Railway/Kinsta scan is ~30s and used to
+  // stall dashboard, analytics, and audit-status together on admin open.
+  if (!opts.fresh && hostedSitesCache) {
+    if (!hostedSitesInflight) {
+      hostedSitesInflight = refreshHostedAnalyticsSites(false).finally(() => {
+        hostedSitesInflight = null;
+      });
+    }
+    return { sites: hostedSitesCache.sites, warnings: hostedSitesCache.warnings };
+  }
+
+  const pending = refreshHostedAnalyticsSites(opts.fresh);
+  hostedSitesInflight = pending;
+  try {
+    return await pending;
+  } finally {
+    if (hostedSitesInflight === pending) hostedSitesInflight = null;
+  }
 }
 
 export async function listAnalyticsSites(

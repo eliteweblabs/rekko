@@ -98,6 +98,7 @@ export function isAgentLlmBlockedReply(content: string): boolean {
   if (/OpenRouter rejected the API key/i.test(text)) return true;
   if (/OpenRouter auth failed \(401\)/i.test(text)) return true;
   if (/OpenRouter credits/i.test(text)) return true;
+  if (/OpenRouter is busy/i.test(text)) return true;
   if (/Claude is misconfigured: OPENROUTER_API_KEY/i.test(text)) return true;
   if (/^Anthropic error/i.test(text) && INVALID_API_KEY_RE.test(text)) return true;
   return false;
@@ -118,6 +119,12 @@ export function formatAnthropicApiError(status: number, text: string): string {
     ].join('\n\n');
   }
   const endpoint = resolveAnthropicEndpoint();
+  if (endpoint?.gatewayKind === 'openrouter' && isOpenRouterInFlightBudgetError(status, text)) {
+    return [
+      'OpenRouter is busy settling other in-flight requests, so this turn could not start yet. Send the message again in a few seconds.',
+      renderButton('OpenRouter credits', 'https://openrouter.ai/settings/credits'),
+    ].join('\n\n');
+  }
   if (endpoint?.gatewayKind === 'openrouter' && (status === 402 || OPENROUTER_INSUFFICIENT_CREDITS_RE.test(text))) {
     const detail = parsed.message?.trim();
     return [
@@ -194,12 +201,102 @@ function learnOutputCapFromError(
   return limit;
 }
 
+const OPENROUTER_IN_FLIGHT_RE =
+  /in-flight requests|in_flight_budget|in-flight spending|in_flight_budget_exhausted/i;
+const OPENROUTER_IN_FLIGHT_RETRIES = 3;
+
+/** True when OpenRouter rejected the call because concurrent holds filled the in-flight budget. */
+export function isOpenRouterInFlightBudgetError(status: number, text: string): boolean {
+  if (status !== 402 && !OPENROUTER_IN_FLIGHT_RE.test(text)) return false;
+  return OPENROUTER_IN_FLIGHT_RE.test(text);
+}
+
+export function retryAfterMsFromHeader(value: string | null | undefined, fallbackMs: number): number {
+  const fallback = Math.min(Math.max(fallbackMs, 250), 20_000);
+  if (!value?.trim()) return fallback;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.min(Math.max(seconds * 1000, 250), 20_000);
+  }
+  const dateMs = Date.parse(value);
+  if (Number.isFinite(dateMs)) {
+    return Math.min(Math.max(dateMs - Date.now(), 250), 20_000);
+  }
+  return fallback;
+}
+
+function sleepMs(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(new DOMException('Aborted', 'AbortError'));
+  }
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+async function retryOpenRouterInFlight(
+  res: Response,
+  text: string,
+  attempt: number,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  if (attempt >= OPENROUTER_IN_FLIGHT_RETRIES) return false;
+  if (!isOpenRouterInFlightBudgetError(res.status, text)) return false;
+  const waitMs = retryAfterMsFromHeader(res.headers.get('retry-after'), 1500 * (attempt + 1));
+  console.info('[anthropic] OpenRouter in-flight budget, retrying', {
+    attempt: attempt + 1,
+    waitMs,
+  });
+  await sleepMs(waitMs, signal);
+  return true;
+}
+
+async function postAnthropicWithRetries(
+  send: (payload: Record<string, unknown>) => Promise<Response>,
+  payload: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<
+  { ok: true; res: Response } | { ok: false; status: number; text: string }
+> {
+  let current = payload;
+  let learnedCap = false;
+  let inFlightAttempt = 0;
+  while (true) {
+    const res = await send(current);
+    if (res.ok) return { ok: true, res };
+    const text = await res.text().catch(() => res.statusText);
+    if (await retryOpenRouterInFlight(res, text, inFlightAttempt, signal)) {
+      inFlightAttempt += 1;
+      continue;
+    }
+    if (!learnedCap) {
+      const retryMax = learnOutputCapFromError(current, res.status, text);
+      if (retryMax != null) {
+        learnedCap = true;
+        current = { ...current, max_tokens: retryMax };
+        continue;
+      }
+    }
+    return { ok: false, status: res.status, text };
+  }
+}
+
 /** Internals exercised by scripts/verify-chat-resilience.ts. */
 export const __testables = {
   learnOutputCapFromError,
   withLearnedOutputCap,
   parseLlmErrorPayload,
   openRouterAuthFailureDetail,
+  isOpenRouterInFlightBudgetError,
+  retryAfterMsFromHeader,
 };
 
 export function anthropicApiHeaders(apiKey: string): Record<string, string> {
@@ -284,19 +381,13 @@ export async function createAnthropicMessage(
       signal,
     });
 
-  let payload = withLearnedOutputCap(gatewayRequestBody(body));
-  let res = await send(payload);
-
-  if (!res.ok) {
-    const text = await res.text().catch(() => res.statusText);
-    const retryMax = learnOutputCapFromError(payload, res.status, text);
-    if (retryMax == null) return { ok: false, status: res.status, text };
-    payload = { ...payload, max_tokens: retryMax };
-    res = await send(payload);
-    if (!res.ok) {
-      return { ok: false, status: res.status, text: await res.text().catch(() => res.statusText) };
-    }
-  }
+  const posted = await postAnthropicWithRetries(
+    send,
+    withLearnedOutputCap(gatewayRequestBody(body)),
+    signal,
+  );
+  if (!posted.ok) return posted;
+  const res = posted.res;
 
   const data = (await res.json()) as AnthropicMessagesResponse;
   logPromptCacheUsage(data.usage);
@@ -355,19 +446,13 @@ export async function streamAnthropicMessage(
       signal: opts.signal,
     });
 
-  let payload = withLearnedOutputCap(gatewayRequestBody(body));
-  let res = await send(payload);
-
-  if (!res.ok) {
-    const text = await res.text().catch(() => res.statusText);
-    const retryMax = learnOutputCapFromError(payload, res.status, text);
-    if (retryMax == null) return { ok: false, status: res.status, text };
-    payload = { ...payload, max_tokens: retryMax };
-    res = await send(payload);
-    if (!res.ok) {
-      return { ok: false, status: res.status, text: await res.text().catch(() => res.statusText) };
-    }
-  }
+  const posted = await postAnthropicWithRetries(
+    send,
+    withLearnedOutputCap(gatewayRequestBody(body)),
+    opts.signal,
+  );
+  if (!posted.ok) return posted;
+  const res = posted.res;
   if (!res.body) {
     return { ok: false, status: 0, text: 'Empty stream body' };
   }

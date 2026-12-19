@@ -712,11 +712,39 @@ export function formatRailwayNetworkingSummary(data: RailwayProjectNetworking): 
   return lines.join('\n').trim();
 }
 
-/** Public URLs from Railway production domains across all projects. */
-export async function railwayCollectMonitorUrls(): Promise<
+type RailwayMonitorUrlsResult =
   | { ok: true; urls: Array<{ url: string; friendlyName: string }>; warnings: string[] }
-  | { ok: false; error: string }
-> {
+  | { ok: false; error: string };
+
+const RAILWAY_MONITOR_URLS_TTL_MS = 5 * 60_000;
+let railwayMonitorUrlsCache: { at: number; result: Extract<RailwayMonitorUrlsResult, { ok: true }> } | null =
+  null;
+let railwayMonitorUrlsInflight: Promise<RailwayMonitorUrlsResult> | null = null;
+
+/** Public URLs from Railway production domains across all projects. */
+export async function railwayCollectMonitorUrls(opts: { fresh?: boolean } = {}): Promise<RailwayMonitorUrlsResult> {
+  if (
+    !opts.fresh &&
+    railwayMonitorUrlsCache &&
+    Date.now() - railwayMonitorUrlsCache.at < RAILWAY_MONITOR_URLS_TTL_MS
+  ) {
+    return railwayMonitorUrlsCache.result;
+  }
+  if (!opts.fresh && railwayMonitorUrlsInflight) return railwayMonitorUrlsInflight;
+
+  const pending = railwayCollectMonitorUrlsUncached().then((result) => {
+    if (result.ok) railwayMonitorUrlsCache = { at: Date.now(), result };
+    return result;
+  });
+  railwayMonitorUrlsInflight = pending;
+  try {
+    return await pending;
+  } finally {
+    if (railwayMonitorUrlsInflight === pending) railwayMonitorUrlsInflight = null;
+  }
+}
+
+async function railwayCollectMonitorUrlsUncached(): Promise<RailwayMonitorUrlsResult> {
   if (!isRailwayConfigured()) {
     return { ok: false, error: 'RAILWAY_API_TOKEN is not set' };
   }

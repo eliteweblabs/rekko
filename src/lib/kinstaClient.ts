@@ -608,11 +608,39 @@ async function enrichKinstaSiteDomains(site: KinstaSiteSummary): Promise<KinstaS
   return { ...site, environments };
 }
 
-/** Public site URLs from Kinsta production custom domains (primary + additional). */
-export async function kinstaCollectMonitorUrls(): Promise<
+type KinstaMonitorUrlsResult =
   | { ok: true; urls: Array<{ url: string; friendlyName: string }> }
-  | { ok: false; error: string }
-> {
+  | { ok: false; error: string };
+
+const KINSTA_MONITOR_URLS_TTL_MS = 5 * 60_000;
+let kinstaMonitorUrlsCache: { at: number; result: Extract<KinstaMonitorUrlsResult, { ok: true }> } | null =
+  null;
+let kinstaMonitorUrlsInflight: Promise<KinstaMonitorUrlsResult> | null = null;
+
+/** Public site URLs from Kinsta production custom domains (primary + additional). */
+export async function kinstaCollectMonitorUrls(opts: { fresh?: boolean } = {}): Promise<KinstaMonitorUrlsResult> {
+  if (
+    !opts.fresh &&
+    kinstaMonitorUrlsCache &&
+    Date.now() - kinstaMonitorUrlsCache.at < KINSTA_MONITOR_URLS_TTL_MS
+  ) {
+    return kinstaMonitorUrlsCache.result;
+  }
+  if (!opts.fresh && kinstaMonitorUrlsInflight) return kinstaMonitorUrlsInflight;
+
+  const pending = kinstaCollectMonitorUrlsUncached().then((result) => {
+    if (result.ok) kinstaMonitorUrlsCache = { at: Date.now(), result };
+    return result;
+  });
+  kinstaMonitorUrlsInflight = pending;
+  try {
+    return await pending;
+  } finally {
+    if (kinstaMonitorUrlsInflight === pending) kinstaMonitorUrlsInflight = null;
+  }
+}
+
+async function kinstaCollectMonitorUrlsUncached(): Promise<KinstaMonitorUrlsResult> {
   if (!isKinstaConfigured()) {
     return { ok: false, error: 'KINSTA_API_KEY or KINSTA_COMPANY_ID is not set' };
   }

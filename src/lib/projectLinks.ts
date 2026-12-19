@@ -269,7 +269,7 @@ export async function listRelatedForJob(jobSlug: string): Promise<{
         `SELECT DISTINCT e.id, e.subject, e.from_address, e.received_at, e.summary
          FROM email_inbox e
          WHERE e.job_slug = $1
-            OR e.id IN (
+            OR e.id::text IN (
               SELECT link_id FROM project_links
               WHERE job_slug = $1 AND link_type = 'email'
             )

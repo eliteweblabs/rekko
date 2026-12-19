@@ -13,7 +13,12 @@ const { resolveAnthropicEndpoint, isOpenRouterGateway, DEFAULT_OPENROUTER_BASE_U
   '../src/lib/anthropicEndpoint'
 );
 const { toOpenRouterModelId } = await import('../src/lib/openRouterModel');
-const { formatAnthropicApiError, parseLlmErrorPayload } = await import('../src/lib/anthropicMessages');
+const {
+  formatAnthropicApiError,
+  parseLlmErrorPayload,
+  isOpenRouterInFlightBudgetError,
+  retryAfterMsFromHeader,
+} = await import('../src/lib/anthropicMessages');
 
 assert.equal(isOpenRouterGateway(), true);
 const endpoint = resolveAnthropicEndpoint();
@@ -42,5 +47,14 @@ assert.equal(parseLlmErrorPayload(sample401).message, 'User not found.');
 const friendly = formatAnthropicApiError(401, sample401);
 assert.match(friendly, /OpenRouter auth failed \(401\): User not found\./);
 assert.match(friendly, /live rejection from OpenRouter/);
+
+const inFlight402 =
+  'This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits.';
+assert.equal(isOpenRouterInFlightBudgetError(402, inFlight402), true);
+assert.equal(isOpenRouterInFlightBudgetError(402, 'Insufficient credits'), false);
+assert.equal(retryAfterMsFromHeader('2', 1500), 2000);
+const inFlightFriendly = formatAnthropicApiError(402, inFlight402);
+assert.match(inFlightFriendly, /OpenRouter is busy settling other in-flight requests/);
+assert.doesNotMatch(inFlightFriendly, /credits are too low/);
 
 console.log('verify-openrouter: ok');

@@ -42,7 +42,10 @@ export async function loadDashboardFleetCards(context: APIContext): Promise<Dash
   let analyticsSites: AnalyticsAccountRow[] = [];
 
   if (isFleetDiscoveryConfigured()) {
-    let hosted = await buildHostedFleetPreviewCached(company.domain, { requireLive: true }).catch(
+    // Serve persisted/stale fleet immediately. Live Railway/Kinsta discovery is
+    // an N+1 scan and used to pin GET /api/admin/dashboard at ~30s on every
+    // cold admin open, which made the whole shell feel frozen.
+    let hosted = await buildHostedFleetPreviewCached(company.domain).catch(
       () => null,
     );
     if (!hosted?.sites?.length) {

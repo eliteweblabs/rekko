@@ -3431,33 +3431,36 @@ function ClaudeComposer({
   }, [composer, fieldRef, onQueuedChange, propsRef, threadId]);
   const steerAndSend = useCallback(() => {
     pendingSteerRef.current = true;
-    void cancelChatTurn(threadId);
-    try {
-      threadRuntime.cancelRun();
-    } catch {
-      /* already idle */
-    }
-    // cancelRun clears isRunning on a later frame. composer.send() no-ops
-    // while canSend is still false, which is the "I hit Send and nothing
-    // happened" lock after a session-expired turn.
-    const started = performance.now();
-    const attempt = () => {
-      if (composer.getState().canSend) {
-        sendNow();
-        return;
+    // Await cancel before the next POST. A fire-and-forget cancel used to land
+    // after the follow-up turn had already started and abort it in <1s.
+    void cancelChatTurn(threadId).then(() => {
+      try {
+        threadRuntime.cancelRun();
+      } catch {
+        /* already idle */
       }
-      if (performance.now() - started > 2000) {
-        try {
-          threadRuntime.cancelRun();
-        } catch {
-          /* already idle */
+      // cancelRun clears isRunning on a later frame. composer.send() no-ops
+      // while canSend is still false, which is the "I hit Send and nothing
+      // happened" lock after a session-expired turn.
+      const started = performance.now();
+      const attempt = () => {
+        if (composer.getState().canSend) {
+          sendNow();
+          return;
         }
-        if (composer.getState().canSend) sendNow();
-        return;
-      }
-      requestAnimationFrame(attempt);
-    };
-    attempt();
+        if (performance.now() - started > 2000) {
+          try {
+            threadRuntime.cancelRun();
+          } catch {
+            /* already idle */
+          }
+          if (composer.getState().canSend) sendNow();
+          return;
+        }
+        requestAnimationFrame(attempt);
+      };
+      attempt();
+    });
   }, [composer, pendingSteerRef, sendNow, threadId, threadRuntime]);
   const fireSend = useCallback(() => {
     if (deployQueueMode) {
