@@ -20,7 +20,7 @@
  *  - 30 s execution timeout; stdout/stderr capped at 32 KB each.
  */
 import { Client } from 'ssh2';
-import { serverEnv } from './serverEnv';
+import { serverEnv } from '../../src/lib/serverEnv';
 
 export interface SshCredentials {
   host: string;

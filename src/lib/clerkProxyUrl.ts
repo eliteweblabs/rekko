@@ -2,7 +2,7 @@
  * Same-origin Clerk Frontend API proxy (`/__clerk`).
  *
  * Production publishable keys encode a `clerk.{apex}` Frontend API host. When
- * that hostname is on a WordPress/Kinsta (or orange-cloud) zone, clerk-js 404s
+ * that hostname is on a WordPress (or orange-cloud) zone, clerk-js 404s
  * and CORS-blocks. The Node proxy already forwards `/__clerk` to Clerk; this
  * helper is how the browser SDK is told to use it.
  *

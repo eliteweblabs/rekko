@@ -56,7 +56,7 @@ const healthy = collectInstantSiteHealthIssues({
   analytics: {
     siteId: 'ok.com',
     label: 'ok.com',
-    kind: 'kinsta',
+    kind: 'railway',
     registered: true,
     visitors: 10,
     pageviews: 20,
@@ -273,7 +273,7 @@ const wpStack = buildSiteTechStackSummary({
   analytics: {
     siteId: 'wp.com',
     label: 'wp.com',
-    kind: 'kinsta',
+    kind: 'railway',
     registered: true,
     visitors: 3,
     pageviews: 6,
@@ -284,6 +284,6 @@ const wpStack = buildSiteTechStackSummary({
 });
 assert.ok(wpStack?.items.some((item) => item.name === 'WordPress' && item.iconSlug === 'wordpress'));
 assert.ok(wpStack?.items.some((item) => item.name === 'Reave Connect' && item.status === 'missing'));
-assert.ok(wpStack?.items.some((item) => item.name === 'Kinsta'));
+assert.ok(wpStack?.items.some((item) => item.name === 'Railway'));
 
 console.log('verify-site-health: ok');

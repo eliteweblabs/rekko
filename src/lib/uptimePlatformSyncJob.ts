@@ -1,5 +1,5 @@
 /**
- * Background Kinsta/Railway → UptimeRobot site sync.
+ * Background Railway → UptimeRobot site sync.
  * Manual sync from admin starts a long-running job; the UI polls status.
  */
 import {

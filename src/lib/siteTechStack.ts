@@ -149,14 +149,7 @@ export function buildSiteTechStackSummary(input: {
     });
   }
 
-  if (analytics?.kind === 'kinsta') {
-    items.push({
-      name: 'Kinsta',
-      category: 'Hosting',
-      iconSlug: 'kinsta',
-      status: 'ok',
-    });
-  } else if (analytics?.kind === 'railway') {
+  if (analytics?.kind === 'railway') {
     items.push({
       name: 'Railway',
       category: 'Hosting',

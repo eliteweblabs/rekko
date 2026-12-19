@@ -89,7 +89,7 @@ function fleetCardRank(card: DashboardSiteCard): number {
   return 5;
 }
 
-/** Keep one tile when multiple apex domains share the same Kinsta/Railway label. */
+/** Keep one tile when multiple apex domains share the same Railway label. */
 function collapseDashboardSiteCardsByLabel(cards: DashboardSiteCard[]): DashboardSiteCard[] {
   const byLabel = new Map<string, DashboardSiteCard[]>();
   for (const card of cards) {
@@ -219,7 +219,7 @@ export function mergeDashboardSiteCards(
   return cards.filter((card) => !hidden.has(card.siteId));
 }
 
-/** Union Plausible metrics preview with the persisted Railway/Kinsta apex list. */
+/** Union Plausible metrics preview with the persisted Railway apex list. */
 export function mergeAnalyticsFleetPreviews(
   ...previews: Array<AnalyticsFleetPreview | null | undefined>
 ): AnalyticsFleetPreview | null {

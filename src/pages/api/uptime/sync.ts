@@ -1,5 +1,5 @@
 /**
- * POST /api/uptime/sync — start background Kinsta/Railway → UptimeRobot sync.
+ * POST /api/uptime/sync — start background Railway → UptimeRobot sync.
  */
 import type { APIRoute } from 'astro';
 import { hasFeature } from '../../../lib/features';

@@ -930,7 +930,7 @@ function fillAnalyticsSidebarList(listEl) {
         title: analyticsSearch.trim() ? 'No matching sites' : 'No sites yet',
         body: analyticsSearch.trim()
           ? 'Try another domain or project name.'
-          : 'Railway and Kinsta apex domains appear here once they have a public custom domain.',
+          : 'Railway apex domains appear here once they have a public custom domain.',
       }),
     );
     return;
@@ -979,7 +979,7 @@ function renderAnalyticsSidebar() {
 
 function analyticsPaneActionsHtml(status, opts = {}) {
   const meta = analyticsMeta || {};
-  const hostedConfigured = meta.railwayConfigured || meta.kinstaConfigured;
+  const hostedConfigured = meta.railwayConfigured;
   const backBtn =
     opts.showBack && isAdminPaneMobile()
       ? `<button type="button" class="prof-btn-secondary" data-analytics-back>Sites</button>`
@@ -1018,7 +1018,7 @@ function buildAnalyticsOverviewHtml(accounts, meta, status) {
       header +
       `<div class="prof-card soc-empty-card">` +
         `<p class="dash-empty">Plausible is not configured.</p>` +
-        `<p class="soc-empty-hint">Set <code>PLAUSIBLE_API_BASE_URL</code> and <code>PLAUSIBLE_API_KEY</code> so Railway and Kinsta apex domains can report here.</p>` +
+        `<p class="soc-empty-hint">Set <code>PLAUSIBLE_API_BASE_URL</code> and <code>PLAUSIBLE_API_KEY</code> so Railway apex domains can report here.</p>` +
       `</div>`
     );
   }
@@ -1028,7 +1028,7 @@ function buildAnalyticsOverviewHtml(accounts, meta, status) {
       header +
       `<div class="prof-card soc-empty-card">` +
         `<p class="dash-empty">No analytics accounts yet.</p>` +
-        `<p class="soc-empty-hint">Railway and Kinsta apex domains will show here once they have a public custom domain.</p>` +
+        `<p class="soc-empty-hint">Railway apex domains will show here once they have a public custom domain.</p>` +
       `</div>`
     );
   }
@@ -1335,7 +1335,6 @@ function applyAnalyticsListPayload(data) {
     configured: data?.configured,
     rangeDays: data?.rangeDays,
     railwayConfigured: data?.railwayConfigured,
-    kinstaConfigured: data?.kinstaConfigured,
   };
 }
 

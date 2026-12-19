@@ -2,7 +2,6 @@
  * Background polling for UptimeRobot — syncs monitor status every N minutes.
  */
 import { hasFeature } from './features';
-import { isKinstaConfigured } from './kinstaClient';
 import { isRailwayConfigured } from './railwayClient';
 import { isUptimeRobotConfigured } from './uptimerobotClient';
 import { isUptimeDbConfigured } from './pgUptime';
@@ -22,7 +21,7 @@ function pollIntervalMs(): number {
 }
 
 /**
- * Minutes between automatic Kinsta/Railway → UptimeRobot discovery runs.
+ * Minutes between automatic Railway → UptimeRobot discovery runs.
  * Disabled by default (0/blank): auto-discovery attempts to CREATE monitors, and
  * UptimeRobot's free plan no longer accepts API creates (`/v2/newMonitor` returns
  * "not allowed to use some settings with your current plan"), so an unattended
@@ -52,7 +51,7 @@ export async function runUptimePoll(): Promise<{ ok: boolean; synced?: number; e
 }
 
 /**
- * Discover Kinsta/Railway hosting URLs and create any UptimeRobot monitors that
+ * Discover Railway hosting URLs and create any UptimeRobot monitors that
  * don't exist yet, so the monitored domains stay in sync with what's hosted.
  * Idempotent: existing monitors are skipped.
  */
@@ -89,7 +88,7 @@ export function ensureUptimePollScheduler(): void {
   console.info('[uptime-poll] scheduler started', { intervalMinutes: ms / 60_000 });
 
   const discoverMs = discoverIntervalMs();
-  if (discoverMs && (isKinstaConfigured() || isRailwayConfigured())) {
+  if (discoverMs && isRailwayConfigured()) {
     // Wait before the first discovery run so boot-time status sync does not
     // exhaust the UptimeRobot free-plan rate limit before site listing can finish.
     const initialDiscoverDelayMs = Math.min(120_000, Math.max(60_000, ms));

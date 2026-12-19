@@ -39,6 +39,7 @@ export const FEATURE_FOOTER_NAV: Record<FeatureId, FooterNavKey[]> = {
   carddav: ['profile'],
   scheduling: ['schedule'],
   dev_infra: ['__system__'],
+  kinsta: ['__system__'],
   code_dev: ['__system__'],
   email_marketing: ['newsletter'],
   auto_email_response: ['rules'],

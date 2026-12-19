@@ -4077,7 +4077,7 @@ function dashFleetCardRank(card) {
   return 5;
 }
 
-/** Keep one tile when multiple apex domains share the same Kinsta/Railway label. */
+/** Keep one tile when multiple apex domains share the same Railway label. */
 function collapseDashboardSiteCardsByLabel(cards) {
   const byLabel = new Map();
   for (const card of cards || []) {

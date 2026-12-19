@@ -11,7 +11,6 @@ import { techStackModule } from './core/techStack';
 import { playwrightAuditModule } from './core/playwrightAudit';
 import { chatsModule } from './core/chats';
 import { memoryModule } from './core/memory';
-import { sshModule } from './core/ssh';
 import { wpModule } from './core/wp';
 import { deployResumeModule } from './core/deployResume';
 import { railwayModule } from './core/railway';
@@ -41,10 +40,6 @@ import type { AgentToolModule } from './types';
  * Durable recall (`remember` / `list_memories` / `search_memories` / `forget_memory`)
  * lives in `core/memory.ts` — always-on. Postgres when DATABASE_URL is set,
  * JSON file fallback for local/dev.
- *
- * SSH remote execution (`exec_ssh`) lives in `core/ssh.ts` — enabled when
- * KINSTA_SSH_HOST + KINSTA_SSH_USER + KINSTA_SSH_PRIVATE_KEY are set. Used
- * for WP-CLI commands on Kinsta WordPress environments.
  *
  * WordPress remote management (`exec_wp`) lives in `core/wp.ts` — enabled when
  * the `wordpress_content` add-on is on and REAVE_WP_API_KEY is set.
@@ -92,7 +87,6 @@ const CORE_AGENT_TOOL_MODULES: AgentToolModule[] = [
   playwrightAuditModule,
   chatsModule,
   memoryModule,
-  sshModule,
   wpModule,
   deployResumeModule,
   railwayModule,

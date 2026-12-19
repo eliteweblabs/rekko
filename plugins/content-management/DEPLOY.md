@@ -9,7 +9,7 @@ The owner updates their **public front-end website** by asking the agent — no 
 
 The website is **its own GitHub repo** in the agency account (usually `eliteweblabs/{slug}-site`). Client installs are locked to that repo. They cannot edit `eliteweblabs/rekko` — only the agency owner on the official reave.app install can change the app.
 
-Railway / Kinsta APIs are **not** part of this module. Those stay on the private `dev_infra` pack.
+Railway APIs are **not** part of this module. Those stay on the private `dev_infra` pack.
 
 ## Enable
 

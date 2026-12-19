@@ -1,5 +1,5 @@
 /**
- * Persisted hosted analytics fleet (Railway + Kinsta apex list) — survives deploys.
+ * Persisted hosted analytics fleet (Railway apex list) — survives deploys.
  * Metrics may be empty; the site list is what dashboard tiles need on first paint.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';

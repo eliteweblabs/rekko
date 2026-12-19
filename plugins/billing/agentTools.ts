@@ -96,18 +96,6 @@ import {
   isRailwayConfigured,
   railwayListProjectNetworking,
 } from '../../src/lib/railwayClient';
-import {
-  formatKinstaSitesSummary,
-  isKinstaConfigured,
-  kinstaClearCache,
-  kinstaCreateManualBackup,
-  kinstaCreateSite,
-  kinstaDeleteSite,
-  kinstaGetOperation,
-  kinstaGetSite,
-  kinstaListBackups,
-  kinstaListSites,
-} from '../../src/lib/kinstaClient';
 import { getGitStatus, getRecentCommits, listOpenBranches, checkDeploymentStatus } from '../../src/lib/devStatus';
 import { githubCreateBranch, githubCreatePullRequest, githubDefaultBranch, githubRepoSlug, githubWriteFile } from '../../src/lib/githubClient';
 import { describeSafeShell, runSafeShellCommand } from '../../src/lib/safeShell';

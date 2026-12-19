@@ -4,7 +4,6 @@
 import { postToSystemAlertsThread } from './adminAgentAlert';
 import { listContacts, type ClientPortal } from './contactApi';
 import { hasFeature } from './features';
-import { isKinstaConfigured, kinstaCollectMonitorUrls } from './kinstaClient';
 import { isRailwayConfigured, railwayCollectMonitorUrls } from './railwayClient';
 import {
   dbGetOpenIncident,
@@ -468,7 +467,7 @@ export async function linkUptimeMonitor(opts: {
 export type UptimePlatformSyncItem = {
   url: string;
   friendlyName: string;
-  source: 'kinsta' | 'railway';
+  source: 'railway';
   /**
    * One-click UptimeRobot "quick-start" link. Set on manual items when API creation
    * is blocked (free plan) so the UI can offer a single click per site instead of a
@@ -577,7 +576,6 @@ export async function syncPlatformUrlsToUptime(
   const localRows = await dbListUptimeMonitors();
   const localMonitorCount = localRows?.length ?? 0;
 
-  const kinstaItems: UptimePlatformSyncItem[] = [];
   const railwayItems: UptimePlatformSyncItem[] = [];
 
   emitProgress(onProgress, {
@@ -587,17 +585,6 @@ export async function syncPlatformUrlsToUptime(
     skipped: 0,
     pending: 0,
   });
-
-  if (isKinstaConfigured()) {
-    const kinsta = await kinstaCollectMonitorUrls();
-    if (kinsta.ok) {
-      for (const item of kinsta.urls) {
-        kinstaItems.push({ ...item, source: 'kinsta' });
-      }
-    } else {
-      warnings.push(`Kinsta: ${kinsta.error}`);
-    }
-  }
 
   if (isRailwayConfigured()) {
     const railway = await railwayCollectMonitorUrls();
@@ -611,10 +598,10 @@ export async function syncPlatformUrlsToUptime(
     }
   }
 
-  if (!isKinstaConfigured() && !isRailwayConfigured()) {
+  if (!isRailwayConfigured()) {
     return {
       ...empty,
-      errors: ['Neither Kinsta nor Railway is configured on this service'],
+      errors: ['Railway is not configured on this service'],
     };
   }
 
@@ -643,7 +630,7 @@ export async function syncPlatformUrlsToUptime(
     }
   } else {
     warnings.push(`UptimeRobot monitor list: ${api.error} — using ${existing.size} cached URL(s) from Postgres`);
-    if (!existing.size && !kinstaItems.length && !railwayItems.length) {
+    if (!existing.size && !railwayItems.length) {
       return {
         ...empty,
         errors: [`UptimeRobot: ${api.error}`],
@@ -668,7 +655,7 @@ export async function syncPlatformUrlsToUptime(
     emailContacts: createContext.emailContacts ?? null,
     clonedAlertContacts: createContext.clonedAlertContacts ?? null,
     alertContactTypes: createContext.alertContactTypes ?? [],
-    platformSites: kinstaItems.length + railwayItems.length,
+    platformSites: railwayItems.length,
     uptimeMonitors: api.ok ? api.monitors.length : existing.size,
   });
 
@@ -681,13 +668,7 @@ export async function syncPlatformUrlsToUptime(
     );
   }
 
-  // Interleave sources (Railway first) so the per-run cap doesn't starve one
-  // platform — otherwise all Kinsta sites get attempted before any Railway one.
-  const candidates: UptimePlatformSyncItem[] = [];
-  for (let i = 0; i < Math.max(kinstaItems.length, railwayItems.length); i += 1) {
-    if (i < railwayItems.length) candidates.push(railwayItems[i]!);
-    if (i < kinstaItems.length) candidates.push(kinstaItems[i]!);
-  }
+  const candidates: UptimePlatformSyncItem[] = [...railwayItems];
 
   const seen = new Set<string>();
   const unique: UptimePlatformSyncItem[] = [];
@@ -699,19 +680,15 @@ export async function syncPlatformUrlsToUptime(
   }
 
   if (!unique.length) {
-    if (isKinstaConfigured() && !kinstaItems.length) {
-      warnings.push('Kinsta: no production domains discovered (check API key scope and live environment primary domains)');
-    }
     if (isRailwayConfigured() && !railwayItems.length) {
       warnings.push('Railway: no production domains discovered across accessible projects');
     }
-    if (!unique.length && (kinstaItems.length || railwayItems.length)) {
+    if (!unique.length && railwayItems.length) {
       warnings.push('All discovered platform URLs were duplicates or invalid');
     }
   }
 
   console.info('[uptime-sync] discovered platform urls', {
-    kinsta: kinstaItems.length,
     railway: railwayItems.length,
     unique: unique.length,
     existingMonitors: existing.size,

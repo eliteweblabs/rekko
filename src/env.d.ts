@@ -112,14 +112,6 @@ interface ImportMetaEnv {
   RAILWAY_DRY_RUN?: string;
   /** Optional suffix for project description field */
   RAILWAY_PROJECT_DESCRIPTION_PREFIX?: string;
-  /** Kinsta REST API key (MyKinsta → Company settings → API keys) */
-  KINSTA_API_KEY?: string;
-  /** Kinsta company UUID (MyKinsta URL idCompany=… or Billing details) */
-  KINSTA_COMPANY_ID?: string;
-  /** Optional override for Kinsta API base URL (default https://api.kinsta.com/v2) */
-  KINSTA_API_BASE_URL?: string;
-  /** If "1", clear_kinsta_cache returns dry-run without calling Kinsta */
-  KINSTA_DRY_RUN?: string;
   /** Shared secret: same value must appear as ?key= on /api/railway/webhook */
   RAILWAY_WEBHOOK_INGRESS_KEY?: string;
   /** Set to 1 to auto-investigate Railway deploy failures (repo lock + agent). Default: off. */
@@ -249,7 +241,7 @@ interface ImportMetaEnv {
   /** API poll interval in minutes (default 5). */
   UPTIMEROBOT_POLL_MINUTES?: string;
   /**
-   * Minutes between automatic Kinsta/Railway → UptimeRobot discovery runs.
+   * Minutes between automatic Railway → UptimeRobot discovery runs.
    * Disabled by default (0/blank) because free-plan API creates always fail;
    * only useful on a paid plan where /v2/newMonitor works.
    */

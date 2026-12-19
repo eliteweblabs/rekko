@@ -38,12 +38,6 @@ export const devInfraHelperCommands: HelperManifestEntry[] = [
     example: 'List Railway domains for the production project.',
   },
   {
-    slash: '/kinsta',
-    summary: 'List Kinsta WordPress sites',
-    template: 'List Kinsta WordPress sites.',
-    example: 'List Kinsta WordPress sites.',
-  },
-  {
     slash: '/github-pr',
     summary: 'Open a GitHub pull request',
     template: 'Open a PR from branch [branch] titled [title].',

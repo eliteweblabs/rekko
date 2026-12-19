@@ -1,16 +1,20 @@
 # Kinsta WordPress — admin agent tools
 
-Use Kinsta tools for **WordPress sites hosted on Kinsta** (client/agency sites). **Reave itself runs on Railway** — do not use Kinsta tools for reave.app deploys, DNS on Railway, or Resend email DNS.
+Use Kinsta tools for **WordPress sites hosted on Kinsta** (client/agency sites). Reave itself runs on Railway — do not use Kinsta tools for Reave deploys, DNS on Railway, or Resend email DNS.
 
-## Env (Reave Astro service on Railway)
+This playbook is only visible when the `kinsta` add-on is enabled.
+
+## Env (Astro service)
 
 | Variable | Purpose |
 |----------|---------|
 | `KINSTA_API_KEY` | Bearer token — MyKinsta → username → **Company settings → API keys** |
 | `KINSTA_COMPANY_ID` | Company UUID — MyKinsta URL `?idCompany=…` or Billing details |
 | `KINSTA_DRY_RUN` | Optional `1` — write tools return dry-run without calling Kinsta |
+| `KINSTA_SSH_HOST` / `KINSTA_SSH_USER` / `KINSTA_SSH_PRIVATE_KEY` | Optional WP-CLI over SSH (`exec_ssh`) |
+| `KINSTA_SSH_PORT` | Optional SSH port (default 22) |
 
-If either key or company id is missing, tools return an error. `run_dev_task` → `service_status` shows `kinsta: true/false`.
+If either API key or company id is missing, tools return an error.
 
 ## When to use
 
@@ -19,6 +23,7 @@ If either key or company id is missing, tools return an error. `run_dev_task` �
 - Manual backups before risky changes; list existing backups
 - Delete decommissioned client sites (destructive — confirm first)
 - Clear site cache after a WP deploy or global plugin change
+- Run WP-CLI over SSH when `KINSTA_SSH_*` is set
 
 ## Tools
 
@@ -31,7 +36,7 @@ If either key or company id is missing, tools return an error. `run_dev_task` �
 | `list_kinsta_backups` | List manual, scheduled, and system backups for an environment. |
 | `clear_kinsta_cache` | Requires `environment_id` from list — returns `operation_id` |
 | `get_kinsta_operation` | Poll until `has_completed` or `has_failed` |
-| `run_dev_task` | `ping_kinsta` (connectivity + site count), `list_kinsta_sites` (raw JSON) |
+| `exec_ssh` | Optional WP-CLI over SSH when `KINSTA_SSH_*` is set. Override host/port/username/private_key per call. Never echo the private key. |
 
 ## Typical flows
 
@@ -69,4 +74,4 @@ If either key or company id is missing, tools return an error. `run_dev_task` �
 
 ## Not in agent tools yet
 
-PHP version changes, backup restore, SSL cert management, staging clone/push, and DNS are on the Kinsta API but not exposed as Reave agent tools. Use MyKinsta or extend `kinstaClient.ts`.
+PHP version changes, backup restore, SSL cert management, staging clone/push, and DNS are on the Kinsta API but not exposed as Reave agent tools. Use MyKinsta or extend `plugins/kinsta/kinstaClient.ts`.

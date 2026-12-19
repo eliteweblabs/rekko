@@ -23,7 +23,6 @@ import {
   plausibleRealtimeVisitors,
   plausibleSitesNewUrl,
 } from './plausibleClient';
-import { isKinstaConfigured } from './kinstaClient';
 import { isRailwayConfigured } from './railwayClient';
 import {
   loadPersistedHostedFleetPreview,
@@ -123,10 +122,10 @@ export async function loadAnalyticsAccountRow(
 }
 
 export function isFleetDiscoveryConfigured(): boolean {
-  return isPlausibleConfigured() || isRailwayConfigured() || isKinstaConfigured();
+  return isPlausibleConfigured() || isRailwayConfigured();
 }
 
-/** Railway + Kinsta apex domains with empty Plausible metrics — fast dashboard path. */
+/** Railway apex domains with empty Plausible metrics — fast dashboard path. */
 export async function buildHostedFleetPreview(
   companyDomain: string,
   opts: { freshHosted?: boolean; rangeDays?: number } = {},
@@ -154,7 +153,6 @@ export async function listAnalyticsAccounts(
   configured: boolean;
   rangeDays: number;
   railwayConfigured: boolean;
-  kinstaConfigured: boolean;
   accounts: AnalyticsAccountRow[];
   warnings: string[];
 }> {
@@ -177,7 +175,6 @@ export async function listAnalyticsAccounts(
     configured: isPlausibleConfigured(),
     rangeDays,
     railwayConfigured: isRailwayConfigured(),
-    kinstaConfigured: isKinstaConfigured(),
     accounts,
     warnings: hosted.warnings,
   };
@@ -206,7 +203,7 @@ type HostedPreviewCacheEntry = {
   at: number;
   domain: string;
   preview: AnalyticsFleetPreview;
-  /** Postgres/file snapshot — never blocks live Railway/Kinsta discovery. */
+  /** Postgres/file snapshot — never blocks live Railway discovery. */
   fromPersisted?: boolean;
 };
 
@@ -344,13 +341,13 @@ async function refreshHostedFleetPreview(
   return preview;
 }
 
-/** Cached Railway + Kinsta apex list — no Plausible calls. */
+/** Cached Railway apex list — no Plausible calls. */
 export async function buildHostedFleetPreviewCached(
   companyDomain: string,
   opts: {
     fresh?: boolean;
     freshHosted?: boolean;
-    /** Dashboard fleet cards: always hit Railway/Kinsta (5m in-memory TTL). */
+    /** Dashboard fleet cards: always hit Railway (5m in-memory TTL). */
     requireLive?: boolean;
   } = {},
 ): Promise<AnalyticsFleetPreview> {
@@ -454,7 +451,7 @@ export async function buildAnalyticsDashboardPreview(
   }
 }
 
-/** Register Plausible sites for every Railway + Kinsta apex domain. */
+/** Register Plausible sites for every Railway apex domain. */
 export async function syncPlausibleSitesFromHosted(): Promise<AnalyticsSyncResult> {
   const empty: AnalyticsSyncResult = {
     ok: false,
@@ -473,10 +470,10 @@ export async function syncPlausibleSitesFromHosted(): Promise<AnalyticsSyncResul
   if (!isPlausibleConfigured()) {
     return { ...empty, errors: ['Plausible is not configured (PLAUSIBLE_API_BASE_URL / PLAUSIBLE_API_KEY)'] };
   }
-  if (!isRailwayConfigured() && !isKinstaConfigured()) {
+  if (!isRailwayConfigured()) {
     return {
       ...empty,
-      errors: ['Neither RAILWAY_API_TOKEN nor Kinsta API credentials are set'],
+      errors: ['RAILWAY_API_TOKEN is not set'],
     };
   }
 
@@ -543,5 +540,5 @@ export async function syncPlausibleSitesFromHosted(): Promise<AnalyticsSyncResul
   return result;
 }
 
-/** @deprecated Use syncPlausibleSitesFromHosted — Railway + Kinsta apex domains. */
+/** @deprecated Use syncPlausibleSitesFromHosted — Railway apex domains. */
 export const syncPlausibleSitesFromRailway = syncPlausibleSitesFromHosted;

@@ -9,7 +9,7 @@ stage: 1
 **Feature id:** `website`  
 **Visibility:** public — sold to clients. Not the agency hosting pack.
 
-This module is the client-tier website product: edit the public site, search stock photos, publish through Git. It does **not** include Railway, Kinsta, Cloudflare, or Name.com APIs. Those stay on the private `dev_infra` pack for owner/agency installs (`opsInstall`).
+This module is the client-tier website product: edit the public site, search stock photos, publish through Git. It does **not** include Railway, Cloudflare, or Name.com APIs. Those stay on the private `dev_infra` pack for owner/agency installs (`opsInstall`).
 
 Enabling `website` also turns on the Agentic Website Editor tools, Pexels search (when `PEXELS_API_KEY` is set), and Ideogram image generation (when `IDEOGRAM_API_KEY` is set), so a client install does not need separate `content_management`, `stock_photos`, or `ideogram` flags.
 
@@ -36,6 +36,6 @@ Enabling `website` also turns on the Agentic Website Editor tools, Pexels search
 - [ ] Add `website` to install `features[]`
 - [ ] Apply from `/deploy` with Website on — or set `GITHUB_WEBSITE_REPO` + `GITHUB_APP_*`
 - [ ] Optional: set `PEXELS_API_KEY`
-- [ ] Ask the agent what web tools it has — Railway / Kinsta / Cloudflare must not appear
+- [ ] Ask the agent what web tools it has — Railway / Cloudflare must not appear
 - [ ] “Change the headline…” commits in the same turn; “undo that” reverts
 - [ ] Set `moduleStatus.website` → `deployed`

@@ -13,7 +13,6 @@ import { listKnowledgeSlugs } from './localKnowledge';
 import { cloudflareVerifyToken, isCloudflareConfigured } from './cloudflareClient';
 import { isRailwayConfigured, railwayListProjectNetworking, railwayPing } from './railwayClient';
 import { isResendDnsSyncConfigured, syncResendDnsToCloudflare } from './resendDnsSync';
-import { isKinstaConfigured, kinstaListSites, kinstaPing } from './kinstaClient';
 import { isPexelsConfigured } from './pexelsClient';
 import { isAnthropicLlmConfigured } from './anthropicEndpoint';
 import { serverEnv } from './serverEnv';
@@ -24,8 +23,6 @@ export const DEV_TASK_NAMES = [
   'ping_contact_api',
   'ping_railway',
   'list_railway_domains',
-  'ping_kinsta',
-  'list_kinsta_sites',
   'list_knowledge_slugs',
   'ping_booking',
   'ping_cloudflare',
@@ -54,7 +51,6 @@ export async function runDevTask(task: DevTaskName): Promise<DevTaskResult> {
           media_webdav: isMediaWebdavConfigured(),
           anthropic: isAnthropicLlmConfigured(),
           railway: isRailwayConfigured(),
-          kinsta: isKinstaConfigured(),
           booking: isBookingConfigured(),
           resend_inbound: Boolean(serverEnv('RESEND_WEBHOOK_SECRET')?.trim()),
           cloudflare: isCloudflareConfigured(),
@@ -109,18 +105,6 @@ export async function runDevTask(task: DevTaskName): Promise<DevTaskResult> {
       const out = await railwayListProjectNetworking();
       if (!out.ok) return { ok: false, error: out.error };
       return { ok: true, task, result: out.data };
-    }
-
-    case 'ping_kinsta': {
-      const out = await kinstaPing();
-      if (!out.ok) return { ok: false, error: out.error };
-      return { ok: true, task, result: out };
-    }
-
-    case 'list_kinsta_sites': {
-      const out = await kinstaListSites({ includeEnvironments: true });
-      if (!out.ok) return { ok: false, error: out.error };
-      return { ok: true, task, result: out };
     }
 
     case 'list_knowledge_slugs':

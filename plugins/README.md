@@ -27,7 +27,8 @@ Per-install deployment **status** (`deployed`, `development`, `request`, `reject
 | `carddav/` | `carddav` | `carddav.md` | — |
 | `client-portal/` | `client_portal` | `client-portal.md` | yes |
 | `code-dev/` | `code_dev` | install-scoped `code-dev-tools.md` | yes |
-| `dev-infra/` | `dev_infra` | kinsta, railway playbooks — **owner-only** | yes |
+| `dev-infra/` | `dev_infra` | railway playbooks — **owner-only** | yes |
+| `kinsta/` | `kinsta` | `kinsta-wordpress.md` | yes — **sellable add-on; off by default** |
 | `email-marketing/` | `email_marketing` | `newsletter.md` | — |
 | `namecom-dns/` | `namecom_dns` | — | yes |
 | `scheduling/` | `scheduling` | — | yes |

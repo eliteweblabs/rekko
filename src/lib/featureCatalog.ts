@@ -24,6 +24,7 @@ export const FEATURE_IDS = [
   'carddav',
   'scheduling',
   'dev_infra',
+  'kinsta',
   'code_dev',
   'email_marketing',
   'email_inbox',
@@ -157,7 +158,7 @@ export const FEATURE_MARKETING: Partial<
       id: 'sites_plausible',
       label: 'Plausible Fleet',
       href: '/features#feature-analytic-audit',
-      blurb: 'Visitor stats for Railway & Kinsta apex domains.',
+      blurb: 'Visitor stats for Railway apex domains.',
     },
     {
       id: 'sites_search_console',
@@ -278,6 +279,7 @@ export const FEATURE_LABELS: Record<FeatureId, string> = {
   carddav: 'CardDAV Contact Sync',
   scheduling: 'Cal.com Scheduling & Meetings',
   dev_infra: 'Dev & Infrastructure',
+  kinsta: 'Kinsta™ WordPress Hosting',
   code_dev: 'Local Code Tools',
   email_marketing: 'Newsletter & Email Automation',
   email_inbox: 'Inbox Triage',
@@ -336,7 +338,8 @@ export const FEATURE_BLURBS: Record<FeatureId, string> = {
   siri: 'Apple Shortcuts → /api/siri — ask the agent, look up clients, start timers, send SMS, & more by voice. Cannot be tested in a demo environment (needs iPhone Shortcuts + SIRI_API_KEY on a live install).',
   carddav: 'Sync contacts to iOS & other CardDAV clients',
   scheduling: 'Bookings, availability, & meeting links via Cal.com',
-  dev_infra: 'Railway, Kinsta, & deploy tooling — owner installs only',
+  dev_infra: 'Railway & deploy tooling — owner installs only',
+  kinsta: 'Kinsta™ WordPress site management — list, create, back up, cache, & SSH. Off unless sold and enabled.',
   code_dev: 'Agent read/write/list/exec on the local codebase — owner/agency installs only',
   email_marketing: 'Automatically welcome them, follow up, & ask for the review — scheduled or bespoke emails that bring them back, without another email tool.',
   email_inbox:
@@ -400,6 +403,7 @@ export type FeatureVisibility = 'public' | 'private' | 'service';
 export const FEATURE_VISIBILITY: Partial<Record<FeatureId, FeatureVisibility>> = {
   deploy_wizard: 'private',
   dev_infra: 'private',
+  kinsta: 'private',
   code_dev: 'private',
   namecom_dns: 'private',
   /** Bundled into Sites (`analytic_audit`) — not sold alone. */
@@ -556,7 +560,7 @@ export function formatAgentCapabilityInventory(enabledIds: Iterable<string>): st
   ].join('\n');
 }
 
-/** What a client install should list as web tools — never Railway / Kinsta / Cloudflare. */
+/** What a client install should list as web tools — never Railway / Cloudflare. */
 export function formatClientWebsiteToolInventory(opts: {
   editor: boolean;
   stockPhotos: boolean;
@@ -585,7 +589,7 @@ export function formatClientWebsiteToolInventory(opts: {
     );
   }
   lines.push(
-    'Railway, Kinsta, Cloudflare, and Name.com APIs are agency/ops tools and are not on this client install. Do not list them as unconfigured web tools.',
+    'Railway, Cloudflare, and Name.com APIs are agency/ops tools and are not on this client install. Do not list them as unconfigured web tools.',
   );
   return lines.join('\n');
 }

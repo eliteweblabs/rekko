@@ -1,16 +1,15 @@
 ---
-description: Analytics / Plausible / Search Console scope — Railway + Kinsta apex only
+description: Analytics / Plausible / Search Console scope — Railway apex only
 alwaysApply: true
 ---
 
 # Analytics fleet scope
 
-**Plausible, Google Search Console / Webmaster Tools, and the admin Analytics fleet** attach to **websites hosted on Railway or Kinsta that have an apex domain** — not to every contact or client record.
+**Plausible, Google Search Console / Webmaster Tools, and the admin Analytics fleet** attach to **websites hosted on Railway that have an apex domain** — not to every contact or client record.
 
 ## Include
 
 - Custom domains on Railway services (production), after filtering to **apex** (`example.com`, not `cal.example.com`)
-- Kinsta production primary domains that are **apex**
 - The install’s own company apex when it qualifies
 
 ## Do not

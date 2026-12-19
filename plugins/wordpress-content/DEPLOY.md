@@ -34,7 +34,6 @@ Deployment owners request it (or toggle it if they are the install owner) in **A
 | Reave Connect plugin | Install from [GitHub Releases](https://github.com/eliteweblabs/rekko-connect/releases/latest) |
 | `REAVE_WP_API_KEY` | Same value as the plugin’s API key (`X-Reave-Key`) |
 | `REAVE_WP_SITE_URL` | Optional default site URL so tools can omit `site_url` |
-| Optional: Kinsta (`dev_infra`) | `clear_kinsta_cache` after publish |
 
 ## Checklist
 

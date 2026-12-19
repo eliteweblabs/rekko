@@ -16,7 +16,6 @@ import {
   buildHostedFleetPreviewCached,
   listAnalyticsAccountsCached,
 } from '../../../lib/analyticsFleet';
-import { isKinstaConfigured } from '../../../lib/kinstaClient';
 import { isRailwayConfigured } from '../../../lib/railwayClient';
 import { getCompanyConfig } from '../../../lib/companyConfig';
 import { requireDashboardUser } from '../../../lib/dashboardAuth';
@@ -67,7 +66,6 @@ export async function GET(context: APIContext): Promise<Response> {
           configured: preview.configured,
           rangeDays: preview.rangeDays,
           railwayConfigured: isRailwayConfigured(),
-          kinstaConfigured: isKinstaConfigured(),
           accounts: preview.sites,
           warnings: [],
         });
@@ -83,7 +81,6 @@ export async function GET(context: APIContext): Promise<Response> {
         configured: fleet.configured,
         rangeDays: fleet.rangeDays,
         railwayConfigured: fleet.railwayConfigured,
-        kinstaConfigured: fleet.kinstaConfigured,
         accounts: fleet.accounts,
         warnings: fleet.warnings,
       });

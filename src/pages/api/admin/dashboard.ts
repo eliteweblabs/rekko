@@ -49,7 +49,6 @@ import {
   type AnalyticsFleetPreview,
 } from '../../../lib/analyticsFleet';
 import { isPlausibleConfigured } from '../../../lib/plausibleClient';
-import { isKinstaConfigured } from '../../../lib/kinstaClient';
 import { isRailwayConfigured } from '../../../lib/railwayClient';
 import { getCompanyConfig } from '../../../lib/companyConfig';
 import { jsonResponse } from '../../../lib/apiResponse';
@@ -374,7 +373,6 @@ export async function buildAdminDashboardPayload(
     analyticsConfigured,
     fleetDiscoveryConfigured,
     railwayConfigured: isRailwayConfigured(),
-    kinstaConfigured: isKinstaConfigured(),
     analytics,
     fleetSiteCards,
     siteHealth,

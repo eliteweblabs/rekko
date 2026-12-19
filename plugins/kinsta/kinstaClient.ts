@@ -8,8 +8,8 @@ import {
   isNonProductionLabel,
   isPublicWebsiteHost,
   normalizeMonitorHost,
-} from './publicUrl';
-import { serverEnv } from './serverEnv';
+} from '../../src/lib/publicUrl';
+import { serverEnv } from '../../src/lib/serverEnv';
 
 const KINSTA_API_BASE = serverEnv('KINSTA_API_BASE_URL')?.trim().replace(/\/+$/, '') || 'https://api.kinsta.com/v2';
 

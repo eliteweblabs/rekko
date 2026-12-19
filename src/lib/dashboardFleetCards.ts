@@ -1,5 +1,5 @@
 /**
- * Shared dashboard fleet card list — Railway/Kinsta hosted apex + Plausible + uptime + persisted health.
+ * Shared dashboard fleet card list — Railway hosted apex + Plausible + uptime + persisted health.
  */
 import type { APIContext } from 'astro';
 import {
@@ -42,7 +42,7 @@ export async function loadDashboardFleetCards(context: APIContext): Promise<Dash
   let analyticsSites: AnalyticsAccountRow[] = [];
 
   if (isFleetDiscoveryConfigured()) {
-    // Serve persisted/stale fleet immediately. Live Railway/Kinsta discovery is
+    // Serve persisted/stale fleet immediately. Live Railway discovery is
     // an N+1 scan and used to pin GET /api/admin/dashboard at ~30s on every
     // cold admin open, which made the whole shell feel frozen.
     let hosted = await buildHostedFleetPreviewCached(company.domain).catch(

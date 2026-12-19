@@ -74,7 +74,6 @@ Schema for the app DB is created at runtime (`ensureSchema()` in `src/lib/*Store
 | Deploy failure alerts | Railway webhook → email + optional agent | `plugins/dev-infra/knowledge/railway-deploy-webhook.md` |
 | Health probes | Admin System tab + `/api/health/live` | `src/pages/api/health.ts`, `src/pages/api/health/live.ts` |
 | Clerk chat recovery | Owner API to reassign threads after Clerk id change | `POST /api/admin/chats` — `src/pages/api/admin/chats.ts` |
-| Kinsta WP backups | Agent tools for **client WordPress sites only** | `plugins/dev-infra/knowledge/kinsta-wordpress.md` |
 | Demo isolation | Reave Demo is a **separate** Railway project with empty DBs | `GITHUB_AND_RAILWAY.md`, `plugins/demo/knowledge/demo-setup.md` |
 | Email originals | Full bodies stay in Proton/Gmail; Reave stores triage metadata | `src/knowledge/email-rules.md` |
 
@@ -193,10 +192,6 @@ Likely Clerk `user_id` changed — not data loss. Owner: `GET /api/admin/chats`,
 ### “Deploy failed on Railway”
 
 Webhook should email via `RAILWAY_ALERT` rule. Check `deploy_incidents` table and Railway logs. Optional: `RAILWAY_INCIDENT_HANDLER=1` for agent triage.
-
-### “Need Kinsta client site back”
-
-Use agent tools `list_kinsta_backups` / restore via MyKinsta — **does not apply** to Reave on Railway.
 
 ---
 

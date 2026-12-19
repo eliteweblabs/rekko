@@ -1,10 +1,9 @@
 /**
- * Analytics fleet = Railway + Kinsta websites with an apex domain.
+ * Analytics fleet = Railway websites with an apex domain.
  * Not contacts — contacts may link to a site, but discovery is host platforms only.
  */
 import { hostnameFromWebsite, plausibleSiteId } from './plausibleClient';
 import { isApexPublicWebsiteHost } from './publicUrl';
-import { isKinstaConfigured, kinstaCollectMonitorUrls } from './kinstaClient';
 import { isRailwayConfigured, railwayCollectMonitorUrls } from './railwayClient';
 import { mergeAnalyticsSites, type AnalyticsSiteOption } from './analyticsSiteMerge';
 
@@ -22,7 +21,7 @@ let hostedSitesInflight: Promise<{ sites: AnalyticsSiteOption[]; warnings: strin
 
 function mapHostedUrls(
   urls: Array<{ url: string; friendlyName: string }>,
-  kind: 'railway' | 'kinsta',
+  kind: 'railway',
 ): AnalyticsSiteOption[] {
   return mergeAnalyticsSites(
     urls.map((item) => {
@@ -66,21 +65,12 @@ async function refreshHostedAnalyticsSites(fresh?: boolean): Promise<{
     }
   }
 
-  if (isKinstaConfigured()) {
-    const collected = await kinstaCollectMonitorUrls({ fresh });
-    if (!collected.ok) {
-      warnings.push(collected.error);
-    } else {
-      parts.push(...mapHostedUrls(collected.urls, 'kinsta'));
-    }
-  }
-
   const sites = mergeAnalyticsSites(parts);
   hostedSitesCache = { at: Date.now(), sites, warnings };
   return { sites, warnings };
 }
 
-/** Apex custom domains on Railway + Kinsta — the Analytics fleet source of truth. */
+/** Apex custom domains on Railway — the Analytics fleet source of truth. */
 export async function listHostedAnalyticsSites(opts: {
   fresh?: boolean;
 } = {}): Promise<{ sites: AnalyticsSiteOption[]; warnings: string[] }> {
@@ -89,7 +79,7 @@ export async function listHostedAnalyticsSites(opts: {
   }
   if (!opts.fresh && hostedSitesInflight) return hostedSitesInflight;
 
-  // Stale-while-revalidate: a cold Railway/Kinsta scan is ~30s and used to
+  // Stale-while-revalidate: a cold Railway scan is ~30s and used to
   // stall dashboard, analytics, and audit-status together on admin open.
   if (!opts.fresh && hostedSitesCache) {
     if (!hostedSitesInflight) {

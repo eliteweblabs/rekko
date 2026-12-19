@@ -40,7 +40,7 @@ Use these to inject analytics (Plausible, GA4, etc.) or any `<head>` snippet wit
 - `get_indexing_status` / `enable_indexing` / `disable_indexing`
 - `list_plugins` / `activate_plugin` / `deactivate_plugin` / `install_plugin` (`slug`, optional `activate`)
 - `get_active_theme`
-- `flush_cache` — object cache, transients, Kinsta / Rocket / W3TC / LiteSpeed when present
+- `flush_cache` — object cache, transients, Rocket / W3TC / LiteSpeed when present
 - `flush_rewrite` — permalink rules
 - `get_option` / `update_option` — auth salts and `reave_api_key` are blocked
 - `search_replace` — `{ search, replace, dry_run? }`. **Always dry-run first** (`dry_run` defaults true). Only run live after the owner confirmed the match counts.
@@ -69,7 +69,7 @@ Use these to inject analytics (Plausible, GA4, etc.) or any `<head>` snippet wit
 
 ## Hosting
 
-If the site is on Kinsta and `dev_infra` is on, clear cache after publish with `clear_kinsta_cache` (or `exec_wp` `flush_cache`).
+After publish, flush cache with `exec_wp` `flush_cache`.
 
 ## Rules
 

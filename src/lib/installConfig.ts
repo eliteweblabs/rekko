@@ -49,6 +49,7 @@ const FEATURE_IDS_LIST = [
   'carddav',
   'scheduling',
   'dev_infra',
+  'kinsta',
   'code_dev',
   'email_marketing',
   'email_inbox',
@@ -190,7 +191,7 @@ export type InstallConfig = {
   /** Per-install module deployment status (see plugin DEPLOY.md playbooks). */
   moduleStatus?: Partial<Record<InstallFeatureId, ModuleDeployStatus>>;
   /**
-   * Agency / owner install. Private ops modules (Railway, Kinsta, Cloudflare,
+   * Agency / owner install. Private ops modules (Railway, Cloudflare,
    * local code tools, Name.com DNS) stay enabled. Client installs ignore those
    * flags even if they appear in features[].
    */
@@ -483,7 +484,7 @@ function normalizeSiteFleetIgnoreSeeds(
   return out.length ? out : undefined;
 }
 
-/** Drop Railway / Kinsta / Cloudflare / shell tools on client installs. */
+/** Drop Railway / Cloudflare / shell tools on client installs. */
 function applyClientOpsGate(config: InstallConfig): InstallConfig {
   if (config.opsInstall || isCanonicalReaveInstall()) return config;
   const features = config.features.filter((id) => !isPrivateFeature(id));

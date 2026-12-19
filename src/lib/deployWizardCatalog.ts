@@ -1743,23 +1743,6 @@ export const DEPLOY_WIZARD_VARIABLES: readonly DeployWizardVariable[] = [
     description: 'Deploy-failure webhook key.',
     features: ['dev_infra'],
   }),
-  v({
-    name: 'KINSTA_API_KEY',
-    service: DEPLOY_APP_SERVICE,
-    kind: 'secret',
-    description: 'Kinsta API key (WordPress hosts).',
-    features: ['dev_infra', 'wordpress_content'],
-    required: false,
-  }),
-  v({
-    name: 'KINSTA_COMPANY_ID',
-    service: DEPLOY_APP_SERVICE,
-    kind: 'secret',
-    description: 'MyKinsta company UUID.',
-    features: ['dev_infra', 'wordpress_content'],
-    required: false,
-  }),
-
   // ── Other module secrets ──
   v({
     name: 'REAVE_WP_API_KEY',

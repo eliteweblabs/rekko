@@ -1,13 +1,13 @@
 /**
  * Guard: Kinsta fleet discovery collects additional custom domains, not just primary.
- * Run: node --import ./scripts/ts-extensionless-resolve.mjs --experimental-strip-types scripts/verify-kinsta-fleet.ts
+ * Run: node --import ./scripts/ts-extensionless-resolve.mjs --experimental-strip-types plugins/kinsta/verify-kinsta-fleet.ts
  */
 import assert from 'node:assert/strict';
 import {
   kinstaEnvironmentCanonicalApexDomain,
   kinstaEnvironmentDomainNames,
-} from '../src/lib/kinstaClient.ts';
-import { isApexPublicWebsiteHost, normalizeMonitorHost } from '../src/lib/publicUrl.ts';
+} from './kinstaClient.ts';
+import { isApexPublicWebsiteHost, normalizeMonitorHost } from '../../src/lib/publicUrl.ts';
 
 const kinstaPrimaryOnly = kinstaEnvironmentDomainNames({
   primary_domain: 'levineslaw.kinsta.cloud',

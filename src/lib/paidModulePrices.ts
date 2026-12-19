@@ -54,6 +54,7 @@ export const PAID_MODULE_PRICES: Partial<Record<FeatureId, ModulePrice>> = {
   hosting_core_os: { amount: 600, interval: 'year', currency: 'usd' },
   hosting_growth: { amount: 900, interval: 'year', currency: 'usd' },
   dev_infra: { amount: 0, interval: 'once', currency: 'usd' },
+  kinsta: { amount: 0, interval: 'once', currency: 'usd' },
   code_dev: { amount: 0, interval: 'once', currency: 'usd' },
   demo: { amount: 0, interval: 'once', currency: 'usd' },
   deploy_wizard: { amount: 0, interval: 'once', currency: 'usd' },

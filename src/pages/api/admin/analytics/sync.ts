@@ -1,5 +1,5 @@
 /**
- * POST /api/admin/analytics/sync — register Railway + Kinsta apex domains in Plausible.
+ * POST /api/admin/analytics/sync — register Railway apex domains in Plausible.
  */
 import type { APIContext } from 'astro';
 import { syncPlausibleSitesFromHosted } from '../../../../lib/analyticsFleet';

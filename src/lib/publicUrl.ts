@@ -76,7 +76,7 @@ export function isNonProductionLabel(label: string | null | undefined): boolean 
 }
 
 /**
- * Railway/Kinsta services that are backends, databases, or ops — not public
+ * Railway services that are backends, databases, or ops — not public
  * website frontends. Skip these for uptime monitoring.
  */
 export function isInternalInfraService(label: string | null | undefined): boolean {
@@ -159,7 +159,7 @@ export function isApexPublicWebsiteHost(host: string | null | undefined): boolea
   return parts.length === 2;
 }
 
-/** Hostname key for comparing monitor URLs across Kinsta, Railway, and UptimeRobot. */
+/** Hostname key for comparing monitor URLs across Railway and UptimeRobot. */
 export function normalizeMonitorHost(raw: string | null | undefined): string | null {
   if (!raw?.trim()) return null;
   let host = raw.trim().toLowerCase();

@@ -53,6 +53,7 @@ import { googleWorkspaceDkimPlugin } from '../../plugins/google-workspace-dkim/m
 import { googleAdsPlugin } from '../../plugins/google-ads/manifest';
 import { websitePlugin } from '../../plugins/website/manifest';
 import { googleBusinessProfilePlugin } from '../../plugins/google-business-profile/manifest';
+import { kinstaPlugin } from '../../plugins/kinsta/manifest';
 
 export const REAVE_PLUGINS: ReavePlugin[] = [
   billingPlugin,
@@ -97,6 +98,7 @@ export const REAVE_PLUGINS: ReavePlugin[] = [
   googleAdsPlugin,
   websitePlugin,
   googleBusinessProfilePlugin,
+  kinstaPlugin,
 ];
 
 const PLUGIN_BY_ID = new Map(REAVE_PLUGINS.map((p) => [p.id, p]));
@@ -276,7 +278,9 @@ export function pluginKnowledgeSlugs(pluginId: string): string[] {
     case 'client-portal':
       return ['client-portal'];
     case 'dev-infra':
-      return ['kinsta-wordpress', 'railway-deploy-webhook', 'railway-build-failure-triage', 'google-workspace-dns'];
+      return ['railway-deploy-webhook', 'railway-build-failure-triage', 'google-workspace-dns'];
+    case 'kinsta':
+      return ['kinsta-wordpress'];
     case 'email-marketing':
       return ['newsletter'];
     case 'auto-email-response':

@@ -14,6 +14,7 @@ const OWNER_ONLY_FEATURES = new Set<string>([
   'deploy_wizard',
   'demo',
   'dev_infra',
+  'kinsta',
   'code_dev',
   'namecom_dns',
   'vapi',

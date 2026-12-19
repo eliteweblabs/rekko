@@ -12,8 +12,8 @@
  * The private key is NEVER echoed back — it is redacted from all output.
  */
 
-import { execSsh, isSshConfigured } from '../../sshClient';
-import type { AgentToolDef, AgentToolModule, ToolContext } from '../types';
+import { execSsh, isSshConfigured } from './sshClient';
+import type { AgentToolDef, AgentToolModule, ToolContext } from '../../src/lib/agentTools/types';
 
 async function handle_exec_ssh(
   args: Record<string, unknown>,

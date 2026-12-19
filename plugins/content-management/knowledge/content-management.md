@@ -31,7 +31,7 @@ Call `undo_website_change`. Saying undo again undoes the undo.
 | Confirm it is live | `check_deployment_status` |
 | Stock photos | `search_stock_photos` (Pexels, when configured) |
 
-Writes use this install’s **GitHub App** (copied by the deploy wizard). Tokens are minted for the website repo only — never `eliteweblabs/rekko`. Railway / Kinsta APIs are **not** required.
+Writes use this install’s **GitHub App** (copied by the deploy wizard). Tokens are minted for the website repo only — never `eliteweblabs/rekko`. Railway APIs are **not** required.
 
 ## Where website content lives
 
@@ -72,7 +72,7 @@ Always **read before write**. For long pages, use `write_github_file` with `appe
 - **Uploads:** Admin → Media (or WebDAV drop folder). Give the file a stable **slug**, then reference `/api/media/{slug}` from the website repo.
 - Do **not** commit page-content images to git. Product chrome (icons, favicons) may stay in the website repo under `public/` or similar.
 
-## WordPress on Kinsta
+## WordPress sites
 
 For **WordPress client sites** with the companion plugin (`wordpress_content`), use that module’s playbook — not this Git path.
 

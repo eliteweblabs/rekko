@@ -31,7 +31,7 @@ Check modules for this client, then run `npm run deploy:checklist`:
 | 010 | `vapi` | Vapi assistant |
 | 011 | `carddav` | CardDAV sync |
 | 012 | `scheduling` | Cal.com scheduling |
-| 013 | `dev_infra` | Git / Railway / Kinsta |
+| 013 | `dev_infra` | Git / Railway |
 | 014 | `code_dev` | Local code tools |
 | 015 | `email_marketing` | Newsletter automation |
 | 016 | `fleet_tracking` | Fleet GPS |
@@ -114,7 +114,8 @@ Enable feature in `config/config-{slug}.json` → set env vars → set `moduleSt
 | `site_monitoring` | [plugins/site-monitoring/DEPLOY.md](../plugins/site-monitoring/DEPLOY.md) | `CHANGEDETECTION_*` |
 | `uptime_monitoring` | [plugins/uptime-monitoring/DEPLOY.md](../plugins/uptime-monitoring/DEPLOY.md) | `UPTIMEROBOT_*` |
 | `email_marketing` | [plugins/email-marketing/DEPLOY.md](../plugins/email-marketing/DEPLOY.md) | `NEWSLETTER_*` |
-| `dev_infra` | [plugins/dev-infra/DEPLOY.md](../plugins/dev-infra/DEPLOY.md) | `GITHUB_TOKEN`, `RAILWAY_*`, `KINSTA_*` |
+| `dev_infra` | [plugins/dev-infra/DEPLOY.md](../plugins/dev-infra/DEPLOY.md) | `GITHUB_TOKEN`, `RAILWAY_*` |
+| `kinsta` | [plugins/kinsta/DEPLOY.md](../plugins/kinsta/DEPLOY.md) | `KINSTA_*` (off unless sold) |
 | `demo` | [plugins/demo/DEPLOY.md](../plugins/demo/DEPLOY.md) | `DEMO_MODE`, `DEMO_REAL_CONTACT_*` |
 | … | See `plugins/*/DEPLOY.md` | |
 

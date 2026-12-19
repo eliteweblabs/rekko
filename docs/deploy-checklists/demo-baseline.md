@@ -253,26 +253,23 @@ Status: **pending** · Playbook: `plugins/dev-infra/DEPLOY.md`
 
 ## Sibling services
 
-- None — agent tools call Railway and Kinsta APIs directly
+- None — agent tools call Railway APIs directly
 
 ## Required env vars
 
 - `RAILWAY_API_TOKEN` — list domains, create projects
 - `RAILWAY_WORKSPACE_ID` — optional; required if name-only create fails
 - `RAILWAY_WEBHOOK_INGRESS_KEY` — deploy failure alerts to admin
-- `KINSTA_API_KEY` — WordPress site management
-- `KINSTA_COMPANY_ID` — MyKinsta company UUID
 
 ## External setup
 
 - Enable `dev_infra` in install config `features[]` (owner installs)
-- Create Railway account token and Kinsta API key
+- Create Railway account token
 - Configure Railway project webhook → `/api/railway/webhook?key=`
 
 ## Checklist
 
 - [ ] Set `RAILWAY_*` vars (Git publish is `content_management` + `GITHUB_TOKEN`)
-- [ ] Set `KINSTA_*` if WordPress tools are needed
 - [ ] Test `list_railway_domains` agent tool
 - [ ] Set `moduleStatus.dev_infra` → `deployed` in install config
 
