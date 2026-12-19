@@ -425,7 +425,7 @@ function useServerRunActive(threadId: string, pollFast: boolean) {
       }
     };
     void poll();
-    const intervalMs = pollFast ? 800 : 3_000;
+    const intervalMs = pollFast ? 1_500 : 3_000;
     const id = window.setInterval(() => void poll(), intervalMs);
     return () => {
       cancelled = true;
@@ -952,28 +952,24 @@ async function syncAgentRunWithServer(
   threadId: string,
   propsRef: RefObject<AgentChatPanelProps>,
 ): Promise<void> {
-  const status = await fetchRunProgress(threadId);
+  const status = await fetchRunProgress(threadId, { fresh: true });
   const running = Boolean(status && !status.authPending && isChatRunActive(status));
   propsRef.current?.onAgentRunChange?.(running);
 }
 
 async function cancelChatTurn(threadId: string): Promise<void> {
+  runProgressCache.delete(threadId);
   await fetch(`/api/chats/${encodeURIComponent(threadId)}/cancel`, { method: 'POST' }).catch(
     () => {},
   );
 }
 
-async function fetchRunProgress(threadId: string): Promise<RunProgressStatus | null> {
-  // Active chat recovery must not wait for background-poll arming — after a hard
-  // reload that gate stays up until Clerk loads and the thread looks dead/stuck.
-  if (typeof window !== 'undefined' && window.__reaveShouldSkipAdminPoll?.()) {
-    return null;
-  }
-  if (chatAuthFailSince && Date.now() < chatAuthNextProbeAt) {
-    // Back off the probe, but do not pretend the agent is still working.
-    // That held Stop on screen and made the next Send a no-op.
-    return { running: false, progress: null, authPending: true };
-  }
+/** Several hooks poll the same thread; share one in-flight GET and a short TTL. */
+const RUN_PROGRESS_COALESCE_MS = 900;
+const runProgressInFlight = new Map<string, Promise<RunProgressStatus | null>>();
+const runProgressCache = new Map<string, { at: number; status: RunProgressStatus | null }>();
+
+async function fetchRunProgressNetwork(threadId: string): Promise<RunProgressStatus | null> {
   try {
     const res = await fetch(`/api/chats/${encodeURIComponent(threadId)}/progress`, {
       cache: 'no-store',
@@ -994,6 +990,45 @@ async function fetchRunProgress(threadId: string): Promise<RunProgressStatus | n
     }
     return null;
   }
+}
+
+async function fetchRunProgress(
+  threadId: string,
+  opts?: { fresh?: boolean },
+): Promise<RunProgressStatus | null> {
+  // Active chat recovery must not wait for background-poll arming — after a hard
+  // reload that gate stays up until Clerk loads and the thread looks dead/stuck.
+  if (typeof window !== 'undefined' && window.__reaveShouldSkipAdminPoll?.()) {
+    return runProgressCache.get(threadId)?.status ?? null;
+  }
+  if (chatAuthFailSince && Date.now() < chatAuthNextProbeAt) {
+    // Back off the probe, but do not pretend the agent is still working.
+    // That held Stop on screen and made the next Send a no-op.
+    return { running: false, progress: null, authPending: true };
+  }
+  const cached = runProgressCache.get(threadId);
+  if (typeof document !== 'undefined' && document.hidden && cached) {
+    return cached.status;
+  }
+  if (!opts?.fresh && cached && Date.now() - cached.at < RUN_PROGRESS_COALESCE_MS) {
+    return cached.status;
+  }
+  const inflight = runProgressInFlight.get(threadId);
+  if (inflight) {
+    if (!opts?.fresh) return inflight;
+    await inflight.catch(() => null);
+  }
+
+  const pending = fetchRunProgressNetwork(threadId)
+    .then((status) => {
+      if (status) runProgressCache.set(threadId, { at: Date.now(), status });
+      return status;
+    })
+    .finally(() => {
+      runProgressInFlight.delete(threadId);
+    });
+  runProgressInFlight.set(threadId, pending);
+  return pending;
 }
 
 /**
@@ -1184,7 +1219,7 @@ function createChatAdapter(
           await cancelChatTurn(threadId);
         }
 
-        const preStatus = await fetchRunProgress(threadId);
+        const preStatus = await fetchRunProgress(threadId, { fresh: true });
         const serverBusy = isChatRunActive(preStatus);
         const queueWhileBusy = serverBusy && !steerRequested;
 
@@ -4032,7 +4067,7 @@ function PersistedMessageImporter({
 }
 
 /** Poll cadence while following a server-side run vs. while idle. */
-const RECOVERY_ACTIVE_POLL_MS = 900;
+const RECOVERY_ACTIVE_POLL_MS = 1_500;
 const RECOVERY_IDLE_POLL_MS = 5_000;
 /** One empty poll is often a heartbeat gap — wait twice before tearing the run down. */
 const RECOVERY_IDLE_CONFIRM_POLLS = 2;

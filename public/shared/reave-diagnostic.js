@@ -483,8 +483,16 @@ export function installDiagnosticFetchTrace() {
       return previous(input, init);
     }
 
-    const traceThis = enabled && path.startsWith('/api/') && !path.includes('__clerk');
     const method = (init?.method || 'GET').toUpperCase();
+    // Chat recovery, the sidebar spinner, and the deploy bulb poll these on a
+    // timer. Tracing every hit filled the HUD and made a live turn look runaway.
+    const quietPoll =
+      method === 'GET' &&
+      (path.endsWith('/progress') ||
+        path === '/api/chats/running' ||
+        path === '/api/deploy/indicator');
+    const traceThis =
+      enabled && path.startsWith('/api/') && !path.includes('__clerk') && !quietPoll;
     if (!traceThis) return previous(input, init);
 
     const label = `${method} ${path}`;

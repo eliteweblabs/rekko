@@ -1170,7 +1170,9 @@ function postChatTurnTelemetry(threadId, event, detail) {
 
 function applyChatThreadPayload(data) {
   const prevCount = chatState.messages.length;
-  chatState.messages = data.thread?.messages || [];
+  const nextMessages = data.thread?.messages || [];
+  const messagesChanged = !chatStoredMessagesEqual(chatState.messages, nextMessages);
+  chatState.messages = nextMessages;
   chatState.title = data.thread?.title ?? '';
   chatState.linkedJobs = data.thread?.linked_jobs || [];
   chatState.sourceEmailId =
@@ -1178,7 +1180,7 @@ function applyChatThreadPayload(data) {
     String(data.thread?.source_email_id || '').trim() ||
     null;
   chatState.historyTruncation = chatHistoryTruncationFromApi(data);
-  if (chatState.activeId) {
+  if (chatState.activeId && messagesChanged) {
     postChatTurnTelemetry(chatState.activeId, 'thread_messages_loaded', {
       count: chatState.messages.length,
       prevCount,
