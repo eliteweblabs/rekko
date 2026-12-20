@@ -686,6 +686,7 @@ function ChatMessageCopyButton({ text }: { text: string }) {
 
 function ChatMarkdownPre({
   children,
+  node: _node,
   ...rest
 }: ComponentPropsWithoutRef<'pre'> & { node?: unknown }) {
   return (
@@ -702,13 +703,13 @@ function ChatMarkdownPre({
 
 function ChatMarkdownCodeHeader({ code, language }: CodeHeaderProps) {
   const lang =
-    language && language !== 'unknown' ? language : null;
+    language && language !== 'unknown' ? language : 'code';
   return (
     <div
       className="aui-md-code-header"
       onContextMenu={(e) => e.stopPropagation()}
     >
-      <span className="aui-md-code-lang">{lang ?? ''}</span>
+      <span className="aui-md-code-lang">{lang}</span>
       <ChatIconCopyButton text={code} className="aui-md-code-copy" label="Copy code" />
     </div>
   );
