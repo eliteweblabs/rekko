@@ -325,8 +325,10 @@ function useAgentRunStatus(
   externalProgress: AgentProgress | null,
   useExternalProgress: boolean,
   streamedProgress: AgentProgress | null,
+  holdRunning = false,
 ) {
-  const isRunning = useAuiState((s) => s.thread.isRunning);
+  const threadIsRunning = useAuiState((s) => s.thread.isRunning);
+  const isRunning = threadIsRunning || holdRunning;
   const [polledProgress, setPolledProgress] = useState<AgentProgress | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
   const startedAtRef = useRef<number | null>(null);
@@ -419,9 +421,13 @@ function useServerRunActive(threadId: string, pollFast: boolean) {
     const poll = async () => {
       try {
         const status = await fetchRunProgress(threadId);
-        if (!cancelled) setActive(isChatRunActive(status));
+        // A missed poll is not "the run ended" — keep the last known state so
+        // the chat spinner does not vanish while the sidebar still says Working.
+        if (!cancelled && status && !status.authPending) {
+          setActive(isChatRunActive(status));
+        }
       } catch {
-        if (!cancelled) setActive(false);
+        /* keep the last known server-run state */
       }
     };
     void poll();
@@ -436,6 +442,26 @@ function useServerRunActive(threadId: string, pollFast: boolean) {
   return active;
 }
 
+function ChatRunSpinner() {
+  return (
+    <span className="aui-run-spinner" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none">
+        <circle
+          cx="12"
+          cy="12"
+          r="9"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeDasharray="42"
+          strokeDashoffset="15"
+          opacity="0.9"
+        />
+      </svg>
+    </span>
+  );
+}
+
 function AgentRunStatusCopy({
   label,
   elapsed,
@@ -448,12 +474,8 @@ function AgentRunStatusCopy({
   return (
     <span className="aui-run-status-copy">
       <span className="aui-run-status-primary">
+        <ChatRunSpinner />
         {label}
-        <span className="aui-run-status-ellipsis" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </span>
         {' · '}
         {elapsed}
       </span>
@@ -467,17 +489,20 @@ function AgentRunStatus({
   externalProgress,
   useExternalProgress,
   streamedProgress,
+  holdRunning = false,
 }: {
   threadId: string;
   externalProgress: AgentProgress | null;
   useExternalProgress: boolean;
   streamedProgress: AgentProgress | null;
+  holdRunning?: boolean;
 }) {
   const { label, elapsed, detailText } = useAgentRunStatus(
     threadId,
     externalProgress,
     useExternalProgress,
     streamedProgress,
+    holdRunning,
   );
 
   return (
@@ -492,17 +517,20 @@ function InThreadRunStatus({
   externalProgress,
   useExternalProgress,
   streamedProgress,
+  holdRunning = false,
 }: {
   threadId: string;
   externalProgress: AgentProgress | null;
   useExternalProgress: boolean;
   streamedProgress: AgentProgress | null;
+  holdRunning?: boolean;
 }) {
   const { label, elapsed, detailText } = useAgentRunStatus(
     threadId,
     externalProgress,
     useExternalProgress,
     streamedProgress,
+    holdRunning,
   );
 
   return (
@@ -3422,6 +3450,7 @@ function ClaudeComposer({
     externalProgress ?? null,
     Boolean(useExternalProgress),
     streamedProgress ?? null,
+    serverRunActive,
   );
   const { releaseIfIdle, dropLocalRun } = useReleaseStuckRun(
     threadId,
@@ -3654,6 +3683,7 @@ function ClaudeComposer({
           externalProgress={externalProgress ?? null}
           useExternalProgress={Boolean(useExternalProgress)}
           streamedProgress={streamedProgress ?? null}
+          holdRunning={serverRunActive}
         />
       ) : null}
       {mentions.showMentions ? (
@@ -4406,11 +4436,12 @@ function AgentChatThreadBody({
   );
   const lightbox = useContext(ChatLightboxContext);
   const lightboxOpen = Boolean(lightbox?.isOpen);
-  const showThreadStatus = isRunning || recovering;
-  const inFlightAssistantText = useAuiState((s) =>
-    s.thread.isRunning ? lastAssistantMessageText(s.thread.messages) : '',
-  );
-  const showInThreadStatus = showThreadStatus && !recoveryText.trim() && !inFlightAssistantText.trim();
+  const serverRunActive = useServerRunActive(threadId, true);
+  const showThreadStatus = isRunning || recovering || serverRunActive;
+  const showInThreadStatus = showThreadStatus;
+  useEffect(() => {
+    if (serverRunActive) propsRef.current?.onAgentRunChange?.(true);
+  }, [propsRef, serverRunActive]);
   const isFocusVariant = propsRef.current?.variant === 'focus';
   const readingHistory = useChatReadingHistory(
     hasMessages,
@@ -4526,16 +4557,17 @@ function AgentChatThreadBody({
                 loading={loadingFullHistory}
               />
               <ChatMessages />
+              {recovering && recoveryText.trim() ? (
+                <InFlightRecoveryMessage text={recoveryText} />
+              ) : null}
               {showInThreadStatus ? (
                 <InThreadRunStatus
                   threadId={threadId}
                   externalProgress={recoveryProgress}
                   useExternalProgress={recovering}
                   streamedProgress={streamedProgress}
+                  holdRunning={serverRunActive}
                 />
-              ) : null}
-              {recovering && recoveryText.trim() ? (
-                <InFlightRecoveryMessage text={recoveryText} />
               ) : null}
               <ChatFollowBottom
                 followActive={followActive}

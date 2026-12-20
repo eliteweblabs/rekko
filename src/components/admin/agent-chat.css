@@ -944,43 +944,6 @@ button.aui-chat-btn {
   flex: 1;
 }
 
-.aui-run-status-ellipsis {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.14rem;
-  margin-left: 0.08rem;
-  vertical-align: baseline;
-}
-
-.aui-run-status-ellipsis span {
-  width: 0.24rem;
-  height: 0.24rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--muted) 82%, var(--fg));
-  animation: aui-run-dot 1.2s ease-in-out infinite;
-}
-
-.aui-run-status-ellipsis span:nth-child(2) {
-  animation-delay: 0.15s;
-}
-
-.aui-run-status-ellipsis span:nth-child(3) {
-  animation-delay: 0.3s;
-}
-
-@keyframes aui-run-dot {
-  0%,
-  80%,
-  100% {
-    opacity: 0.35;
-    transform: translateY(0);
-  }
-  40% {
-    opacity: 1;
-    transform: translateY(-2px);
-  }
-}
-
 .aui-run-status-copy {
   display: flex;
   flex-direction: column;
@@ -988,7 +951,33 @@ button.aui-chat-btn {
   min-width: 0;
 }
 
+.aui-run-spinner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-right: 0.4rem;
+  color: #0a84ff;
+  vertical-align: -0.15em;
+  flex-shrink: 0;
+}
+
+.aui-run-spinner svg {
+  display: block;
+  animation: aui-run-spin 0.8s linear infinite;
+  transform-origin: 50% 50%;
+}
+
+@keyframes aui-run-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .aui-run-status-primary {
+  display: inline-flex;
+  align-items: center;
   font-size: 0.84rem;
   line-height: 1.35;
   color: var(--fg);
@@ -1005,6 +994,10 @@ button.aui-chat-btn {
   border: none;
   box-shadow: none;
   padding: 0.15rem 0;
+}
+
+.aui-msg-thinking .aui-run-status-detail {
+  padding-left: calc(14px + 0.4rem);
 }
 
 .aui-msg-row-thinking {

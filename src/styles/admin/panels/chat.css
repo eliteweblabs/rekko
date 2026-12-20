@@ -327,6 +327,31 @@ body.sidebar-resize-active * {
   flex-direction: column;
   gap: 0.25rem;
 }
+.ch-pane-working {
+  display: none;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  color: #0a84ff;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ch-pane-header--running .ch-pane-working {
+  display: inline-flex;
+}
+.ch-pane-working-spinner {
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+}
+.ch-pane-working-spinner svg {
+  display: block;
+  animation: ch-item-spin 0.8s linear infinite;
+  transform-origin: 50% 50%;
+}
 .ch-pane-project-links {
   display: flex;
   flex-wrap: wrap;
@@ -734,10 +759,15 @@ body.admin-split-view #chat-panel .ch-compose {
 .ch-send[hidden] { display: none !important; }
 .ch-thinking {
   align-self: flex-start;
-  color: var(--muted);
-  font-size: 0.8rem;
-  font-style: italic;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--fg);
+  font-size: 0.84rem;
   padding: 0.25rem 0;
+}
+.ch-thinking .ch-pane-working-spinner {
+  color: #0a84ff;
 }
 .ch-scroll-anchor {
   height: 0;

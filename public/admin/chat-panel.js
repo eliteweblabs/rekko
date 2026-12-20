@@ -90,7 +90,7 @@ function shouldSkipAutoRestoreThread(threadId) {
   return meta ? isDeployFailureTitle(meta.title) : false;
 }
 
-const CH_SPINNER_SVG =
+export const CH_SPINNER_SVG =
   '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
   '<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="42" stroke-dashoffset="15" opacity="0.9"/>' +
   '</svg>';
@@ -2016,7 +2016,7 @@ function chatListFrom(t) {
   return resolveContactAuthorName(t.contact_uid) || formatLinkedJobsSub(t.linked_jobs) || '';
 }
 
-function chatThreadIsRunning(threadId) {
+export function chatThreadIsRunning(threadId) {
   if (!threadId) return false;
   if (chatState.runningIds.has(threadId)) return true;
   // Keep the active row lit while the React composer still owns a send/recovery.
@@ -2073,6 +2073,10 @@ function applyChatRunningIndicators() {
   if (!root) return;
   root.querySelectorAll('.ch-sidebar .ch-list-item[data-id]').forEach((el) => {
     el.classList.toggle('ch-list-item--running', chatThreadIsRunning(el.dataset.id));
+  });
+  const paneRunning = Boolean(chatState.activeId && chatThreadIsRunning(chatState.activeId));
+  root.querySelectorAll('.ch-pane-header').forEach((el) => {
+    el.classList.toggle('ch-pane-header--running', paneRunning);
   });
   updateChatFilterTabCounts(root);
 }
@@ -2403,10 +2407,12 @@ function renderChatMessages(container, composeInput) {
 
     container.appendChild(row);
   }
-  if (chatState.sending) {
+  if (chatState.sending || (chatState.activeId && chatThreadIsRunning(chatState.activeId))) {
     const thinking = document.createElement('div');
     thinking.className = 'ch-thinking';
-    thinking.textContent = 'Thinking…';
+    thinking.innerHTML =
+      `<span class="ch-pane-working-spinner" aria-hidden="true">${CH_SPINNER_SVG}</span>` +
+      `<span>Working</span>`;
     container.appendChild(thinking);
   }
   const bottom = document.createElement('div');

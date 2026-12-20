@@ -274,6 +274,8 @@ import {
   isDefaultSessionTitle,
   displaySessionTitle,
   DEFAULT_SESSION_TITLE,
+  CH_SPINNER_SVG,
+  chatThreadIsRunning,
 } from './chat-panel.js?v=20261216a';
 import {
   initCreateDrawer,
@@ -14790,6 +14792,17 @@ async function hydrateChatEmailContextStrip(container, emailId) {
   }
 }
 
+function createChatPaneWorkingIndicator() {
+  const el = document.createElement('span');
+  el.className = 'ch-pane-working';
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-live', 'polite');
+  el.innerHTML =
+    `<span class="ch-pane-working-spinner" aria-hidden="true">${CH_SPINNER_SVG}</span>` +
+    `<span class="ch-pane-working-label">Working</span>`;
+  return el;
+}
+
 export function buildChatPaneHeader() {
   const main = document.createElement('div');
   main.className = 'ch-pane-header-main';
@@ -14807,10 +14820,12 @@ export function buildChatPaneHeader() {
     main.appendChild(links);
   }
 
+  const running = Boolean(chatState.activeId && chatThreadIsRunning(chatState.activeId));
   return createPaneHeader({
-    className: 'ch-pane-header',
+    className: running ? 'ch-pane-header ch-pane-header--running' : 'ch-pane-header',
     back: { label: 'Back to sessions', onClick: () => closeActiveChat() },
     titleNode: main,
+    afterTitle: [createChatPaneWorkingIndicator()],
     // Agent model select lives in the action cluster (chat-only — other panes'
     // agent buttons triage/send-to-agent and do not open this picker).
     beforeIcons: [createChatModelSwitcher()],
