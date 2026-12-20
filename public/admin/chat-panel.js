@@ -1595,6 +1595,17 @@ function rememberChatActiveId(id) {
   }
 }
 
+/** Keep ?chat= aligned with the open session so refresh restores this thread. */
+function syncActiveChatUrl() {
+  try {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (tab && tab !== 'chats') return;
+  } catch {
+    /* ignore */
+  }
+  shell.syncAdminTabUrl?.('chats', { chatId: chatState.activeId || null });
+}
+
 function clearChatLastActiveId() {
   try {
     localStorage.removeItem(CHAT_LAST_ACTIVE_KEY);
@@ -1750,6 +1761,8 @@ async function loadChatsTabImpl(opts = {}) {
       chatState.activeId = savedActiveId;
       chatState.title = savedTitle;
       chatState.messages = savedMessages;
+      rememberChatActiveId(savedActiveId);
+      syncActiveChatUrl();
       renderChatPanel();
     }
     const deepChatId = pendingChatDeepLinkId || parseChatDeepLinkFromUrl();
@@ -1791,6 +1804,7 @@ async function loadChatsTabImpl(opts = {}) {
       chatState.disposableChatId = null;
       chatState.sending = false;
       getChatPanel()?.classList.remove('ch-pane-active');
+      syncActiveChatUrl();
       renderChatPanel();
       endLoad({ path: 'restore-missing', restoreId, threads: chatState.threads.length });
       traceSummary();
@@ -1823,6 +1837,7 @@ async function loadChatsTabImpl(opts = {}) {
   chatState.disposableChatId = null;
   chatState.sending = false;
   getChatPanel()?.classList.remove('ch-pane-active');
+  syncActiveChatUrl();
   renderChatPanel();
   endLoad({ path: 'empty', threads: chatState.threads.length });
   traceSummary();
@@ -2132,6 +2147,7 @@ function switchChatCategoryFilter(id) {
     chatState.title = '';
     clearChatLastActiveId();
     getChatPanel()?.classList.remove('ch-pane-active');
+    syncActiveChatUrl();
     renderChatPanel();
     return;
   }
@@ -2757,6 +2773,7 @@ async function startNewChat(opts = {}) {
     chatState.disposableChatId = opts.disposable === false ? null : thread.id;
     chatState.refetchAttemptedId = null;
     rememberChatActiveId(thread.id);
+    syncActiveChatUrl();
     chatState.paneLoading = false;
     chatState.sending = false;
     await waitForAgentChatApi();
@@ -2823,6 +2840,7 @@ async function openChatImpl(id, opts = {}) {
     chatState.disposableChatId = null;
     chatState.sending = false;
     rememberChatActiveId(id);
+    syncActiveChatUrl();
     markChatSeen(id, data.thread.updated_at);
     const idx = chatState.threads.findIndex((t) => t.id === id);
     if (idx !== -1) {
@@ -2883,6 +2901,7 @@ function removeChatsLocally(ids) {
     }
     clearChatLastActiveId();
     getChatPanel()?.classList.remove('ch-pane-active');
+    syncActiveChatUrl();
   }
   renderChatPanel();
 }
@@ -2954,6 +2973,7 @@ async function bulkArchiveChats(ids) {
     chatState.title = '';
     clearChatLastActiveId();
     getChatPanel()?.classList.remove('ch-pane-active');
+    syncActiveChatUrl();
   }
   renderChatPanel();
 }
@@ -3001,6 +3021,7 @@ async function archiveChat(t) {
       chatState.title = '';
       clearChatLastActiveId();
       getChatPanel()?.classList.remove('ch-pane-active');
+      syncActiveChatUrl();
     }
     renderChatPanel();
   } catch (e) {
@@ -3057,6 +3078,7 @@ export {
   startNewChat,
   getChatPanel,
   clearChatLastActiveId,
+  rememberChatActiveId,
   chatMsgPlainText,
   shareChatText,
   archiveChat,

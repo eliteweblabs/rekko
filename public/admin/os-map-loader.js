@@ -265,6 +265,7 @@ import {
   startNewChat,
   getChatPanel,
   clearChatLastActiveId,
+  rememberChatActiveId,
   chatMsgPlainText,
   shareChatText,
   archiveChat,
@@ -14163,7 +14164,13 @@ function syncAdminTabUrl(key, opts = {}) {
     }
 
     if (key === 'chats') {
-      const chatId = opts.chatId || parseChatDeepLinkFromUrl() || chatState.activeId || null;
+      // Prefer the live session over a stale ?chat= left from the previous thread.
+      // New Chat / sidebar switches never go through setActiveMap, so the URL
+      // param would otherwise win on refresh and reopen the older session.
+      const chatId =
+        opts.chatId !== undefined
+          ? opts.chatId
+          : chatState.activeId || parseChatDeepLinkFromUrl() || null;
       if (chatId) url.searchParams.set('chat', chatId);
       else url.searchParams.delete('chat');
     } else {
@@ -14697,6 +14704,7 @@ function closeActiveChat() {
     setChatComposeFocused(false);
     getChatPanel()?.classList.remove('ch-pane-active');
     renderChatPanel();
+    if (MAP?.type === 'chats') syncAdminTabUrl('chats', { chatId: null });
   });
 }
 
@@ -16205,11 +16213,13 @@ async function askAgentWithPrompt(prompt, opts = {}) {
     chatState.pendingAutoSend = true;
     chatState.disposableChatId = null;
     persistThreadAutoSend(thread.id, prompt);
+    rememberChatActiveId(thread.id);
 
     if (activeKey === 'chats') {
       renderChatPanel();
+      syncAdminTabUrl('chats', { chatId: thread.id });
     } else {
-      setActiveMap('chats', { force: true, keepChatSession: true });
+      setActiveMap('chats', { force: true, keepChatSession: true, chatId: thread.id });
     }
   } catch (e) {
     if (!opts.skipQueueOnFail && isDeployChatLocked()) {
@@ -16479,6 +16489,7 @@ initChatPanel({
   parseChatSourceEmailId,
   hydrateChatEmailContextStrip,
   clearTopbarPanelContext,
+  syncAdminTabUrl,
 });
 
 initWorkPanel({
