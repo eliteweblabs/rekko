@@ -18,3 +18,471 @@ const photos = [
   description="Professionally serviced Trimble X7 terrestrial laser scanning system for sale. Complete kit: 5 batteries, dual-bay chargers, T10 tablet with Perspective 2024, tripod, Dell laptop. $24,900 OBO."
   ogImage="/api/media/trimble-x7-img-3626"
 >
+  <style>
+    .x7 *, .x7 *::before, .x7 *::after { box-sizing: border-box; }
+    .x7 { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #111; }
+    .x7 img { max-width: 100%; display: block; }
+    .x7 a { color: inherit; text-decoration: none; }
+
+    :root {
+      --x7-red: #E31837;
+      --x7-dark: #0a0a0a;
+      --x7-gray: #f4f4f4;
+      --x7-border: #e0e0e0;
+      --x7-text: #333;
+      --x7-muted: #666;
+      --x7-max: 1200px;
+      --x7-radius: 12px;
+    }
+
+    .x7-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 14px 28px; border-radius: 8px; font-size: 15px; font-weight: 600;
+      cursor: pointer; border: none; transition: all .18s ease; white-space: nowrap;
+      text-decoration: none;
+    }
+    .x7-btn-primary { background: var(--x7-red); color: #fff; }
+    .x7-btn-primary:hover { background: #c01530; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(227,24,55,.3); }
+    .x7-btn-ghost { background: transparent; color: #fff; border: 2px solid rgba(255,255,255,.5); }
+    .x7-btn-ghost:hover { border-color: #fff; background: rgba(255,255,255,.1); }
+    .x7-btn-full { width: 100%; }
+
+    .x7-section { padding: 72px 24px; }
+    .x7-section--alt { background: var(--x7-gray); }
+    .x7-inner { max-width: var(--x7-max); margin: 0 auto; }
+    .x7-section-title { font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 700; margin: 0 0 8px; text-align: center; }
+    .x7-section-sub { text-align: center; color: var(--x7-muted); margin: 0 0 48px; font-size: 1.05rem; }
+
+    .x7-hero {
+      background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 60%, #16213e 100%);
+      color: #fff; padding: 80px 24px 60px;
+    }
+    .x7-hero-inner {
+      max-width: var(--x7-max); margin: 0 auto;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center;
+    }
+    .x7-badge {
+      display: inline-block; background: var(--x7-red); color: #fff;
+      font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+      padding: 6px 14px; border-radius: 4px; margin-bottom: 20px;
+    }
+    .x7-hero h1 {
+      font-size: clamp(2.2rem, 5vw, 3.4rem); font-weight: 800; line-height: 1.1;
+      margin: 0 0 16px; letter-spacing: -.02em;
+    }
+    .x7-hero h1 span { color: var(--x7-red); }
+    .x7-hero-sub { color: rgba(255,255,255,.7); font-size: 1.05rem; margin: 0 0 28px; }
+    .x7-price-block { display: flex; align-items: baseline; gap: 10px; margin-bottom: 32px; }
+    .x7-price { font-size: clamp(2.4rem, 5vw, 3.2rem); font-weight: 800; color: #fff; }
+    .x7-obo { font-size: 1.1rem; color: rgba(255,255,255,.5); font-weight: 500; }
+    .x7-hero-actions { display: flex; gap: 14px; flex-wrap: wrap; }
+    .x7-hero-img { border-radius: var(--x7-radius); overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+    .x7-hero-img img { width: 100%; height: 420px; object-fit: cover; }
+
+    .x7-trust { background: var(--x7-red); color: #fff; padding: 20px 24px; }
+    .x7-trust-inner {
+      max-width: var(--x7-max); margin: 0 auto;
+      display: flex; justify-content: center; flex-wrap: wrap; gap: 32px;
+    }
+    .x7-trust-item { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: .95rem; }
+    .x7-trust-item svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+    .x7-specs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px; }
+    .x7-spec-group { background: #fff; border: 1px solid var(--x7-border); border-radius: var(--x7-radius); padding: 28px; }
+    .x7-spec-group h3 { font-size: .85rem; font-weight: 700; margin: 0 0 16px; color: var(--x7-red); text-transform: uppercase; letter-spacing: .06em; }
+    .x7-spec-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    .x7-spec-table td { padding: 8px 0; border-bottom: 1px solid #f0f0f0; color: var(--x7-text); }
+    .x7-spec-table td:first-child { color: var(--x7-muted); width: 42%; padding-right: 12px; }
+    .x7-spec-table tr:last-child td { border-bottom: none; }
+
+    .x7-included-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin-bottom: 32px; }
+    .x7-included-card { background: #fff; border: 1px solid var(--x7-border); border-radius: var(--x7-radius); padding: 28px; }
+    .x7-included-icon { width: 44px; height: 44px; background: #fff0f3; border-radius: 10px; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+    .x7-included-icon svg { width: 22px; height: 22px; color: var(--x7-red); }
+    .x7-included-card h4 { font-size: 1rem; font-weight: 700; margin: 0 0 12px; }
+    .x7-included-card ul { margin: 0; padding: 0 0 0 16px; color: var(--x7-text); font-size: .9rem; }
+    .x7-included-card ul li { margin-bottom: 6px; line-height: 1.5; }
+    .x7-service-callout {
+      background: #fff; border: 2px solid var(--x7-red); border-radius: var(--x7-radius);
+      padding: 24px 28px; display: flex; gap: 16px; align-items: flex-start;
+    }
+    .x7-service-callout svg { width: 28px; height: 28px; color: var(--x7-red); flex-shrink: 0; margin-top: 2px; }
+    .x7-service-callout strong { display: block; font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
+    .x7-service-callout p { margin: 0; color: var(--x7-muted); font-size: .9rem; line-height: 1.6; }
+
+    .x7-pricing-grid { display: grid; grid-template-columns: 320px 1fr; gap: 40px; align-items: start; }
+    .x7-pricing-card { background: var(--x7-dark); color: #fff; border-radius: var(--x7-radius); padding: 36px 32px; text-align: center; }
+    .x7-pricing-label { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: rgba(255,255,255,.5); margin-bottom: 12px; }
+    .x7-pricing-amount { font-size: 2.6rem; font-weight: 800; line-height: 1; margin-bottom: 16px; }
+    .x7-pricing-amount span { font-size: 1.2rem; font-weight: 500; color: rgba(255,255,255,.5); margin-left: 8px; }
+    .x7-pricing-card p { color: rgba(255,255,255,.65); font-size: .9rem; margin: 0 0 28px; line-height: 1.6; }
+    .x7-pricing-context h3 { font-size: 1rem; font-weight: 700; margin: 0 0 20px; }
+    .x7-comp-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    .x7-comp-table th { text-align: left; font-weight: 600; padding: 10px 12px; background: #fff; border-bottom: 2px solid var(--x7-border); font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--x7-muted); }
+    .x7-comp-table td { padding: 12px; border-bottom: 1px solid var(--x7-border); line-height: 1.4; }
+    .x7-comp-table td:last-child { font-weight: 700; white-space: nowrap; }
+    .x7-comp-table tr:last-child td { border-bottom: none; }
+    .x7-pricing-note { margin: 16px 0 0; font-size: .85rem; color: var(--x7-muted); line-height: 1.6; font-style: italic; }
+
+    .x7-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .x7-gallery-item { border-radius: 8px; overflow: hidden; aspect-ratio: 4/3; display: block; }
+    .x7-gallery-item img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease; }
+    .x7-gallery-item:hover img { transform: scale(1.04); }
+
+    .x7-form-wrap { max-width: 680px; margin: 0 auto; }
+    .x7-form { display: flex; flex-direction: column; gap: 20px; }
+    .x7-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .x7-form label { display: flex; flex-direction: column; gap: 8px; font-size: .9rem; font-weight: 600; color: var(--x7-text); }
+    .x7-form input, .x7-form textarea {
+      width: 100%; padding: 12px 16px; border: 1px solid var(--x7-border);
+      border-radius: 8px; font-size: 1rem; color: var(--x7-text); background: #fff;
+      transition: border-color .15s;
+    }
+    .x7-form input:focus, .x7-form textarea:focus { outline: none; border-color: var(--x7-red); box-shadow: 0 0 0 3px rgba(227,24,55,.1); }
+    .x7-form textarea { resize: vertical; min-height: 120px; }
+    .x7-form-note { text-align: center; font-size: .85rem; color: var(--x7-muted); margin: 0; min-height: 20px; }
+
+    .x7-footer-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+      background: var(--x7-dark); color: #fff; padding: 14px 24px;
+      border-top: 1px solid rgba(255,255,255,.1);
+    }
+    .x7-footer-bar-inner {
+      max-width: var(--x7-max); margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .x7-footer-bar strong { display: block; font-size: .95rem; }
+    .x7-footer-bar span { font-size: .85rem; color: rgba(255,255,255,.55); }
+    .x7 { padding-bottom: 72px; }
+
+    @media (max-width: 900px) {
+      .x7-hero-inner { grid-template-columns: 1fr; gap: 40px; }
+      .x7-hero-img { order: -1; }
+      .x7-hero-img img { height: 300px; }
+      .x7-specs-grid { grid-template-columns: 1fr; }
+      .x7-included-grid { grid-template-columns: 1fr; }
+      .x7-pricing-grid { grid-template-columns: 1fr; }
+      .x7-gallery { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .x7-section { padding: 48px 16px; }
+      .x7-hero { padding: 48px 16px 40px; }
+      .x7-hero-actions { flex-direction: column; }
+      .x7-btn { width: 100%; text-align: center; }
+      .x7-form-row { grid-template-columns: 1fr; }
+      .x7-gallery { grid-template-columns: 1fr; }
+      .x7-trust-inner { gap: 16px; }
+      .x7-footer-bar-inner { flex-direction: column; gap: 10px; text-align: center; }
+    }
+  </style>
+
+  <div class="x7">
+
+    <!-- HERO -->
+    <section class="x7-hero">
+      <div class="x7-hero-inner">
+        <div class="x7-hero-text">
+          <div class="x7-badge">For Sale — Complete Package</div>
+          <h1>Trimble X7<br/><span>3D Laser Scanner</span></h1>
+          <p class="x7-hero-sub">Professionally serviced · Excellent condition · Complete accessory kit</p>
+          <div class="x7-price-block">
+            <span class="x7-price">$24,900</span>
+            <span class="x7-obo">OBO</span>
+          </div>
+          <div class="x7-hero-actions">
+            <a href="#inquiry" class="x7-btn x7-btn-primary">Request Information</a>
+            <a href="#gallery" class="x7-btn x7-btn-ghost">View Photos</a>
+          </div>
+        </div>
+        <div class="x7-hero-img">
+          <img
+            src="/api/media/trimble-x7-img-3626"
+            alt="Trimble X7 3D Laser Scanner complete kit"
+            loading="eager"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- TRUST BAR -->
+    <div class="x7-trust">
+      <div class="x7-trust-inner">
+        <div class="x7-trust-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Recently Serviced
+        </div>
+        <div class="x7-trust-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          Service Record Available
+        </div>
+        <div class="x7-trust-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          ~4 Years Old
+        </div>
+        <div class="x7-trust-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-14 9V3z"/></svg>
+          Minimal Prior Use
+        </div>
+      </div>
+    </div>
+
+    <!-- FACTORY SPECS -->
+    <section class="x7-section" id="specs">
+      <div class="x7-inner">
+        <h2 class="x7-section-title">Factory Specifications</h2>
+        <p class="x7-section-sub">Trimble X7 — Terrestrial Laser Scanning System</p>
+        <div class="x7-specs-grid">
+          <div class="x7-spec-group">
+            <h3>Scanning Performance</h3>
+            <table class="x7-spec-table">
+              <tbody>
+                <tr><td>Scan Range</td><td>0.6 m – 80 m (@ 90% reflectivity)</td></tr>
+                <tr><td>Range Accuracy</td><td>1.5 mm @ 10 m &amp; 25 m</td></tr>
+                <tr><td>3D Point Accuracy</td><td>2 mm @ 10 m · 3.5 mm @ 40 m</td></tr>
+                <tr><td>Scan Speed</td><td>Up to 500,000 pts/sec</td></tr>
+                <tr><td>Field of View</td><td>360° × 300°</td></tr>
+                <tr><td>Angular Resolution</td><td>0.013° (0.8 arcmin)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="x7-spec-group">
+            <h3>Imaging &amp; Registration</h3>
+            <table class="x7-spec-table">
+              <tbody>
+                <tr><td>Integrated Camera</td><td>15 MP HDR, full-dome</td></tr>
+                <tr><td>Auto-Registration</td><td>Trimble AutoAlign™ — no targets required</td></tr>
+                <tr><td>Dual-Axis Compensator</td><td>±15° range · 1″ accuracy</td></tr>
+                <tr><td>Leveling</td><td>Automatic electronic leveling</td></tr>
+                <tr><td>Color Point Cloud</td><td>Yes — panoramic HDR</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="x7-spec-group">
+            <h3>Physical</h3>
+            <table class="x7-spec-table">
+              <tbody>
+                <tr><td>Weight</td><td>4.9 kg (10.8 lbs)</td></tr>
+                <tr><td>Dimensions</td><td>230 × 155 × 358 mm</td></tr>
+                <tr><td>Operating Temp</td><td>-20°C to +50°C</td></tr>
+                <tr><td>IP Rating</td><td>IP54 (dust &amp; splash resistant)</td></tr>
+                <tr><td>Battery Life</td><td>Up to 4.5 hrs per charge</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="x7-spec-group">
+            <h3>Connectivity &amp; Control</h3>
+            <table class="x7-spec-table">
+              <tbody>
+                <tr><td>Controller</td><td>Trimble T10 / T10x tablet</td></tr>
+                <tr><td>Software</td><td>Trimble Perspective 2024.00</td></tr>
+                <tr><td>Wireless</td><td>Wi-Fi 802.11 a/b/g/n/ac</td></tr>
+                <tr><td>Data Output</td><td>E57, RCP, TZF, LAS, PTX</td></tr>
+                <tr><td>GNSS</td><td>Integrated GPS/GLONASS receiver</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WHAT'S INCLUDED -->
+    <section class="x7-section x7-section--alt" id="included">
+      <div class="x7-inner">
+        <h2 class="x7-section-title">What's Included</h2>
+        <p class="x7-section-sub">Everything you need to be operational from day one</p>
+        <div class="x7-included-grid">
+          <div class="x7-included-card">
+            <div class="x7-included-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+            </div>
+            <h4>Scanner System</h4>
+            <ul>
+              <li>Trimble X7 terrestrial laser scanning system</li>
+              <li>~4 years old, minimal professional use</li>
+              <li>Excellent cosmetic condition</li>
+              <li>Prior-owner engraving noted</li>
+              <li>Fully operational &amp; recently serviced</li>
+              <li>Service record available on request</li>
+            </ul>
+          </div>
+          <div class="x7-included-card">
+            <div class="x7-included-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            </div>
+            <h4>Power &amp; Charging</h4>
+            <ul>
+              <li>5 batteries (full set)</li>
+              <li>2 dual-bay chargers</li>
+              <li>Magnetic charging cable</li>
+              <li>2 additional charging cables</li>
+            </ul>
+          </div>
+          <div class="x7-included-card">
+            <div class="x7-included-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+            </div>
+            <h4>Computing</h4>
+            <ul>
+              <li>Dell laptop, 64 GB RAM</li>
+              <li>T10 tablet with Trimble Perspective 2024.00</li>
+              <li>Software license transferability TBD</li>
+            </ul>
+          </div>
+          <div class="x7-included-card">
+            <div class="x7-included-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+            </div>
+            <h4>Field Hardware</h4>
+            <ul>
+              <li>Professional tripod</li>
+              <li>Quick-release mount</li>
+            </ul>
+          </div>
+        </div>
+        <div class="x7-service-callout">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+          <div>
+            <strong>Service Record Available</strong>
+            <p>A dated technician report with serial number, calibration verification, and work performed — the single biggest trust signal for a used scanner purchase.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRICING -->
+    <section class="x7-section" id="pricing">
+      <div class="x7-inner">
+        <h2 class="x7-section-title">Pricing</h2>
+        <p class="x7-section-sub">Priced competitively against the used-equipment market</p>
+        <div class="x7-pricing-grid">
+          <div class="x7-pricing-card">
+            <div class="x7-pricing-label">Asking Price</div>
+            <div class="x7-pricing-amount">$24,900 <span>OBO</span></div>
+            <p>Complete kit as described. Motivated seller — reasonable offers considered.</p>
+            <a href="#inquiry" class="x7-btn x7-btn-primary">Make an Offer</a>
+          </div>
+          <div class="x7-pricing-context">
+            <h3>Market Context</h3>
+            <table class="x7-comp-table">
+              <thead>
+                <tr><th>Comparable</th><th>Price</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>eBay completed sale — X7 w/ case &amp; accessories (Jun 2026)</td><td>$16,699</td></tr>
+                <tr><td>eBay completed sale — X7 w/ T100 tablet (Jul 2026)</td><td>$13,500</td></tr>
+                <tr><td>BuildingPoint SouthEast — used X7 kit (dealer ask)</td><td>$19,995</td></tr>
+                <tr><td>Precision Laser &amp; Instrument — used X7 (dealer ask)</td><td>$24,000–$27,000</td></tr>
+                <tr><td>AllTerra Central — X7 w/ T10x, software &amp; warranty</td><td>$28,495</td></tr>
+              </tbody>
+            </table>
+            <p class="x7-pricing-note">A transferable Trimble Perspective or FieldLink license could materially change the valuation. Software license transferability pending confirmation.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PHOTO GALLERY -->
+    <section class="x7-section x7-section--alt" id="gallery">
+      <div class="x7-inner">
+        <h2 class="x7-section-title">Photo Gallery</h2>
+        <p class="x7-section-sub">Actual unit — photos of the equipment for sale</p>
+        <div class="x7-gallery">
+          {photos.map((photo) => (
+            <a
+              class="x7-gallery-item"
+              href={photo.src}
+              target="_blank"
+              rel="noopener"
+            >
+              <img
+                src={photo.src}
+                alt={photo.alt}
+                loading="lazy"
+              />
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- INQUIRY FORM -->
+    <section class="x7-section" id="inquiry">
+      <div class="x7-inner">
+        <h2 class="x7-section-title">Request Information</h2>
+        <p class="x7-section-sub">Serious inquiries only. We'll respond promptly.</p>
+        <div class="x7-form-wrap">
+          <form class="x7-form" id="x7-inquiry-form">
+            <div class="x7-form-row">
+              <label>
+                Full Name *
+                <input type="text" name="name" required placeholder="John Smith" />
+              </label>
+              <label>
+                Company
+                <input type="text" name="company" placeholder="ABC Surveying, Inc." />
+              </label>
+            </div>
+            <div class="x7-form-row">
+              <label>
+                Email Address *
+                <input type="email" name="email" required placeholder="john@company.com" />
+              </label>
+              <label>
+                Phone Number
+                <input type="tel" name="phone" placeholder="(555) 000-0000" />
+              </label>
+            </div>
+            <label>
+              Message
+              <textarea name="message" rows="4" placeholder="Tell us about your interest, intended use, or any questions about the equipment…"></textarea>
+            </label>
+            <button type="submit" class="x7-btn x7-btn-primary x7-btn-full">Send Inquiry</button>
+            <p class="x7-form-note" id="x7-form-status"></p>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- STICKY FOOTER BAR -->
+    <div class="x7-footer-bar">
+      <div class="x7-footer-bar-inner">
+        <div>
+          <strong>Trimble X7 3D Laser Scanner</strong>
+          <span>Complete Package · $24,900 OBO</span>
+        </div>
+        <a href="#inquiry" class="x7-btn x7-btn-primary">Request Information</a>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const form = document.getElementById('x7-inquiry-form') as HTMLFormElement;
+    const status = document.getElementById('x7-form-status');
+    if (form && status) {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(form));
+        status.textContent = 'Sending…';
+        try {
+          const res = await fetch('/api/contact-form', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...data, subject: 'Trimble X7 Inquiry', page: 'trimble-x7' }),
+          });
+          if (res.ok) {
+            status.textContent = '✓ Message sent — we\'ll be in touch shortly.';
+            status.style.color = '#16a34a';
+            form.reset();
+          } else {
+            status.textContent = 'Something went wrong. Please email us directly.';
+            status.style.color = '#dc2626';
+          }
+        } catch {
+          status.textContent = 'Network error. Please try again.';
+          status.style.color = '#dc2626';
+        }
+      });
+    }
+  </script>
+</MarketingLayout>
