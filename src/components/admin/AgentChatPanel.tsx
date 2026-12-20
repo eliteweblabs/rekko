@@ -3257,7 +3257,6 @@ function useReleaseStuckRun(
   showRunning: boolean,
   deployChatLocked: boolean,
   useExternalProgress: boolean,
-  replyOnScreen: boolean,
   onStopExternal?: () => void,
 ) {
   const runtime = useThreadRuntime();
@@ -3278,10 +3277,13 @@ function useReleaseStuckRun(
   const releaseIfIdle = useCallback(
     async (opts?: { immediate?: boolean }) => {
       if (!showRunning || deployChatLocked) return;
-      const status = await fetchRunProgress(threadId);
-      const serverIdle = Boolean(status) && !isChatRunActive(status);
+      const status = await fetchRunProgress(threadId, { fresh: Boolean(opts?.immediate) });
+      // authPending is a cookie miss, not a finished run. Treating it as idle
+      // cancelled the local SSE while the server was still writing the reply.
+      const serverIdle =
+        Boolean(status) && !status?.authPending && !isChatRunActive(status);
       if (opts?.immediate) {
-        if (serverIdle || (replyOnScreen && !status)) dropLocalRun();
+        if (serverIdle) dropLocalRun();
         idleStreakRef.current = 0;
         return;
       }
@@ -3290,11 +3292,14 @@ function useReleaseStuckRun(
         return;
       }
       idleStreakRef.current += 1;
-      if (idleStreakRef.current < 2 && !replyOnScreen) return;
+      // A previous assistant bubble is not proof this turn finished. One idle
+      // sample used to cancel a live stream whenever any earlier reply was on
+      // screen, which dropped the in-flight answer about a second after send.
+      if (idleStreakRef.current < 2) return;
       idleStreakRef.current = 0;
       dropLocalRun();
     },
-    [deployChatLocked, dropLocalRun, replyOnScreen, showRunning, threadId],
+    [deployChatLocked, dropLocalRun, showRunning, threadId],
   );
 
   useEffect(() => {
@@ -3431,8 +3436,6 @@ function ClaudeComposer({
   const composer = useComposerRuntime();
   const threadRuntime = useThreadRuntime();
   const isRunning = useAuiState((s) => s.thread.isRunning);
-  const lastAssistantText = useAuiState((s) => lastAssistantMessageText(s.thread.messages));
-  const replyOnScreen = lastAssistantText.trim().length > 0;
   const pollServerRunFast =
     Boolean(turnNotice?.action === 'stop') || isRunning || Boolean(useExternalProgress);
   const serverRunActive = useServerRunActive(threadId, pollServerRunFast);
@@ -3452,12 +3455,11 @@ function ClaudeComposer({
     streamedProgress ?? null,
     serverRunActive,
   );
-  const { releaseIfIdle, dropLocalRun } = useReleaseStuckRun(
+  const { releaseIfIdle } = useReleaseStuckRun(
     threadId,
     showRunning,
     deployChatLocked,
     Boolean(useExternalProgress),
-    replyOnScreen,
     onStopExternal,
   );
   const sendBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -4039,45 +4041,53 @@ function PersistedMessageImporter({
       composeTrace('react.import-skipped', { reason: 'isRunning', generation }, 'info');
       return;
     }
+    const messages = propsRef.current?.initialMessages ?? [];
+    const runtimeMissingPersisted =
+      messages.length > 0 &&
+      !runtimeMatchesPersistedMessages(runtimeMessagesRef.current, messages);
     const draft = (composer.getState().text ?? '').trim();
-    if (draft && !isSentComposerEcho(draft, lastUserText)) {
-      composeTrace('react.import-skipped', { reason: 'composer-draft', draftLen: draft.length }, 'info');
-      return;
-    }
-    const threadId = propsRef.current?.threadId;
-    if (threadId && readChatComposeDraftForThread(threadId)) {
-      composeTrace('react.import-skipped', { reason: 'session-draft' }, 'info');
-      return;
-    }
-    if (typeof document !== 'undefined') {
-      if (document.querySelector('#chat-panel .aui-input:focus, .aui-root--focus .aui-input:focus')) {
-        composeTrace('react.import-skipped', { reason: 'input-focused' }, 'info');
+    // Compose guards keep an unsent draft from being wiped by a background
+    // refresh. They must not hide a persisted reply the runtime never received
+    // after a dropped stream — that made the answer vanish while it was on screen.
+    if (!runtimeMissingPersisted) {
+      if (draft && !isSentComposerEcho(draft, lastUserText)) {
+        composeTrace('react.import-skipped', { reason: 'composer-draft', draftLen: draft.length }, 'info');
         return;
       }
-      try {
-        const w = window as ReaveDeployWindow;
-        if (w.__reaveChatComposeDirty || w.__reaveChatComposing || w.__reaveChatComposeSession) {
-          composeTrace('react.import-skipped', {
-            reason: 'compose-flags',
-            dirty: w.__reaveChatComposeDirty,
-            composing: w.__reaveChatComposing,
-            session: w.__reaveChatComposeSession,
-          }, 'info');
+      const threadId = propsRef.current?.threadId;
+      if (threadId && readChatComposeDraftForThread(threadId)) {
+        composeTrace('react.import-skipped', { reason: 'session-draft' }, 'info');
+        return;
+      }
+      if (typeof document !== 'undefined') {
+        if (document.querySelector('#chat-panel .aui-input:focus, .aui-root--focus .aui-input:focus')) {
+          composeTrace('react.import-skipped', { reason: 'input-focused' }, 'info');
           return;
         }
-      } catch {
-        /* ignore */
+        try {
+          const w = window as ReaveDeployWindow;
+          if (w.__reaveChatComposeDirty || w.__reaveChatComposing || w.__reaveChatComposeSession) {
+            composeTrace('react.import-skipped', {
+              reason: 'compose-flags',
+              dirty: w.__reaveChatComposeDirty,
+              composing: w.__reaveChatComposing,
+              session: w.__reaveChatComposeSession,
+            }, 'info');
+            return;
+          }
+        } catch {
+          /* ignore */
+        }
       }
     }
-    const messages = propsRef.current?.initialMessages ?? [];
     const key = storedMessagesKey(messages);
-    if (key === lastKey.current) return;
+    if (key === lastKey.current && !runtimeMissingPersisted) return;
     if (runtimeMatchesPersistedMessages(runtimeMessagesRef.current, messages)) {
       lastKey.current = key;
       composeTrace('react.import-skipped', { reason: 'runtime-matches', generation, key }, 'info');
       return;
     }
-    if (isReadingHistoryLocked()) {
+    if (isReadingHistoryLocked() && !runtimeMissingPersisted) {
       composeTrace('react.import-skipped', { reason: 'reading-history', generation, key }, 'info');
       return;
     }
@@ -4088,9 +4098,11 @@ function PersistedMessageImporter({
       'warn',
       { snap: true },
     );
+    const composerText = composer.getState().text ?? '';
     preserveChatViewportScroll(() => {
       runtime.reset(messages.map(storedToThreadMessage));
     });
+    if (composerText) composer.setText(composerText);
   }, [composer, generation, isRunning, lastUserText, propsRef, runtime]);
 
   return null;
@@ -4126,6 +4138,8 @@ function useRecoverInFlightRun(
   localRunningRef.current = localRunning;
   const onLocalRunAbandonedRef = useRef(onLocalRunAbandoned);
   onLocalRunAbandonedRef.current = onLocalRunAbandoned;
+  const sawServerRunWhileLocalRef = useRef(false);
+  const localIdleStreakRef = useRef(0);
 
   const stopRecovery = useCallback(async () => {
     await cancelChatTurn(threadId);
@@ -4166,12 +4180,14 @@ function useRecoverInFlightRun(
 
     const finishRecovery = async () => {
       recoveringRef.current = false;
+      await syncAgentRunWithServer(threadId, propsRef);
+      playChatDoneTone();
+      // Import the persisted reply before dropping the recovery overlay.
+      // Clearing first left a blank pane whenever refresh was skipped.
+      await propsRef.current?.onRefreshMessages?.();
       setRecovering(false);
       setRecoveryProgress(null);
       setRecoveryText('');
-      await syncAgentRunWithServer(threadId, propsRef);
-      playChatDoneTone();
-      await propsRef.current?.onRefreshMessages?.();
     };
 
     const poll = async () => {
@@ -4181,12 +4197,31 @@ function useRecoverInFlightRun(
       // used to skip this poll forever — leaving the app and coming back
       // never unlocked Send.
       if (localRunningRef.current) {
-        const status = await fetchRunProgress(threadId);
+        const status = await fetchRunProgress(threadId, { fresh: true });
         if (cancelled) return;
-        if (status && !isChatRunActive(status)) onLocalRunAbandonedRef.current?.();
+        // A cookie miss or a stale idle cache is not "the run died". Cancelling
+        // the local stream on that sample aborted the SSE about a second after
+        // send, then recovery adopted a run whose reply later vanished.
+        if (!status || status.authPending) {
+          schedule(RECOVERY_IDLE_POLL_MS);
+          return;
+        }
+        if (isChatRunActive(status)) {
+          sawServerRunWhileLocalRef.current = true;
+          localIdleStreakRef.current = 0;
+        } else if (sawServerRunWhileLocalRef.current) {
+          localIdleStreakRef.current += 1;
+          if (localIdleStreakRef.current >= RECOVERY_IDLE_CONFIRM_POLLS) {
+            sawServerRunWhileLocalRef.current = false;
+            localIdleStreakRef.current = 0;
+            onLocalRunAbandonedRef.current?.();
+          }
+        }
         schedule(RECOVERY_IDLE_POLL_MS);
         return;
       }
+      sawServerRunWhileLocalRef.current = false;
+      localIdleStreakRef.current = 0;
 
       const status = await fetchRunProgress(threadId);
       if (cancelled) return;

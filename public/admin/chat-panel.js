@@ -2531,21 +2531,23 @@ function mountChatThreadRoot(threadHost) {
     },
     onRefreshMessages: async () => {
       if (!chatState.activeId) return;
-      if (isChatComposeProtected()) {
-        composeTrace('shell.refresh-messages-skipped', { reason: 'compose-protected' }, 'info');
-        return;
-      }
+      // Compose protection must not skip the fetch. After a dropped stream the
+      // recovered reply lives only in the recovery overlay; skipping here cleared
+      // that overlay and left the pane without the persisted answer.
+      const composeProtected = isChatComposeProtected();
       composeTrace('shell.refresh-messages', { threadId: chatState.activeId }, 'warn', { snap: true });
       try {
         const res = await fetch(`/api/chats/${encodeURIComponent(chatState.activeId)}`, {
           cache: 'no-store',
         });
         const data = await readApiJson(res);
-        if (shouldDeferChatThreadSync()) {
+        const incoming = data.thread?.messages || [];
+        const missingPersisted = incoming.length > chatState.messages.length;
+        if (shouldDeferChatThreadSync() && !missingPersisted) {
           chatState.deferredThreadRefresh = data;
           postChatTurnTelemetry(chatState.activeId, 'thread_refresh_deferred', {
             reason: 'reading_history',
-            messageCount: data.thread?.messages?.length ?? 0,
+            messageCount: incoming.length,
           });
           composeTrace('shell.refresh-messages-deferred', { threadId: chatState.activeId }, 'info', {
             snap: true,
@@ -2562,6 +2564,10 @@ function mountChatThreadRoot(threadHost) {
         if (chatState.messages.length) chatState.refetchAttemptedId = null;
         if (syncChatMessagesToReactIfReady()) {
           composeTrace('shell.sync-messages', { count: chatState.messages.length }, 'warn', { snap: true });
+          return;
+        }
+        if (composeProtected) {
+          composeTrace('shell.refresh-messages-skipped', { reason: 'compose-protected-no-sync' }, 'info');
           return;
         }
         composeTrace('shell.refresh-messages-render-pane', {}, 'error', { snap: true });
