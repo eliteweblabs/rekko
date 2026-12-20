@@ -50,11 +50,13 @@
 }
 
 .pack-header {
-  position: relative;
+  position: sticky;
+  top: 0;
   z-index: 40;
   flex: 0 0 auto;
   border-bottom: 1px solid rgb(28 20 16 / 0.1);
-  background: var(--pack-cream);
+  background: rgb(251 244 230 / 0.85);
+  backdrop-filter: blur(12px);
   padding-top: env(safe-area-inset-top, 0px);
 }
 
@@ -736,15 +738,15 @@
 }
 
 .pack-speed-dial__grid {
-  max-width: 40rem;
+  max-width: 28rem;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.375rem;
 }
 
 .pack-speed-dial__grid:not(:has(.pack-speed-dial__directions)) {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .pack-speed-dial__grid .pack-btn {

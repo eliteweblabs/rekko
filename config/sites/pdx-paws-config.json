@@ -22,25 +22,25 @@
     "title": "PDX Paws · Grooming, sitting, and pack life in Portland.",
     "description": "Portland dog grooming, sitting, walks, pack adventures, and training. Join the pack — tag @pdx_paws to get your pup on the wall.",
     "themeColor": "#1c1410",
-    "eyebrow": "Portland's neighborhood pack",
+    "eyebrow": "Portland’s neighborhood pack",
     "name": "PDX Paws",
     "tagline": "Expert pet care in Portland",
     "heroHeadline": "Groom them. Sit them. Run with them.",
     "heroBody": "PDX Paws is dog grooming, sitting, walks, and trail days with people who actually like your dog. A decade in. Still a little feral in the best way.",
     "heroLogo": "/sites/pdx-paws/logo.png",
     "ogImage": "/sites/pdx-paws/logo.png",
-    "scheduleUrl": "/form/schedule",
+    "scheduleUrl": "#schedule",
     "services": {
-      "heading": "Services",
-      "intro": "From spa days to pack hikes — personal, outdoorsy care for Portland dogs.",
+      "heading": "Care for the whole dog",
+      "intro": "Grooming and sitting up front. Walks, private-land adventures, and training when you want the full pack life.",
       "items": [
         {
           "label": "Grooming",
           "kicker": "Bath, brush, and a little spa",
-          "description": "From a quick tidy to a full fluff. Send a photo of your pup and we'll quote a calm, one-on-one groom — no warehouse conveyor belt.",
+          "description": "From a quick tidy to a full fluff. Send a photo of your pup and we’ll quote a calm, one-on-one groom — no warehouse conveyor belt.",
           "prices": ["Bath & brush from $45", "Full grooms quoted from a photo"],
           "featured": true,
-          "bookHref": "/form/schedule"
+          "bookHref": "#schedule"
         },
         {
           "label": "Sitting & boarding",
@@ -48,33 +48,36 @@
           "description": "Overnight stays and in-home sitting so your dog keeps their routine. Comfortable, supervised, and actually fun — the pack version of a sleepover.",
           "prices": ["Overnight boarding — text for dates", "In-home sitting — custom quote"],
           "featured": true,
-          "bookHref": "/form/schedule"
+          "bookHref": "#schedule"
         },
         {
           "label": "Dog walks",
-          "kicker": "Neighborhood",
-          "description": "Neighborhood energy dump.",
-          "bookHref": "/form/schedule"
+          "kicker": "Neighborhood energy dump",
+          "description": "A 30- or 60-minute stroll with someone who actually watches your dog. Stretch, sniff, pee, come home ready to crash.",
+          "prices": ["30 min — $25 + $10 extra dog", "60 min — $35 + $10 extra dog"],
+          "bookHref": "#schedule"
         },
         {
           "label": "Pack adventures",
-          "kicker": "Trails",
-          "description": "Private land. Real trails.",
-          "bookHref": "/form/schedule"
+          "kicker": "Private land. Real trails.",
+          "description": "Half-day hikes with a well-trained pack on private land. Social, safe, and the kind of tired that makes the evening easy.",
+          "prices": ["Evaluation — $40", "Half day — $50"],
+          "bookHref": "#schedule"
         },
         {
           "label": "Training",
-          "kicker": "Real life",
-          "description": "Positive reinforcement, real life.",
-          "bookHref": "/form/schedule"
+          "kicker": "Positive reinforcement, real life",
+          "description": "From basic manners to behavior work. We start with a meet-and-greet, then build a plan that you can actually keep up with.",
+          "prices": ["Evaluation + plan — $80", "Session — $80"],
+          "bookHref": "#schedule"
         }
       ]
     },
     "about": {
-      "heading": "We care for your dog like family.",
+      "heading": "We’re the humans behind the badge.",
       "body": [
-        "At PDX Paws we take a whole-dog approach: pack adventures, training, comfortable boarding, and grooming and sitting that feel like the rest of the brand — personal, outdoorsy, and a little proud.",
-        "Over a decade in, we've lived in the art and science of canine care. Behavior work, trail days, neighborhood walks. We know dogs. We like yours."
+        "At PDX Paws we take a whole-dog approach: pack adventures, training, comfortable boarding, and now grooming and sitting that feel like the rest of the brand — personal, outdoorsy, and a little proud.",
+        "Over a decade in, my partner and I have lived in the art and science of canine care. Behavior work, trail days, neighborhood walks. We know dogs. We like yours."
       ]
     },
     "contact": {
@@ -89,67 +92,74 @@
       "signInHref": "https://admin.pdx-paws.com/admin/login",
       "marquee": [
         "Grooming",
-        "Pet sitting",
-        "Pack walks",
-        "Training",
-        "Boarding",
-        "Portland, OR"
+        "Sitting",
+        "Walks",
+        "Pack adventures",
+        "Training"
       ],
       "hero": {
         "headlineLines": ["Groom them.", "Sit them."],
         "headlineAccent": "Run with them.",
-        "primaryCta": { "label": "Join the pack", "href": "/form/schedule" },
+        "primaryCta": { "label": "Join the pack", "href": "#schedule" },
         "secondaryCta": { "label": "See the pups", "href": "#pack" },
         "mainImage": "/sites/pdx-paws/hero/pack-snow.jpg",
-        "mainAlt": "PDX Paws pack adventure in the Portland snow",
+        "mainAlt": "A PDX Paws walker standing in snow with a pack of dogs",
         "insetImage": "/sites/pdx-paws/hero/dusan-dog.jpg",
-        "insetAlt": "PDX Paws team member with a happy dog",
+        "insetAlt": "Dusan kneeling beside a cream-colored dog",
         "aboutImage": "/sites/pdx-paws/hero/pack-field.jpg",
-        "aboutAlt": "Dogs and handlers on a PDX Paws outing"
+        "aboutAlt": "PDX Paws pack out in a field"
       },
       "wall": {
         "id": "pack",
-        "eyebrow": "The pack",
+        "eyebrow": "The wall",
         "heading": "Tag us. We put you up.",
-        "intro": "Post your pup, tag @pdx_paws — the best shots land here.",
+        "intro": "Post your pup, tag @pdx_paws and #PDXPawsPack. The best shots land here. No app to download. Just the pack being cute.",
+        "stepsHeading": "Want your dog on this wall?",
+        "lightboxNote": "This could be your pup. Tag @pdx_paws.",
         "steps": [
-          "Tell us about your dog and what you need.",
-          "We match grooming, sitting, or adventure plans.",
-          "Your pack member comes home tired, clean, and cared for."
+          "Snap a photo — messy trail hair counts.",
+          "Post it and tag @pdx_paws.",
+          "Drop #PDXPawsPack so we can find you."
         ],
         "photos": [
-          { "src": "/sites/pdx-paws/pack/01.jpeg", "alt": "PDX Paws pack on the trail" },
-          { "src": "/sites/pdx-paws/pack/02.jpeg", "alt": "Happy dog after grooming" },
-          { "src": "/sites/pdx-paws/pack/03.jpg", "alt": "Pack walk in Portland" },
-          { "src": "/sites/pdx-paws/pack/04.jpg", "alt": "Dogs playing outdoors" },
-          { "src": "/sites/pdx-paws/pack/05.jpg", "alt": "PDX Paws adventure day" },
-          { "src": "/sites/pdx-paws/pack/06.jpg", "alt": "Grooming and care" },
-          { "src": "/sites/pdx-paws/pack/08.jpg", "alt": "Pack hike" },
-          { "src": "/sites/pdx-paws/pack/09.jpg", "alt": "Dogs on the trail" },
-          { "src": "/sites/pdx-paws/pack/10.jpg", "alt": "Neighborhood walk" },
-          { "src": "/sites/pdx-paws/pack/11.jpg", "alt": "Boarding and play" },
-          { "src": "/sites/pdx-paws/pack/12.jpg", "alt": "Training session" },
-          { "src": "/sites/pdx-paws/pack/13.jpg", "alt": "Pack outing" },
-          { "src": "/sites/pdx-paws/pack/15.jpg", "alt": "Happy pup portrait" },
-          { "src": "/sites/pdx-paws/pack/16.jpg", "alt": "PDX Paws pack life" }
+          { "src": "/sites/pdx-paws/pack/01.jpeg", "alt": "Two pack dogs on a mossy forest trail" },
+          { "src": "/sites/pdx-paws/pack/02.jpeg", "alt": "Happy dog on a Portland adventure" },
+          { "src": "/sites/pdx-paws/pack/03.jpg", "alt": "Trail pup looking back at the camera" },
+          { "src": "/sites/pdx-paws/pack/04.jpg", "alt": "Tan dog looking up from the grass" },
+          { "src": "/sites/pdx-paws/pack/05.jpg", "alt": "Pack walk through the trees" },
+          { "src": "/sites/pdx-paws/pack/09.jpg", "alt": "Two dogs looking up from the forest floor" },
+          { "src": "/sites/pdx-paws/pack/06.jpg", "alt": "Dog on a neighborhood walk" },
+          { "src": "/sites/pdx-paws/pack/08.jpg", "alt": "Pack member ready for the trail" },
+          { "src": "/sites/pdx-paws/pack/10.jpg", "alt": "Forest pack hang" },
+          { "src": "/sites/pdx-paws/pack/11.jpg", "alt": "Sunny sidewalk stroll" },
+          { "src": "/sites/pdx-paws/pack/13.jpg", "alt": "White pup with a black eye patch" },
+          { "src": "/sites/pdx-paws/pack/12.jpg", "alt": "Dogs in the woods" },
+          { "src": "/sites/pdx-paws/hero/pack-snow.jpg", "alt": "The pack in the snow with their walker" },
+          { "src": "/sites/pdx-paws/hero/dusan-dog.jpg", "alt": "Dusan kneeling with a cream-colored dog" },
+          { "src": "/sites/pdx-paws/pack/15.jpg", "alt": "Pack pup portrait" },
+          { "src": "/sites/pdx-paws/pack/16.jpg", "alt": "Trail buddy close-up" }
         ]
       },
       "social": {
         "instagram": "pdx_paws",
+        "hashtag": "PDXPawsPack",
         "instagramUrl": "https://instagram.com/pdx_paws",
-        "city": "Portland, OR",
-        "mapsUrl": "https://maps.google.com/?q=Portland+OR"
+        "city": "Portland, Oregon",
+        "mapsUrl": "https://www.google.com/maps/dir/?api=1&destination=PDX+Paws%2C+Portland%2C+Oregon"
       },
+      "cancellation": "Walks, hikes, and training: 24 hours. Boarding: 72 hours. Late cancel or no-show is charged (boarding no-shows are 50%, or full fee for a single night).",
       "booking": {
-        "sheetTitle": "Book with PDX Paws",
-        "sheetKicker": "Scheduling",
-        "smsIntro": "Hi — I'd like to book pet care with PDX Paws."
+        "sheetTitle": "Text us a plan",
+        "sheetKicker": "Let’s book it",
+        "smsIntro": "Hi PDX Paws — I’d like to book something for my dog.",
+        "petLabel": "Dog’s name",
+        "petPlaceholder": "e.g. Maple"
       },
       "nav": [
         { "href": "#services", "label": "Services" },
         { "href": "#pack", "label": "The pack" },
         { "href": "#about", "label": "About" },
-        { "href": "/form/schedule", "label": "Book", "primary": true }
+        { "href": "#schedule", "label": "Book", "primary": true }
       ]
     }
   }

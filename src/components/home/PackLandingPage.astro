@@ -30,14 +30,19 @@ const services = landing.services;
 const booking = pack.booking ?? {};
 
 const brandName = landingBrandName(company, landing.name);
-const logoSrc = landingWordmarkSrc(company, landing.heroLogo);
+const jsonLogo = (landing.heroLogo || "").trim();
+const logoSrc =
+  pack.useSitePalette && jsonLogo
+    ? jsonLogo
+    : landingWordmarkSrc(company, landing.heroLogo);
 const packBrandStyle = pack.useSitePalette ? undefined : packBrandCssVarsInline(company);
 
 const phoneDisplay = (contact.phone || company.supportPhone || "").trim();
 const phoneDigits = contactTelHref(
   contact.phoneHref?.replace(/^tel:/i, "") || phoneDisplay,
 );
-const phoneHref = phoneDigits ? `tel:${phoneDigits}` : "";
+const phoneE164 = phoneDigits.replace(/\D/g, "");
+const phoneHref = phoneE164 ? `tel:+${phoneE164}` : "";
 const phonePretty = phoneDisplay || phoneDigits;
 const email = contact.email || company.supportEmail || "";
 const scheduleUrl = landing.scheduleUrl || "/form/schedule";
@@ -88,7 +93,7 @@ const serviceItems =
   }) ?? [];
 
 const wallPhotos = wall.photos ?? [];
-const hashtag = social.hashtag || "DrPawsCalls";
+const hashtag = social.hashtag || "";
 const instagram = social.instagram || "";
 const instagramUrl = social.instagramUrl || (instagram ? `https://instagram.com/${instagram}` : "");
 const mapsUrl = social.mapsUrl || "";
@@ -103,8 +108,8 @@ const smsIntro =
   booking.smsIntro ||
   `Hi ${brandName} — I'd like to book something for my pet.`;
 
-const smsHref = phoneDigits
-  ? `sms:+${phoneDigits}?&body=${encodeURIComponent(smsIntro)}`
+const smsHref = phoneE164
+  ? `sms:+${phoneE164}?&body=${encodeURIComponent(smsIntro)}`
   : scheduleUrl;
 const loginHref = pack.signInHref?.trim() || publicSignInHref(Astro.request);
 
@@ -162,6 +167,7 @@ function packHeadlineLine(raw: string): string {
             {
               accent ? (
                 <>
+                  <br />
                   <span class="pack-sunset-text">{accent}</span>
                 </>
               ) : null
@@ -345,7 +351,7 @@ function packHeadlineLine(raw: string): string {
             {
               wall.steps?.length ? (
                 <div class="pack-wall-steps">
-                  <p class="pack-hand">Want your pet on this wall?</p>
+                  <p class="pack-hand">{wall.stepsHeading || "Want your pet on this wall?"}</p>
                   <ol>
                     {wall.steps.map((step) => (
                       <li>{step}</li>
@@ -451,18 +457,10 @@ function packHeadlineLine(raw: string): string {
 
   <nav class="pack-speed-dial" aria-label="Quick actions">
     <div class="pack-speed-dial__grid">
-      <a class="pack-btn pack-btn--sm pack-btn--stack" href={scheduleUrl}>
-        <!-- IOS_ICONS.calendar — keep in sync with public/admin/admin-ui.js -->
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="18" rx="2"></rect>
-          <path d="M16 2v4M8 2v4M3 10h18"></path>
-        </svg>
-        <span>Book</span>
-      </a>
       {
         directionsHref ? (
           <a
-            class="pack-btn pack-btn--sm pack-btn--stack"
+            class="pack-btn pack-btn--sm pack-btn--stack pack-speed-dial__directions"
             href={directionsHref}
             target="_blank"
             rel="noreferrer"
@@ -479,18 +477,18 @@ function packHeadlineLine(raw: string): string {
       {
         phoneHref ? (
           <>
-            <a class="pack-btn pack-btn--sm pack-btn--stack" href={smsHref}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-                <path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"></path>
-              </svg>
-              <span>SMS</span>
-            </a>
             <a class="pack-btn pack-btn--sm pack-btn--stack" href={phoneHref}>
               <!-- IOS_ICONS.phone -->
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
                 <path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"></path>
               </svg>
               <span>Call</span>
+            </a>
+            <a class="pack-btn pack-btn--sm pack-btn--stack" href={smsHref}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"></path>
+              </svg>
+              <span>SMS</span>
             </a>
           </>
         ) : null
@@ -525,8 +523,8 @@ function packHeadlineLine(raw: string): string {
               </div>
             </fieldset>
             <label>
-              <span class="pack-sheet__legend">Pet's name</span>
-              <input class="pack-sheet__input" name="pet" placeholder="e.g. Maple" />
+              <span class="pack-sheet__legend">{booking.petLabel || "Pet's name"}</span>
+              <input class="pack-sheet__input" name="pet" placeholder={booking.petPlaceholder || "e.g. Maple"} />
             </label>
             <fieldset>
               <legend class="pack-sheet__legend">When</legend>
@@ -552,12 +550,12 @@ function packHeadlineLine(raw: string): string {
     <figure>
       <img id="pack-lightbox-img" src="" alt="" />
       <figcaption id="pack-lightbox-cap"></figcaption>
-      <p>{instagram ? `This could be your pet. Tag @${instagram}.` : "Happy patients welcome."}</p>
+      <p>{wall.lightboxNote || (instagram ? `This could be your pet. Tag @${instagram}.` : "Happy patients welcome.")}</p>
     </figure>
   </div>
 </div>
 
-<script define:vars={{ phoneDigits, brandName, hashtag, smsIntro }}>
+<script define:vars={{ phoneE164, brandName, hashtag, smsIntro }}>
   const copyBtn = document.getElementById("pack-copy-tag");
   copyBtn?.addEventListener("click", async () => {
     const tag = copyBtn.dataset.hashtag || hashtag;
@@ -633,7 +631,7 @@ function packHeadlineLine(raw: string): string {
 
   document.getElementById("pack-book-form")?.addEventListener("submit", (e) => {
     e.preventDefault();
-    if (!phoneDigits) return;
+    if (!phoneE164) return;
     const form = e.target;
     if (!(form instanceof HTMLFormElement)) return;
     const data = new FormData(form);
@@ -643,7 +641,7 @@ function packHeadlineLine(raw: string): string {
     const body = encodeURIComponent(
       `${smsIntro.replace(/\.$/, "")} — I'd like to schedule ${service} for ${pet}. Timing: ${when}.`,
     );
-    window.location.href = `sms:+${phoneDigits}?&body=${body}`;
+    window.location.href = `sms:+${phoneE164}?&body=${body}`;
   });
 
   if (location.hash === "#schedule") openSheet();

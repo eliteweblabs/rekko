@@ -181,6 +181,8 @@ export type SiteLandingPackConfig = {
     eyebrow?: string;
     heading?: string;
     intro?: string;
+    stepsHeading?: string;
+    lightboxNote?: string;
     steps?: string[];
     photos?: SiteLandingPackPhoto[];
   };
@@ -202,6 +204,8 @@ export type SiteLandingPackConfig = {
     sheetTitle?: string;
     sheetKicker?: string;
     smsIntro?: string;
+    petLabel?: string;
+    petPlaceholder?: string;
   };
 };
 
