@@ -21,6 +21,7 @@ For **fast street audits** (Siri **"audit"** / **"create proposal"**), use `inqu
 - Do **not** use `create_work` for personal to-dos (use todo tools)
 - Do **not** write client-facing copy as **"this business"** — it reads informal and generic. Use the resolved contact / business name whenever possible (e.g. `Joe's Pizza is missing on Apple Maps`, not `This business is missing on Apple Maps`).
 - Do **not** invent a first or last name. Only write `first_name` / `last_name` when you found a real person on the website or a public listing. If you did not find a person, leave those fields empty and put the business in `company`. Never split a business description, search snippet, or Siri dictation into first/last.
+- Do **not** skip the Playwright screenshot save step — screenshots MUST be saved to the media library and embedded in the chat reply and project body. Temporary tool-response URLs expire.
 
 ## Required workflow (in order)
 
@@ -53,7 +54,7 @@ When filling the contact: `first_name` / `last_name` only if a real person was f
 | `dns_check` | A/AAAA, MX, SPF, DKIM, DMARC, WHOIS, **hosting company from IP lookup** (public resolvers — can lag after NS changes) |
 | `cloudflare_dns` | When DNS is in Cloudflare: verify zone, list records, fix SPF/DMARC; `get_ssl_mode` / `set_ssl_mode` for Error 525 (set `flexible` when origin cert is broken — same turn, no dashboard handoff) |
 | `brave_search` | After scanning `fetch_url` HTML for profile links: `"{business}" site:yelp.com` (and bbb.org, nextdoor.com, angi.com, facebook.com, instagram.com, linkedin.com, tiktok.com, tripadvisor.com, x.com, …). No site link = half fail. No matching profile = full fail. Also GBP / Apple Business Connect / reviews / hours / "permanently closed". |
-| `playwright_audit` | Real-browser UX/UI (Playwright / Chromium): nav menus, JS errors, overflow, tap targets, CTAs, forms, desktop + mobile screenshots |
+| `playwright_audit` | Real-browser UX/UI: nav menus, JS errors, overflow, tap targets, CTAs, forms — **always run with `include_screenshots: true`** (default). Desktop 1440px + mobile 375px. See **Playwright Screenshot Protocol** below. |
 | `detect_tech_stack` | CMS, frameworks, analytics, hosting, payment processors, chat widgets |
 | `gsc_search_analytics` / `gsc_inspect_url` / `gsc_list_sitemaps` | Search Console performance + index status (**full tier**; requires connected Google). Always pass explicit `site_url`. |
 | `plausible_stats` or `ga4_stats` | Traffic stats when site_id / property_id is known — never invent numbers |
@@ -65,6 +66,69 @@ When filling the contact: `first_name` / `last_name` only if a real person was f
 **If `lighthouse_audit` fails (quota / missing `GOOGLE_PAGESPEED_API_KEY`):** Call it once only. Write "Scores unavailable — run a fresh audit later" in affected sections and rely on `fetch_url` + platform notes — do not invent scores and do not retry the tool.
 
 **If Search/Analytics tools return `ANALYTICS_FAILED`:** Mark `### Search / Analytics` as **Failed** with the reason. Do **not** invent clicks, impressions, or traffic. Do **not** retry. Continue the rest of the audit. That failed block must stay admin-only. Still fill `### Analytics & Conversion Tracking` from the site HTML / tech stack (installed vs not found) — never paste the Failed / "no owned property" reason there.
+
+---
+
+## 🎬 Playwright Screenshot Protocol (REQUIRED)
+
+Screenshots are the most valuable output of a full audit — a photo of a broken hamburger menu or an overflowing CTA closes more deals than a paragraph of bullet points. This protocol is **not optional**.
+
+### Step 1 — Always run with screenshots on
+
+Call `playwright_audit` with the default `include_screenshots: true`. Never set it to `false` on a full audit.
+
+```
+playwright_audit(url, viewports: ["desktop", "mobile"], include_screenshots: true)
+```
+
+### Step 2 — Save every screenshot to the media library immediately
+
+After `playwright_audit` returns, call `save_image_to_media` for **each screenshot URL** in the response before doing anything else. Use permanent slugs:
+
+```
+{business-slug}-desktop-{YYYYMMDD}
+{business-slug}-mobile-{YYYYMMDD}
+```
+
+The returned `publicUrl` values are permanent media library URLs. **Use only these** in markdown — never the raw tool-response URLs, which may expire between runs.
+
+### Step 3 — Display screenshots in the chat reply (REQUIRED)
+
+**Always render the desktop and mobile screenshots as inline images in the chat reply.** The owner must be able to see the broken site visually before the project is filed. Do not describe screenshots in prose — show them.
+
+```
+**Desktop View:**
+![{Business Name} — Desktop]({media_publicUrl_desktop})
+
+**Mobile View:**
+![{Business Name} — Mobile]({media_publicUrl_mobile})
+```
+
+If `playwright_audit` returns additional state screenshots (e.g. nav-open state), save and display those too.
+
+### Step 4 — Embed screenshots in the project body
+
+In both `### UX & UI (Playwright)` and `### Mobile Responsiveness`, embed the saved media `publicUrl` as markdown images. Anyone reading the project notes — owner or client — sees the visual state of the site at the time of audit.
+
+### Step 5 — Promote visual failures to 🚨 Priority 1
+
+Any Playwright finding that is visually demonstrable (broken hamburger nav, invisible CTA, overflowing content, JS crash, non-tappable button) **must**:
+
+1. Appear as **🚨 Priority 1** at the TOP of the Opportunities section — before SEO, performance, or online presence items
+2. Reference the screenshot by name: *"as seen in the mobile screenshot above"*
+3. Be written as a Problem → Solution pair:
+   - **Problem:** Hamburger nav does not open on mobile — users cannot navigate past the homepage
+   - **Solution:** Fix mobile menu JavaScript or rebuild nav with a tested component
+
+### Step 6 — Cross-reference Playwright broken links with check_links
+
+When `playwright_audit` flags nav links that 404 or redirect incorrectly, copy those URLs into `### Broken Links & Crawl Health` alongside `check_links` output. Playwright catches JS-rendered links that `check_links` misses — both tools are complementary.
+
+### Step 7 — Watermark layer (next iteration — tracked)
+
+> ⚠️ **TODO (next layer):** Before displaying screenshots in chat and before `save_image_to_media`, overlay the company SVG logo watermark (bottom-right corner, 15% opacity, ~20% of image width) on each Playwright PNG. This marks the audit as proprietary and reinforces the brand when screenshots are shared with the client. Implement via an image-processing step between `playwright_audit` response and `save_image_to_media`. Add a punch-list item to track this in the next dev sprint.
+
+---
 
 ### 4. Create or update the project
 
@@ -85,6 +149,8 @@ If the project already exists as a stub, use `update_work` with the full body in
 
 - Call `link_to_work` if the chat/email should appear on the project page
 - Tell the user: project slug, top 3 findings, and next outreach step
+
+---
 
 ## Required `body` structure (markdown)
 
@@ -130,8 +196,20 @@ Mirror this section order. Use `##` for the main heading and `###` for categorie
 - Copy 2–4 Problem → Impact pitches from seo_inventory into Opportunities when status is missing/warn/error
 
 ### UX & UI (Playwright)
-- Source: Playwright (headless Chromium) — desktop 1440×900 + mobile 375×812
-- {Nav menu, JS console errors, overflow, tap targets, CTA/form issues from playwright_audit}
+_Source: Playwright (headless Chromium) — desktop 1440×900 + mobile 375×812_
+
+> ⚠️ Screenshots MUST be saved to the media library via `save_image_to_media` and embedded here using permanent `publicUrl` values — never raw tool-response URLs.
+
+![Desktop — {Business Name}]({media_publicUrl_desktop})
+![Mobile — {Business Name}]({media_publicUrl_mobile})
+
+- Nav menu: {opened cleanly / failed to open / JS error — cite screenshot}
+- JS console errors: {list or "none"}
+- Off-screen overflow: {elements, viewports affected}
+- Tap targets < 44px on mobile: {count or "none"}
+- CTA buttons: {clickable / broken href / no href}
+- Contact form: {present and working / broken / missing}
+- **🚨 Priority 1 issues** — broken nav, invisible CTA, JS crash, layout break — listed here explicitly with screenshot reference
 - **Ordering / vendor fragmentation:** When `playwright_audit.vendorFragmentation` is present, paste its bullets under Lead Capture (and a one-line note here). Flag DoorDash / Uber Eats / Grubhub / restaurantsignin / Shopify / SpotHopper careers as separate vendors. If `fragmentedOrdering` is true, write Problem → Solution pitching a single owned ordering platform.
 
 ### Technology Stack
@@ -148,6 +226,7 @@ Mirror this section order. Use `##` for the main heading and `###` for categorie
 
 ### Broken Links & Crawl Health
 - Use this exact heading (a "Summary…" suffix is OK). Paste `check_links` results in plain language — broken URLs, status codes, empty anchors.
+- Also include any nav links flagged by `playwright_audit` as broken or misdirected — Playwright catches JS-rendered links that check_links may miss.
 - {From check_links — or "Homepage only; no crawlable nav" if applicable}
 
 ### Content & Messaging
@@ -179,8 +258,12 @@ Mirror this section order. Use `##` for the main heading and `###` for categorie
 - {Any rich-result gaps worth pitching}
 
 ### Mobile Responsiveness
-- Source: Playwright (headless Chromium) real-browser checks
-- {From Playwright UX — layout, tap targets, overflow on phones}
+_Source: Playwright (headless Chromium) real-browser checks — screenshots embedded in UX & UI above_
+
+- Hamburger nav: {tested open/close — pass or 🚨 fail with screenshot reference}
+- Layout on 375px: {fills correctly / overflows / elements cut off}
+- Tap targets: {all ≥44px / N failing — cite count from playwright_audit}
+- CTA visibility: {above fold / hidden / requires scroll beyond reasonable expectation}
 
 ### DNS & Email
 - Domain renewal window if known; {A records, hosting company from dns_check, MX provider}
@@ -206,27 +289,33 @@ Do not soften or omit this — the client must be 100% aware they are invisible 
 
 ---
 
+### Opportunities
+> **🚨 Priority 1 issues from Playwright MUST appear first** — before SEO, performance, or online presence. Reference the screenshot by name when the issue is visually demonstrable.
+
+- 🚨 **[Priority 1] {Playwright finding}** — Problem: {describe what the user sees}. Solution: {specific fix}.
+- {SEO / og:image / structured data pitches from seo_inventory}
+- {Performance / hosting / speed pitches}
+- {Online presence gaps}
+
+### Action Items
+- [ ] Fix Priority 1 Playwright UX issues (see screenshots above)
+- [ ] {seo_inventory items}
+- [ ] {DNS / SSL items}
+- [ ] {Online presence items}
+- [ ] {Analytics / tracking items}
+```
+
+Keep the four Lighthouse categories as **separate** `###` headings (Performance, Accessibility, Best Practices, SEO) — do not wrap them under a single "Website" section. Include numeric scores when `lighthouse_audit` returns them.
+
+**Minimum length:** Aim for **1,500+ characters** when the website is publicly crawlable. Stubs under ~800 characters mean you skipped tools.
+
+---
+
 ## Client-facing voice
 
 In the audit `body` (findings, Opportunities, Action Items), **name the business** whenever you refer to them. Prefer `{Business Name}` over vague stand-ins like "this business", "the company", or "the client". Project **titles** still omit the business name (it already shows as the client line in the project list).
 
-## Opportunities
-Write 3–6 **Problem → Solution** pairs in plain language for the client portal
-(what’s broken → what fixing it does for {Business Name} — no jargon):
-- Problem: {what’s broken for the customer} → Solution: {service / fix we can sell}
-- Problem: {e.g. the site feels slow on phones} → Solution: {Performance pass / rebuild}
-- Problem: {e.g. {Business Name} is invisible on Apple Maps} → Solution: {Apple Maps listing setup}
-
-## Action Items
-- [ ] Reach out to {contact} about {primary opportunity}
-- [ ] {Specific fix 1}
-- [ ] {Specific fix 2}
-- …
-```
-
-Keep the four Lighthouse categories as **separate** `###` headings (Performance, Accessibility, Best Practices, SEO) — do not wrap them under a single “Website” section. Include numeric scores when `lighthouse_audit` returns them.
-
-**Minimum length:** Aim for **1,500+ characters** when the website is publicly crawlable. Stubs under ~800 characters mean you skipped tools.
+Screenshots speak louder than any copy. When a nav is broken, the mobile screenshot IS the pitch — do not bury it in a bullet.
 
 ## Title & slug conventions
 
@@ -272,6 +361,7 @@ Never put a job slug or business name in `/c/…` — only the contact **uid** w
 
 - Work/jobs: `create_work`, `update_work`, `read_work`, `link_to_work`
 - Website audits: `fetch_url`, `seo_inventory`, `lighthouse_audit`, `ssl_check`, `check_links`, `dns_check`, `playwright_audit`, `detect_tech_stack`
+- Screenshot pipeline: `playwright_audit` → `save_image_to_media` (permanent slug) → embed `publicUrl` in body + chat reply
 - Search & analytics (full tier): `gsc_*`, `plausible_stats`, `ga4_stats` — see `analytic-audit`
 - Research: `brave_search`, `resolve_contact`
 - Quick tier (Siri "audit"): see `inquiry-website-audit-quick`
