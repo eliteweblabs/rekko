@@ -7,7 +7,8 @@ const terms = [
   "Design","AI","Automation","Marketing","Visibility","Branding","Engagement",
   "Events","Operations","Drayage","Data","Pipelines","HTML","Web Apps",
   "Drip Feeding","Site Management","Staffing","Outsourcing","Hardening",
-  "Security Badges","eCommerce","Email Campaigns","Social Media","Photography",
+  "Security Badges","Lock Up","Zero Day","Geofencing","Predictive Modeling","Decks",
+  "eCommerce","Email Campaigns","Social Media","Photography",
   "Video Production","Copywriting","SEO","Paid Ads","Analytics","Dashboards",
   "CRMs","Integrations","Workflows","Scheduling","Invoicing","Payments",
   "Subscriptions","Memberships","Portals","APIs","Webhooks","Databases",
@@ -109,7 +110,6 @@ const terms = [
        second 100vh = the scroll distance that drives the term list
     ── */
     .mf-scroll-track {
-      /* header is ~60px; offset so hero starts flush under it */
       height: calc(200vh - 60px);
       position: relative;
     }
@@ -125,7 +125,6 @@ const terms = [
       text-align: center;
       padding: 2rem 1.5rem;
       gap: 0.5rem;
-      /* paint over the header area when fullBleed */
       z-index: 1;
     }
 
@@ -152,7 +151,6 @@ const terms = [
       letter-spacing: -0.03em;
       color: var(--color-fg, #000);
       display: block;
-      /* instant swap — no transition */
     }
 
     .mf-scroll-hint {
@@ -249,18 +247,12 @@ const terms = [
       let last = -1;
 
       function update() {
-        // trackRect.top goes from 0 (track at viewport top) to -(trackHeight - vh) (fully scrolled)
         const trackRect = track.getBoundingClientRect();
         const vh = window.innerHeight;
-        const trackH = track.offsetHeight; // ~2vh
 
-        // scrolled = how far the user has scrolled INTO the track past the sticky pin point
-        // When trackRect.top <= 0, the sticky is active.
-        // scrolled goes 0 → vh as the user scrolls the second half of the track.
         const scrolled = Math.max(0, -trackRect.top);
-        // The scroll travel that drives the list is the second vh (after the sticky latches)
         const travel = Math.min(scrolled, vh);
-        const progress = travel / vh; // 0 → 1
+        const progress = travel / vh;
 
         const idx = Math.min(
           Math.floor(progress * terms.length),
@@ -272,14 +264,13 @@ const terms = [
           last = idx;
         }
 
-        // Hide hint once user starts scrolling
         if (scrolled > 10) {
           hint && hint.classList.add("hidden");
         }
       }
 
       window.addEventListener("scroll", update, { passive: true });
-      update(); // run once on load
+      update();
     })();
   </script>
 
