@@ -1,0 +1,118 @@
+---
+/**
+ * minute.farm — new homepage draft
+ * Preview at /index-2
+ * Brand: minute.farm · "growing time for small business"
+ */
+import MarketingLayout from "../layouts/MarketingLayout.astro";
+
+export const prerender = true;
+
+const terms = [
+  "Design", "AI", "Automation", "Marketing", "Visibility", "Branding",
+  "Engagement", "Events", "Operations", "Drayage", "Data", "Pipelines",
+  "HTML", "Web Apps", "Drip Feeding", "Site Management", "Staffing",
+  "Outsourcing", "Hardening", "Security Badges", "eCommerce", "SEO",
+  "Analytics", "CRM", "Email Campaigns", "SMS Marketing", "Social Media",
+  "Content Strategy", "Copywriting", "Photography Direction", "Video",
+  "Podcasting", "Ticketing", "Box Office", "Event Production", "Logistics",
+  "Talent Buying", "Sponsorships", "Merchandise", "Point of Sale",
+  "Inventory", "Fulfillment", "Shipping", "Returns", "Customer Support",
+  "Chat Bots", "Lead Generation", "Funnels", "Landing Pages", "A/B Testing",
+  "Conversion Rate", "Heatmaps", "User Research", "Accessibility", "WCAG",
+  "Performance", "Core Web Vitals", "Lighthouse", "CDN", "Caching",
+  "DNS", "SSL", "Hosting", "Deployment", "CI/CD", "Docker", "Railway",
+  "AWS", "Cloudflare", "GitHub", "APIs", "Webhooks", "Integrations",
+  "Zapier", "Make", "n8n", "Airtable", "Notion", "Monday", "Asana",
+  "Slack", "Discord", "Intercom", "HubSpot", "Salesforce", "Stripe",
+  "QuickBooks", "Invoicing", "Payroll", "Scheduling", "Calendars",
+  "Booking Systems", "Reservations", "Waitlists", "Reviews", "Reputation",
+  "Directories", "Citations", "Local SEO", "Maps", "Schema Markup",
+  "Open Graph", "Social Previews", "Press Kits", "Media Outreach",
+  "Influencer Ops", "Affiliate Programs", "Loyalty Programs", "QR Codes",
+  "NFC", "Signage", "Print", "Brand Guidelines", "Style Guides",
+  "Typography", "Color Systems", "Icon Sets", "Illustration", "Motion",
+  "Prototyping", "Figma", "Sketch", "Design Systems", "Component Libraries",
+  "React", "Vue", "Astro", "Next.js", "Shopify", "WordPress", "Webflow",
+  "Squarespace", "Wix", "Custom Builds", "Mobile Apps", "PWAs",
+  "Push Notifications", "Offline Mode", "App Store Optimization",
+  "Franchise Ops", "Multi-Location", "White Labeling", "Reseller Programs",
+  "Client Portals", "Dashboards", "Reporting", "KPIs", "OKRs",
+  "Staff Training", "SOPs", "Documentation", "Knowledge Bases",
+  "Onboarding", "Offboarding", "HR Tech", "Background Checks",
+  "Contracts", "E-Signatures", "NDAs", "GDPR", "CCPA", "Compliance",
+  "Security Audits", "Penetration Testing", "2FA", "SSO", "IAM",
+  "Backups", "Disaster Recovery", "Uptime Monitoring", "Alerting",
+];
+---
+
+<MarketingLayout
+  title="minute.farm — growing time for small business"
+  description="Find the repetitive operations draining your business. Automate them. Bank the seconds. 400 reps × 8 seconds = 53 minutes back every day."
+  showSiteAssistant={false}
+  fullBleed={true}
+>
+  <div class="mf-page">
+
+    <!-- NAV -->
+    <nav class="mf-nav" aria-label="Site navigation">
+      <a href="/" class="mf-nav__logo" aria-label="minute.farm home">
+        <svg class="mf-wordmark" viewBox="0 0 320 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <!-- Monoline wordmark: "mi" + hourglass-n glyph + "ute.farm" -->
+          <!-- stroke-based so it scales crisply at any size -->
+          <text
+            x="0" y="38"
+            font-family="'SF Pro Display', 'Helvetica Neue', Arial, sans-serif"
+            font-size="40"
+            font-weight="300"
+            letter-spacing="-1"
+            fill="currentColor"
+          >mi</text>
+          <!-- hourglass glyph replacing "n" -->
+          <g transform="translate(54, 6)" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+            <!-- top triangle of hourglass -->
+            <path d="M2 2 L22 2 L12 20 Z"/>
+            <!-- bottom triangle of hourglass -->
+            <path d="M2 38 L22 38 L12 20 Z"/>
+            <!-- pinch lines at center -->
+            <line x1="2" y1="2" x2="2" y2="4"/>
+            <line x1="22" y1="2" x2="22" y2="4"/>
+            <line x1="2" y1="38" x2="2" y2="36"/>
+            <line x1="22" y1="38" x2="22" y2="36"/>
+          </g>
+          <text
+            x="82" y="38"
+            font-family="'SF Pro Display', 'Helvetica Neue', Arial, sans-serif"
+            font-size="40"
+            font-weight="300"
+            letter-spacing="-1"
+            fill="currentColor"
+          >ute.farm</text>
+        </svg>
+      </a>
+      <a href="/" class="mf-nav__website-btn">
+        I just want a website
+      </a>
+    </nav>
+
+    <!-- HERO -->
+    <section class="mf-hero" aria-labelledby="mf-hero-title">
+      <div class="mf-hero__inner">
+        <p class="mf-hero__eyebrow">growing time for small business</p>
+        <h1 id="mf-hero-title" class="mf-hero__title">
+          Helping Businesses with<br/>
+          <span class="mf-scroll-blast" id="mf-blast" aria-live="polite" aria-atomic="true">Design</span>
+        </h1>
+        <p class="mf-hero__sub">
+          Find the repetitive operations draining your day.<br/>
+          Automate them. Bank the seconds.
+        </p>
+        <p class="mf-hero__math">
+          400 reps × 8 seconds saved <span class="mf-hero__eq">=</span> <strong>53 minutes back every day.</strong>
+        </p>
+        <div class="mf-hero__ctas">
+          <a href="#work-with-me" class="mf-btn mf-btn--primary">Let's find your 53 minutes</a>
+          <a href="#what-i-do" class="mf-btn mf-btn--ghost">See what I do</a>
+        </div>
+      </div>
+    </section>
