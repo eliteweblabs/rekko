@@ -116,3 +116,114 @@ const terms = [
         </div>
       </div>
     </section>
+
+    <!-- WHAT I DO -->
+    <section id="what-i-do" class="mf-about" aria-labelledby="mf-about-title">
+      <div class="mf-about__inner">
+        <h2 id="mf-about-title" class="mf-section-title">The fixer model</h2>
+        <div class="mf-about__grid">
+          <div class="mf-about__card">
+            <span class="mf-about__num">20</span>
+            <span class="mf-about__label">years in the work</span>
+          </div>
+          <div class="mf-about__card">
+            <span class="mf-about__num">100<span class="mf-about__plus">+</span></span>
+            <span class="mf-about__label">brands, small to Fortune 50</span>
+          </div>
+          <div class="mf-about__card">
+            <span class="mf-about__num">1</span>
+            <span class="mf-about__label">honest conversation to start</span>
+          </div>
+        </div>
+        <p class="mf-about__copy">
+          Events. Ticketing. Production. eCommerce. Apps. Marketing. I've worked across
+          them all — not as a generalist who dabbles, but as someone who gets dropped into
+          problems and finds what's actually broken. I fix what I can. For everything
+          else, I know the right people.
+        </p>
+        <p class="mf-about__copy">
+          That honesty about limits is the whole pitch. Small businesses don't need
+          another vendor who oversells. They need someone who tells them the truth,
+          does the work, and hands off cleanly when it's outside the scope.
+        </p>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section class="mf-how" aria-labelledby="mf-how-title">
+      <div class="mf-how__inner">
+        <h2 id="mf-how-title" class="mf-section-title">How the farm works</h2>
+        <ol class="mf-steps">
+          <li class="mf-step">
+            <span class="mf-step__num">01</span>
+            <div>
+              <strong>Diagnose.</strong> We walk your operation — physical, digital, or both — and map every repetitive task that takes more than a few seconds.
+            </div>
+          </li>
+          <li class="mf-step">
+            <span class="mf-step__num">02</span>
+            <div>
+              <strong>Automate.</strong> We build the systems that replace the reps. Sometimes that's a tool you already pay for. Sometimes it's something new. Always the simplest path.
+            </div>
+          </li>
+          <li class="mf-step">
+            <span class="mf-step__num">03</span>
+            <div>
+              <strong>Plant.</strong> Systems keep yielding time. 53 minutes today. 53 minutes tomorrow. The farm runs itself.
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- WORK WITH ME -->
+    <section id="work-with-me" class="mf-contact" aria-labelledby="mf-contact-title">
+      <div class="mf-contact__inner">
+        <h2 id="mf-contact-title" class="mf-section-title">Find your 53 minutes</h2>
+        <p class="mf-contact__lead">
+          One conversation. No pitch deck. Just tell me what's eating your day.
+        </p>
+        <a href="/#apply" class="mf-btn mf-btn--primary mf-btn--lg">Start the conversation</a>
+        <p class="mf-contact__fine">
+          Or text / call directly — I answer.
+        </p>
+      </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="mf-footer">
+      <span>© 2026 minute.farm</span>
+      <a href="/">I just want a website →</a>
+    </footer>
+
+  </div><!-- /.mf-page -->
+
+  <!-- SCROLL BLAST JS -->
+  <script define:vars={{ terms }}>
+    (function () {
+      var el = document.getElementById("mf-blast");
+      if (!el) return;
+      var i = 0;
+      var len = terms.length;
+      var speed = 80; // ms per term — fast enough to feel kinetic, slow enough to read
+
+      function tick() {
+        el.textContent = terms[i];
+        i = (i + 1) % len; // rewinds to 0 (Design) automatically
+        setTimeout(tick, speed);
+      }
+
+      // Only run while hero is in view — saves CPU
+      if ("IntersectionObserver" in window) {
+        var obs = new IntersectionObserver(function (entries) {
+          if (entries[0].isIntersecting) {
+            tick();
+            obs.disconnect();
+          }
+        });
+        obs.observe(el);
+      } else {
+        tick();
+      }
+    })();
+  </script>
