@@ -13,8 +13,7 @@
  * Console: window.__reaveDebugLog.copyAll() | .exportAll() | .get('pwa-refresh').entries()
  * Arm capture: window.__reaveDebugLog.arm() | ?debugLog=1 | localStorage reave:debug-log=1
  *
- * Armed mode shows a selectable on-page trace strip + console echo
- * (for copying after a main-thread freeze — arm *before* reproducing).
+ * The debug icon opens a tooltip of the last 20 logs. Click inside the tooltip to copy that slice.
  */
 
 const LS_ENABLE_KEY = 'reave:debug-log';
@@ -28,10 +27,19 @@ const LS_PERSIST_KEY = 'reave:debug-log-buffer';
 const MAX_MEMORY = 400;
 const MAX_PERSIST = 120;
 const HUD_MAX_ROWS = 200;
+/** Tooltip + clipboard handoff size — enough context for an agent without a dump. */
+const HUD_COPY_ROWS = 20;
 const SINK_MAX_LINES = 10;
 const SINK_MSG_MAX = 100;
 const WATCHDOG_GAP_MS = 250;
-const CONSOLE_ARM_BANNER = '[reave:debug] ARMED — traces stream here and in the on-page strip (select text to copy).';
+const CONSOLE_ARM_BANNER = '[reave:debug] ARMED — traces stream here. Copy from the debug tooltip or window.__reaveDebugLog.copyAll().';
+
+/** IOS_ICONS.copy — keep in sync with public/admin/admin-ui.js */
+const DEBUG_COPY_ICON_SVG =
+  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+/** IOS_ICONS.check — keep in sync with public/admin/admin-ui.js */
+const DEBUG_CHECK_ICON_SVG =
+  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 
 /** @typedef {'debug' | 'info' | 'warn' | 'error' | 'event' | 'trace'} DebugLevel */
 
@@ -363,6 +371,12 @@ let debugDrawerEl = null;
 let debugDrawerToggleBtn = null;
 /** @type {HTMLElement | null} */
 let debugCopySinkEl = null;
+/** @type {HTMLElement | null} */
+let debugHudFlyoutEl = null;
+/** @type {HTMLButtonElement | null} */
+let debugHudCopyBtn = null;
+let debugHudFlyoutOpen = false;
+let debugHudCopyResetTimer = 0;
 /** @type {string[]} */
 let copySinkLines = [];
 let watchdogRaf = 0;
@@ -533,15 +547,13 @@ function syncDebugChrome() {
     debugDrawerEl.hidden = true;
     debugDrawerEl.setAttribute('aria-hidden', 'true');
   }
-  const sink = ensureCopySink();
-  if (sink) {
-    sink.hidden = !armed;
-    sink.setAttribute('aria-hidden', armed ? 'false' : 'true');
-    document.documentElement.classList.toggle('reave-debug-crumb-on', armed);
+  if (debugCopySinkEl) {
+    debugCopySinkEl.hidden = true;
+    debugCopySinkEl.setAttribute('aria-hidden', 'true');
   }
+  document.documentElement.classList.remove('reave-debug-crumb-on');
   debugDrawerToggleBtn?.classList.toggle('is-debug-armed', armed);
-  debugDrawerToggleBtn?.classList.remove('is-debug-panel-open');
-  debugDrawerToggleBtn?.setAttribute('aria-expanded', armed ? 'true' : 'false');
+  debugDrawerToggleBtn?.classList.toggle('is-debug-panel-open', debugHudFlyoutOpen);
 }
 
 function ensureDebugDrawer() {
@@ -686,6 +698,115 @@ function hydrateDebugLogBody() {
   body.parentElement && (body.parentElement.scrollTop = body.parentElement.scrollHeight);
 }
 
+function debugLogFlyoutEl() {
+  return document.querySelector('[data-debug-log-flyout]');
+}
+
+function recentHudEntries(limit = HUD_COPY_ROWS) {
+  return collectHudEntries().slice(-limit);
+}
+
+function formatHudCopyLine(entry) {
+  const detail =
+    entry.detail && Object.keys(entry.detail).length ? ` ${JSON.stringify(entry.detail)}` : '';
+  return `${entry.at} [${entry.level || 'info'}] [${entry.channel}] ${entry.message}${detail}`;
+}
+
+function exportRecentDebugText(limit = HUD_COPY_ROWS) {
+  const entries = recentHudEntries(limit);
+  const header = [
+    `Reave debug — last ${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`,
+    `url: ${typeof location !== 'undefined' ? location.href : ''}`,
+    `copied: ${new Date().toISOString()}`,
+  ].join('\n');
+  if (!entries.length) return `${header}\n\n(no entries)`;
+  return `${header}\n\n${entries.map(formatHudCopyLine).join('\n')}`;
+}
+
+async function writeClipboardText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
+
+function hydrateDebugFlyout() {
+  const flyout = debugLogFlyoutEl();
+  if (!flyout) return;
+  flyout.replaceChildren();
+  for (const entry of recentHudEntries()) {
+    flyout.appendChild(makeHudRowEl(entry));
+  }
+  flyout.scrollTop = flyout.scrollHeight;
+}
+
+function setDebugHudCopyFeedback(ok) {
+  if (!debugHudCopyBtn) return;
+  debugHudCopyBtn.innerHTML = ok ? DEBUG_CHECK_ICON_SVG : DEBUG_COPY_ICON_SVG;
+  debugHudCopyBtn.setAttribute('aria-label', ok ? 'Copied last 20 debug logs' : 'Copy last 20 debug logs');
+  debugHudCopyBtn.title = ok ? 'Copied' : 'Copy last 20 logs';
+  debugHudFlyoutEl?.classList.toggle('is-copied', ok);
+  if (debugHudCopyResetTimer) window.clearTimeout(debugHudCopyResetTimer);
+  debugHudCopyResetTimer = window.setTimeout(() => {
+    if (!debugHudCopyBtn) return;
+    debugHudCopyBtn.innerHTML = DEBUG_COPY_ICON_SVG;
+    debugHudCopyBtn.setAttribute('aria-label', 'Copy last 20 debug logs');
+    debugHudCopyBtn.title = 'Copy last 20 logs';
+    debugHudFlyoutEl?.classList.remove('is-copied');
+    debugHudCopyResetTimer = 0;
+  }, 1200);
+}
+
+async function copyDebugHudLogs() {
+  const ok = await writeClipboardText(exportRecentDebugText());
+  setDebugHudCopyFeedback(ok);
+  return ok;
+}
+
+function showDebugHudFlyout() {
+  if (!debugHudFlyoutEl || !debugDrawerToggleBtn) return;
+  hydrateDebugFlyout();
+  debugHudFlyoutEl.style.opacity = '1';
+  debugHudFlyoutEl.style.visibility = 'visible';
+  debugHudFlyoutEl.style.transform = 'translateY(0)';
+  debugHudFlyoutEl.style.pointerEvents = 'auto';
+  debugHudFlyoutEl.setAttribute('aria-hidden', 'false');
+  debugDrawerToggleBtn.setAttribute('aria-expanded', 'true');
+  debugHudFlyoutOpen = true;
+  debugDrawerToggleBtn.classList.add('is-debug-panel-open');
+}
+
+function hideDebugHudFlyout() {
+  if (!debugHudFlyoutEl || !debugDrawerToggleBtn) return;
+  debugHudFlyoutEl.style.opacity = '0';
+  debugHudFlyoutEl.style.visibility = 'hidden';
+  debugHudFlyoutEl.style.transform = 'translateY(4px)';
+  debugHudFlyoutEl.style.pointerEvents = 'none';
+  debugHudFlyoutEl.setAttribute('aria-hidden', 'true');
+  debugDrawerToggleBtn.setAttribute('aria-expanded', 'false');
+  debugHudFlyoutOpen = false;
+  debugDrawerToggleBtn.classList.remove('is-debug-panel-open');
+}
+
+function toggleDebugHudFlyout() {
+  if (debugHudFlyoutOpen) hideDebugHudFlyout();
+  else showDebugHudFlyout();
+}
+
 /** @param {{ at: string; level: DebugLevel; channel: string; message: string; detail?: Record<string, unknown> }} entry */
 function makeHudRowEl(entry) {
   const row = document.createElement('div');
@@ -738,9 +859,7 @@ export function isDebugDrawerOpen() {
 export function setDebugModeArmed(armed) {
   if (armed) {
     persistCaptureOffPreference(false);
-    ensureCopySink();
     armDebugCaptureSession();
-    hydrateCopySink();
     announceDebugArmedToConsole();
     startMainThreadWatchdog();
     syncDebugChrome();
@@ -834,62 +953,75 @@ function ensureHudShell() {
 
   const panel = document.createElement('div');
   panel.id = 'reave-debug-log-hud-flyout';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', 'Debug logs');
   panel.setAttribute('aria-hidden', 'true');
+  panel.title = 'Click to copy the last 20 logs';
   panel.style.cssText =
-    'position:absolute;left:0;bottom:calc(100% + 0.35rem);width:min(26rem,calc(100vw - 1.3rem));max-height:42vh;overflow:auto;padding:0.45rem 0.55rem;border-radius:8px;' +
+    'position:absolute;left:0;bottom:calc(100% + 0.35rem);width:min(26rem,calc(100vw - 1.3rem));max-height:42vh;' +
+    'display:flex;flex-direction:column;overflow:hidden;padding:0.45rem 0.55rem 1.7rem;border-radius:8px;cursor:pointer;' +
     'background:rgba(15,23,42,0.96);color:#e2e8f0;font:500 0.68rem/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;' +
     'border:1px solid rgba(148,163,184,0.35);box-shadow:0 8px 24px rgba(0,0,0,0.35);' +
-    'opacity:0;visibility:hidden;transform:translateY(4px);transition:opacity 0.15s ease,visibility 0.15s ease,transform 0.15s ease;pointer-events:none;';
+    'opacity:0;visibility:hidden;transform:translateY(4px);transition:opacity 0.15s ease,visibility 0.15s ease,transform 0.15s ease,border-color 0.15s ease;pointer-events:none;';
 
   const title = document.createElement('div');
   title.textContent = 'debug · trace log';
-  title.style.cssText = 'font-weight:700;margin-bottom:0.25rem;color:#93c5fd;';
+  title.style.cssText = 'font-weight:700;margin-bottom:0.25rem;color:#93c5fd;flex-shrink:0;';
   panel.appendChild(title);
 
   const flyoutBody = document.createElement('div');
   flyoutBody.dataset.debugLogFlyout = '1';
+  flyoutBody.style.cssText = 'overflow:auto;min-height:0;flex:1;';
   panel.appendChild(flyoutBody);
+
+  const copyBtn = document.createElement('button');
+  copyBtn.type = 'button';
+  copyBtn.className = 'reave-debug-log-hud-copy';
+  copyBtn.title = 'Copy last 20 logs';
+  copyBtn.setAttribute('aria-label', 'Copy last 20 debug logs');
+  copyBtn.innerHTML = DEBUG_COPY_ICON_SVG;
+  copyBtn.style.cssText =
+    'position:absolute;right:0.35rem;bottom:0.3rem;display:inline-flex;align-items:center;justify-content:center;' +
+    'width:1.35rem;height:1.35rem;padding:0;border:0;border-radius:6px;background:transparent;color:#94a3b8;cursor:pointer;';
+  panel.appendChild(copyBtn);
 
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.title = 'Debug/trace log — hover to expand; double-click to copy';
+  btn.title = 'Debug log — click to show';
   btn.style.cssText =
     'display:flex;align-items:center;justify-content:center;width:2.25rem;height:2.25rem;padding:0;border-radius:999px;' +
     'border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.88);color:#a5b4fc;cursor:pointer;' +
     'box-shadow:0 4px 14px rgba(0,0,0,0.28);font:700 0.62rem/1 ui-monospace,monospace;';
   btn.setAttribute('aria-label', 'Debug log');
   btn.setAttribute('aria-expanded', 'false');
+  btn.setAttribute('aria-controls', 'reave-debug-log-hud-flyout');
   btn.textContent = '⌁';
   debugDrawerToggleBtn = btn;
+  debugHudFlyoutEl = panel;
+  debugHudCopyBtn = copyBtn;
 
-  const showPanel = () => {
-    panel.style.opacity = '1';
-    panel.style.visibility = 'visible';
-    panel.style.transform = 'translateY(0)';
-    panel.style.pointerEvents = 'auto';
-    panel.setAttribute('aria-hidden', 'false');
-    btn.setAttribute('aria-expanded', 'true');
-  };
-  const hidePanel = () => {
-    panel.style.opacity = '0';
-    panel.style.visibility = 'hidden';
-    panel.style.transform = 'translateY(4px)';
-    panel.style.pointerEvents = 'none';
-    panel.setAttribute('aria-hidden', 'true');
-    btn.setAttribute('aria-expanded', 'false');
-  };
-  hit.addEventListener('mouseenter', showPanel);
-  hit.addEventListener('mouseleave', hidePanel);
-  hit.addEventListener('focusin', showPanel);
-  hit.addEventListener('focusout', (e) => {
-    if (!hit.contains(e.relatedTarget)) hidePanel();
-  });
-  btn.addEventListener('click', () => onFooterDebugBtnClick());
-
-  btn.addEventListener('dblclick', async (e) => {
+  btn.addEventListener('click', (e) => {
     e.preventDefault();
-    const ok = await copyAllDebugText();
-    btn.title = ok ? 'Copied debug log to clipboard' : 'Copy failed — see console';
+    e.stopPropagation();
+    toggleDebugHudFlyout();
+  });
+
+  panel.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    void copyDebugHudLogs();
+  });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!debugHudFlyoutOpen) return;
+    if (hit.contains(e.target)) return;
+    hideDebugHudFlyout();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && debugHudFlyoutOpen) {
+      e.preventDefault();
+      hideDebugHudFlyout();
+    }
   });
 
   hit.appendChild(panel);
@@ -897,6 +1029,7 @@ function ensureHudShell() {
   hud.appendChild(hit);
   document.body?.appendChild(hud);
   hudReady = true;
+  hydrateDebugFlyout();
   restoreDebugModeFromSession();
   return hud;
 }
@@ -905,22 +1038,23 @@ function ensureHudShell() {
 function appendHudRow(entry) {
   ensureHudShell();
   const body = debugLogBodyEl();
-  if (!body) return;
-  const scroll = body.parentElement;
-  while (body.childElementCount >= HUD_MAX_ROWS) {
-    body.firstElementChild?.remove();
+  if (body) {
+    const scroll = body.parentElement;
+    while (body.childElementCount >= HUD_MAX_ROWS) {
+      body.firstElementChild?.remove();
+    }
+    body.appendChild(makeHudRowEl(entry));
+    if (scroll && isDebugModeArmed()) {
+      scroll.scrollTop = scroll.scrollHeight;
+    }
   }
-  body.appendChild(makeHudRowEl(entry));
   appendCopySinkLine(entry);
-  if (scroll && isDebugModeArmed()) {
-    scroll.scrollTop = scroll.scrollHeight;
-  }
-  const flyout = document.querySelector('[data-debug-log-flyout]');
+  const flyout = debugLogFlyoutEl();
   if (flyout) {
-    while (flyout.childElementCount >= HUD_MAX_ROWS) {
+    flyout.appendChild(makeHudRowEl(entry));
+    while (flyout.childElementCount > HUD_COPY_ROWS) {
       flyout.firstElementChild?.remove();
     }
-    flyout.appendChild(makeHudRowEl(entry));
     flyout.scrollTop = flyout.scrollHeight;
   }
 }
@@ -1016,6 +1150,8 @@ if (typeof window !== 'undefined') {
     auth: getAuthDebugLog,
     exportAll: exportAllDebugText,
     copyAll: copyAllDebugText,
+    copyRecent: () => writeClipboardText(exportRecentDebugText()),
+    exportRecent: exportRecentDebugText,
     copyBreadcrumbs: copyBreadcrumbsToClipboard,
     clearPersisted: clearPersistedDebugLog,
     ensureHud: ensureHudShell,
