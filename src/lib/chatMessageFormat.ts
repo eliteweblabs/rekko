@@ -1,4 +1,5 @@
 import { stripMentionTokensForDisplay } from './chatMentions';
+import { stripEchoedToolLedger } from './chatAgentLedger';
 
 export type StoredChatImage = { mediaType: string; data: string };
 export type StoredChatDoc = { mediaType: string; filename: string; data: string };
@@ -46,7 +47,7 @@ export function parseStoredChatContent(
 
 export function storedChatPlainText(content: string): string {
   const { text, images, docs } = parseStoredChatContent(content);
-  const displayText = userMessageDisplayText(text);
+  const displayText = stripEchoedToolLedger(userMessageDisplayText(text));
   const parts: string[] = [];
   const svgCount = images.filter((img) => img.mediaType === 'image/svg+xml').length;
   const imageCount = images.length - svgCount;

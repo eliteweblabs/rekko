@@ -81,6 +81,7 @@ import {
 } from '../../lib/chatResponseRenderer';
 import { combineAbortSignals, isSseStalledError, readSseStream } from '../../lib/chatAgentSse';
 import { formatAgentUsageLine, type AgentUsageSummary } from '../../lib/agentUsage';
+import { stripEchoedToolLedger } from '../../lib/chatAgentLedger';
 import { armAgentTones, playChatDoneTone, playDeployDoneTone, resumeAgentTones } from '../../lib/agentTones';
 import { isChatRunActive, sameAgentProgressUi, type AgentProgress } from '../../lib/agentProgress';
 import { isSentComposerEcho, readChatComposeDraftForThread } from '../../lib/chatComposerDraft';
@@ -601,7 +602,7 @@ function messageTextForCopy(
     else if (part.type === 'image') attachments.push('image');
     else if (part.type === 'file') attachments.push(part.filename || 'file');
   }
-  const text = stripMentionTokensForDisplay(textParts.join(''));
+  const text = stripEchoedToolLedger(stripMentionTokensForDisplay(textParts.join('')));
   if (!attachments.length) return text;
   const summary = attachments.join(', ');
   if (!text.trim()) return `[${summary}]`;
@@ -2424,7 +2425,8 @@ function ChatReplyRow({ replies }: { replies: ChatReplyResponse[] }) {
 
 function AssistantTextPart(props: { text?: string; status?: { type?: string } }) {
   const isStreaming = props.status?.type === 'running';
-  const { text, buttons, replies } = useChatRenderer(props.text ?? '', { skipStructured: isStreaming });
+  const visible = stripEchoedToolLedger(props.text ?? '');
+  const { text, buttons, replies } = useChatRenderer(visible, { skipStructured: isStreaming });
   const { threadId, fromFocus } = useContext(ChatNavContext);
 
   if (isStreaming) {
@@ -2437,7 +2439,7 @@ function AssistantTextPart(props: { text?: string; status?: { type?: string } })
         <MarkdownTextPrimitive
           remarkPlugins={[remarkGfm]}
           className="aui-md"
-          preprocess={(raw) => parseAssistantChatButtons(raw).text}
+          preprocess={(raw) => parseAssistantChatButtons(stripEchoedToolLedger(raw)).text}
           components={chatMarkdownComponents}
         />
       ) : null}

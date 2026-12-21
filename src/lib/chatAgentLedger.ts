@@ -66,3 +66,26 @@ export function formatPriorTurnToolLedger(entries: AgentToolRunEntry[] | undefin
   });
   return `[Tools already run in this assistant turn: ${parts.join('; ')}]`;
 }
+
+const TOOL_LEDGER_PREFIX_RE = /^\[Tools already run in this assistant turn:/i;
+
+/**
+ * Drop a model-echoed tool ledger from user-facing assistant text.
+ * The ledger is injected into model context only — it is not a chat reply.
+ */
+export function stripEchoedToolLedger(text: string): string {
+  if (!text) return text;
+  let rest = text.replace(/^\uFEFF/, '');
+  let stripped = false;
+  while (true) {
+    const lead = rest.match(/^\s*/)?.[0] ?? '';
+    const body = rest.slice(lead.length);
+    if (!TOOL_LEDGER_PREFIX_RE.test(body)) break;
+    const lineEnd = body.indexOf('\n');
+    const line = lineEnd === -1 ? body : body.slice(0, lineEnd);
+    if (!line.trimEnd().endsWith(']')) break;
+    rest = lineEnd === -1 ? '' : body.slice(lineEnd + 1);
+    stripped = true;
+  }
+  return stripped ? rest.replace(/^\s+/, '') : text;
+}

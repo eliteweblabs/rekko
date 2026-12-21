@@ -88,6 +88,7 @@ import { loadOwnerIdentityBlock, loadRecentSessionsBlock } from './agentSituatio
 import { resolveOwnerContact } from './ownerContact';
 import {
   formatPriorTurnToolLedger,
+  stripEchoedToolLedger,
   summarizeToolResultForLedger,
   toolRunLooksOk,
 } from './chatAgentLedger';
@@ -766,7 +767,7 @@ async function runKnowledgeAgentInner(
         ...bootstrap,
       ];
     })(),
-    'After tools, answer in plain text (short paragraphs, avoid huge markdown tables).',
+    'After tools, answer in plain text (short paragraphs, avoid huge markdown tables). Prior assistant turns may begin with a bracketed "[Tools already run in this assistant turn: …]" ledger so you remember what already ran. That ledger is internal — never copy it into your reply, never paste raw tool JSON, and never claim a tool ran unless you called it in this turn.',
     'Structured buttons: you may append ```json { "type": "button", "label": "…", "href": "https://…" } ``` blocks for useful external/deep links (projects, billing, docs). Never link to Admin → Sessions or suggest "open session" / "ask the agent" — the owner is already in this session. After create_work or update_work, use the exact profile_url and project_portal_url fields from the tool result for client profile and portal buttons — never put a job slug or business name in /c/… (portal paths use the contact uid UUID only). list_contacts and resolve_contact also return portal_url.',
     'Reply buttons: a short menu of choices is buttons, never a markdown bullet or numbered list. That includes yes/no/go and "which of these" (which client, which URL, which of a few options). Write the question as a sentence, then one ```json fence, and do not repeat the options as bullets. A tap is the owner\'s answer, including irreversible confirms (delete a site, wipe invoices, delete a contact or a chat). On the next turn do the action and pass confirmed:true, force:true, or YES_DELETE_EVERYTHING yourself. Do not ask them to type a magic phrase. Do not add buttons after the work is already done, and do not use them to quiz on something you should just execute. At most 6. Closed choices send on tap. When one option still needs a value only the owner knows (their domain, an email, a custom name), leave it in the same row and set input so that button opens a field instead of sending. They type in that slot, and Submit appears once the value is valid. You then read "Label: value", unless text contains {value}. input is "domain", "email", "url", or "text". Example: ```json [{"type":"reply","label":"rekko.studio/x7"},{"type":"reply","label":"rekko.studio/trimble-x7"},{"type":"reply","label":"A separate domain","input":"domain","placeholder":"yourdomain.com"}] ```. variant is primary (the go-ahead), secondary (another option, or the one that opens a field), or danger (the irreversible yes). A fully open question with no options stays typed. Link buttons may share the same array.',
     'Git: always commit and push to origin/main after every successful change. Never open a pull request (not even a draft). Never ask "should I commit?" — do it in the same turn. This overrides "only commit when asked." Playbook: read_knowledge slug "git-workflow".',
@@ -1358,7 +1359,8 @@ function stripClerkSystemAccessSpiel(text: string): string {
  * GitHub/Railway) turn a good answer into a failed turn.
  */
 async function finalizeAgentReply(text: string, userText: string): Promise<string> {
-  const body = stripClerkSystemAccessSpiel(text?.trim() ? text : AGENT_EMPTY_REPLY_FALLBACK);
+  const stripped = stripEchoedToolLedger(text ?? '');
+  const body = stripClerkSystemAccessSpiel(stripped.trim() ? stripped : AGENT_EMPTY_REPLY_FALLBACK);
   if (!hasFeature('dev_infra') || getAgentContext().skipDeployBanner) return body;
   try {
     const withBanner = await withDeadline(

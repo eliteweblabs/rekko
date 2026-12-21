@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import {
   formatPriorTurnToolLedger,
+  stripEchoedToolLedger,
   summarizeToolResultForLedger,
   toolRunLooksOk,
 } from '../src/lib/chatAgentLedger.ts';
@@ -23,5 +24,23 @@ assert.equal(genOk, '2 images');
 
 assert.equal(toolRunLooksOk(JSON.stringify({ error: 'nope' })), false);
 assert.equal(toolRunLooksOk(JSON.stringify({ ok: true })), true);
+
+assert.equal(
+  stripEchoedToolLedger(
+    '[Tools already run in this assistant turn: generate_image: ok (4 images) 1200ms]\n\nHere are the logos.',
+  ),
+  'Here are the logos.',
+);
+assert.equal(
+  stripEchoedToolLedger(
+    '[Tools already run in this Assistant turn: send_email: ok ({"success":true,"body":"Hi\\n\\nThere"}) 213ms]\n\n✅ **Email sent** to cs@example.com.',
+  ),
+  '✅ **Email sent** to cs@example.com.',
+);
+assert.equal(stripEchoedToolLedger('Plain reply with no ledger.'), 'Plain reply with no ledger.');
+assert.equal(
+  stripEchoedToolLedger('[Tools already run in this assistant turn: send_email: ok]'),
+  '',
+);
 
 console.log('verify-chat-agent-ledger: ok');
