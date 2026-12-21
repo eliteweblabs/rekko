@@ -1,5 +1,9 @@
 /**
  * GET    /api/chats/:id — thread + messages
+ *   ?before=<id>  older page before that message
+ *   ?after=<id>   newer page after that message
+ *   ?limit=<n>    page size (default 48)
+ *   ?full=1       entire thread (compat; UI pages instead)
  * POST   /api/chats/:id — send a message { message } → runs Claude agent, persists reply
  * PATCH  /api/chats/:id — rename { title }, archive { archived }, link project { linkJobSlug }, finalize title { finalizeTitle }
  * DELETE /api/chats/:id — delete thread and all messages
@@ -14,6 +18,7 @@ import {
   titleFromMessage,
   CHAT_UI_MESSAGE_CAP,
 } from '../../../lib/chatTypes';
+import { pageChatMessagesForUi } from '../../../lib/chatUiHistory';
 import { isDeployFailureTitle } from '../../../lib/agentSituationalContext';
 import {
   resolveChatThreadOwnerUserId,
@@ -277,28 +282,31 @@ export async function GET(context: APIContext): Promise<Response> {
   const thread = await storeGetChatThreadForOwner(userId, id, { consolidateOrphans });
   if (!thread) return jsonResponse({ ok: false, error: 'Session not found' }, 404);
   const linked_jobs = await listJobsForItem('chat', id);
-  let messages = thread.messages;
-  let messages_truncated = false;
   const wantFull = context.url.searchParams.get('full') === '1';
+  const beforeId = context.url.searchParams.get('before');
+  const afterId = context.url.searchParams.get('after');
+  const limitRaw = context.url.searchParams.get('limit');
+  const limit = limitRaw == null || limitRaw === '' ? null : Number(limitRaw);
   // Deploy-failure repair threads can grow huge — cap what the browser renders.
-  // ?full=1 loads the entire thread when the user explicitly scrolls up (not on every poll).
-  const cap =
-    wantFull
-      ? null
-      : isDeployFailureTitle(thread.title) || messages.length > CHAT_UI_MESSAGE_CAP * 2
-        ? CHAT_UI_MESSAGE_CAP
-        : null;
-  if (cap != null && messages.length > cap) {
-    messages = messages.slice(-cap);
-    messages_truncated = true;
-  }
-  const [withAuthor] = await enrichChatThreadsWithAuthors([{ ...thread, messages, linked_jobs }]);
+  // Older/newer pages load as the user scrolls; ?full=1 remains for compat.
+  const page = pageChatMessagesForUi(thread.messages, {
+    full: wantFull,
+    beforeId,
+    afterId,
+    limit: Number.isFinite(limit) ? limit : null,
+    capLatest:
+      isDeployFailureTitle(thread.title) || thread.messages.length > CHAT_UI_MESSAGE_CAP * 2,
+  });
+  const [withAuthor] = await enrichChatThreadsWithAuthors([
+    { ...thread, messages: page.messages, linked_jobs },
+  ]);
   return jsonResponse({
     ok: true,
     thread: withAuthor,
-    ...(messages_truncated
-      ? { messages_truncated: true, messages_total: thread.messages.length }
-      : {}),
+    messages_total: page.messages_total,
+    messages_offset: page.messages_offset,
+    ...(page.messages_truncated ? { messages_truncated: true } : {}),
+    ...(page.messages_newer ? { messages_newer: true } : {}),
   });
 }
 

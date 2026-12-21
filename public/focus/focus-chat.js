@@ -9,7 +9,10 @@
   const companyName = root.dataset.companyName || 'Assistant';
   const initialChatId = (root.dataset.chatId || '').trim();
 
-  /** @type {{ activeId: string|null, messages: any[], linkedJobs: {slug:string,title:string}[], threads: any[], dialOpen: boolean, recentOpen: boolean, autoFocusComposer: boolean, deferredThreadRefresh: any|null }} */
+  const CHAT_UI_MESSAGE_CAP = 48;
+  const CHAT_UI_MESSAGE_WINDOW = 96;
+
+  /** @type {{ activeId: string|null, messages: any[], linkedJobs: {slug:string,title:string}[], threads: any[], dialOpen: boolean, recentOpen: boolean, autoFocusComposer: boolean, deferredThreadRefresh: any|null, historyTruncation: any, historyOffset: number, historyTotal: number, loadingOlderHistory: boolean, loadingNewerHistory: boolean }} */
   const state = {
     activeId: null,
     messages: [],
@@ -19,7 +22,152 @@
     recentOpen: false,
     autoFocusComposer: false,
     deferredThreadRefresh: null,
+    historyTruncation: null,
+    historyOffset: 0,
+    historyTotal: 0,
+    loadingOlderHistory: false,
+    loadingNewerHistory: false,
   };
+
+  function chatHistoryWindowFromState(messages, total, offset) {
+    const shown = messages.length;
+    const safeTotal = typeof total === 'number' && total >= shown ? total : shown;
+    const safeOffset = Math.max(0, offset ?? Math.max(0, safeTotal - shown));
+    const hasOlder = safeOffset > 0;
+    const hasNewer = safeOffset + shown < safeTotal;
+    if (!hasOlder && !hasNewer) return null;
+    return { messagesTotal: safeTotal, messagesShown: shown, hasOlder, hasNewer };
+  }
+
+  function applyFocusHistoryPayload(data, replace) {
+    const incoming = data.thread?.messages || [];
+    const total = typeof data.messages_total === 'number' ? data.messages_total : incoming.length;
+    if (replace || !state.historyTruncation?.hasNewer) {
+      if (!replace && state.messages.length && incoming[0]?.id) {
+        const idx = state.messages.findIndex((message) => message.id === incoming[0].id);
+        if (idx > 0) {
+          state.messages = [...state.messages.slice(0, idx), ...incoming];
+          if (state.messages.length > CHAT_UI_MESSAGE_WINDOW) {
+            state.messages = state.messages.slice(-CHAT_UI_MESSAGE_WINDOW);
+          }
+        } else if (idx === 0) {
+          state.messages = incoming;
+        } else if (!(shouldDeferFocusChatSync() && state.messages.length > incoming.length)) {
+          state.messages = incoming;
+        }
+      } else {
+        state.messages = incoming;
+      }
+    }
+    const apiOffset =
+      typeof data.messages_offset === 'number' ? data.messages_offset : Math.max(0, total - incoming.length);
+    if (replace || !state.historyTruncation?.hasNewer) {
+      state.historyOffset = Math.max(0, total - state.messages.length);
+      if (replace) state.historyOffset = apiOffset;
+    }
+    state.historyTotal = total;
+    state.historyTruncation = chatHistoryWindowFromState(
+      state.messages,
+      state.historyTotal,
+      state.historyOffset,
+    );
+    state.linkedJobs = data.thread?.linked_jobs || [];
+  }
+
+  function syncFocusHistoryToReact(force) {
+    if (!els.threadHost || !window.__reaveAgentChat?.syncMessages) return false;
+    window.__reaveAgentChat.update?.(els.threadHost, {
+      historyTruncation: state.historyTruncation,
+      onLoadOlderHistory: () => loadOlderFocusHistory(),
+      onLoadNewerHistory: () => loadNewerFocusHistory(),
+    });
+    window.__reaveAgentChat.syncMessages(els.threadHost, state.messages, { force: Boolean(force) });
+    return true;
+  }
+
+  async function fetchFocusThread(id, opts) {
+    const url = new URL(`/api/chats/${encodeURIComponent(id)}`, window.location.origin);
+    if (opts?.before) url.searchParams.set('before', opts.before);
+    if (opts?.after) url.searchParams.set('after', opts.after);
+    if (opts?.limit) url.searchParams.set('limit', String(opts.limit));
+    const res = await fetch(url.toString(), { cache: 'no-store' });
+    return readApiJson(res);
+  }
+
+  async function loadOlderFocusHistory() {
+    if (!state.activeId || !state.historyTruncation?.hasOlder || state.loadingOlderHistory) return;
+    const before = state.messages.find((message) => message?.id)?.id;
+    if (!before) return;
+    state.loadingOlderHistory = true;
+    try {
+      const data = await fetchFocusThread(state.activeId, { before, limit: CHAT_UI_MESSAGE_CAP });
+      const older = data.thread?.messages || [];
+      if (!older.length) {
+        state.historyOffset = 0;
+        state.historyTruncation = chatHistoryWindowFromState(state.messages, data.messages_total ?? state.historyTotal, 0);
+        syncFocusHistoryToReact(true);
+        return;
+      }
+      const merged = [...older, ...state.messages];
+      state.messages = merged;
+      state.historyOffset = typeof data.messages_offset === 'number' ? data.messages_offset : Math.max(0, state.historyOffset - older.length);
+      state.historyTotal = typeof data.messages_total === 'number' ? data.messages_total : state.historyTotal;
+      state.historyTruncation = chatHistoryWindowFromState(state.messages, state.historyTotal, state.historyOffset);
+      window.__reaveChatScrollRestore = 'prepend';
+      syncFocusHistoryToReact(true);
+      if (merged.length > CHAT_UI_MESSAGE_WINDOW) {
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        state.messages = merged.slice(0, CHAT_UI_MESSAGE_WINDOW);
+        state.historyTruncation = chatHistoryWindowFromState(state.messages, state.historyTotal, state.historyOffset);
+        window.__reaveChatScrollRestore = 'keep';
+        syncFocusHistoryToReact(true);
+      }
+    } catch {
+      /* keep current window */
+    } finally {
+      state.loadingOlderHistory = false;
+    }
+  }
+
+  async function loadNewerFocusHistory() {
+    if (!state.activeId || !state.historyTruncation?.hasNewer || state.loadingNewerHistory) return;
+    let after = null;
+    for (let i = state.messages.length - 1; i >= 0; i--) {
+      if (state.messages[i]?.id) {
+        after = state.messages[i].id;
+        break;
+      }
+    }
+    if (!after) return;
+    state.loadingNewerHistory = true;
+    try {
+      const data = await fetchFocusThread(state.activeId, { after, limit: CHAT_UI_MESSAGE_CAP });
+      const newer = data.thread?.messages || [];
+      if (!newer.length) return;
+      const merged = [...state.messages, ...newer];
+      state.messages = merged;
+      if (typeof data.messages_offset === 'number') {
+        state.historyOffset = Math.max(0, data.messages_offset - (merged.length - newer.length));
+      }
+      state.historyTotal = typeof data.messages_total === 'number' ? data.messages_total : state.historyTotal;
+      state.historyTruncation = chatHistoryWindowFromState(state.messages, state.historyTotal, state.historyOffset);
+      window.__reaveChatScrollRestore = 'keep';
+      syncFocusHistoryToReact(true);
+      if (merged.length > CHAT_UI_MESSAGE_WINDOW) {
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const overflow = merged.length - CHAT_UI_MESSAGE_WINDOW;
+        state.messages = merged.slice(-CHAT_UI_MESSAGE_WINDOW);
+        state.historyOffset += overflow;
+        state.historyTruncation = chatHistoryWindowFromState(state.messages, state.historyTotal, state.historyOffset);
+        window.__reaveChatScrollRestore = 'trim-top';
+        syncFocusHistoryToReact(true);
+      }
+    } catch {
+      /* keep current window */
+    } finally {
+      state.loadingNewerHistory = false;
+    }
+  }
 
   function shouldDeferFocusChatSync() {
     try {
@@ -37,12 +185,9 @@
     const pending = state.deferredThreadRefresh;
     if (!pending || !state.activeId || shouldDeferFocusChatSync()) return;
     state.deferredThreadRefresh = null;
-    state.messages = pending.thread?.messages || [];
-    state.linkedJobs = pending.thread?.linked_jobs || [];
+    applyFocusHistoryPayload(pending, false);
     renderProjectChips();
-    if (els.threadHost && window.__reaveAgentChat?.syncMessages) {
-      window.__reaveAgentChat.syncMessages(els.threadHost, state.messages);
-    }
+    syncFocusHistoryToReact(false);
   }
 
   window.addEventListener('reave:chat-viewport-bottom', () => {
@@ -214,7 +359,10 @@
       companyName,
       variant: 'focus',
       initialMessages: state.messages,
+      historyTruncation: state.historyTruncation,
       autoFocusComposer,
+      onLoadOlderHistory: () => loadOlderFocusHistory(),
+      onLoadNewerHistory: () => loadNewerFocusHistory(),
       onComposeFocus: (focused) => {
         if (focused) disarmComposerKeyboardBridge();
       },
@@ -232,22 +380,20 @@
           }
           state.deferredThreadRefresh = null;
           const before = state.messages;
-          const nextMessages = data.thread.messages || [];
-          let unchanged = before.length === nextMessages.length;
+          applyFocusHistoryPayload(data, false);
+          if (state.historyTruncation?.hasNewer) return;
+          let unchanged = before.length === state.messages.length;
           if (unchanged) {
             for (let i = 0; i < before.length; i++) {
-              if (before[i].role !== nextMessages[i].role || before[i].content !== nextMessages[i].content) {
+              if (before[i].role !== state.messages[i].role || before[i].content !== state.messages[i].content) {
                 unchanged = false;
                 break;
               }
             }
           }
           if (unchanged) return;
-          state.messages = nextMessages;
-          state.linkedJobs = data.thread.linked_jobs || [];
           renderProjectChips();
-          if (els.threadHost && window.__reaveAgentChat?.syncMessages) {
-            window.__reaveAgentChat.syncMessages(els.threadHost, state.messages);
+          if (syncFocusHistoryToReact(false)) {
             return;
           }
           unmountThread();
@@ -302,8 +448,7 @@
     try {
       const res = await fetch(`/api/chats/${encodeURIComponent(threadId)}`, { cache: 'no-store' });
       const data = await readApiJson(res);
-      state.messages = data.thread.messages || [];
-      state.linkedJobs = data.thread.linked_jobs || [];
+      applyFocusHistoryPayload(data, true);
       if (threadMeta && !state.threads.some((t) => t.id === threadId)) {
         state.threads.unshift(threadMeta);
       }
@@ -327,6 +472,9 @@
     state.activeId = null;
     state.messages = [];
     state.linkedJobs = [];
+    state.historyTruncation = null;
+    state.historyOffset = 0;
+    state.historyTotal = 0;
     showChatView(false);
 
     const url = new URL(window.location.href);

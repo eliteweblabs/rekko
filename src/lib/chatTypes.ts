@@ -197,6 +197,9 @@ export const MAX_CHAT_TITLE_LENGTH = 120;
 /** Max messages returned to the admin UI — full history stays in Postgres for the agent. */
 export const CHAT_UI_MESSAGE_CAP = 48;
 
+/** Max messages kept in the chat UI while paging older/newer history. */
+export const CHAT_UI_MESSAGE_WINDOW = CHAT_UI_MESSAGE_CAP * 2;
+
 export function isDefaultChatTitle(title: string): boolean {
   const t = title.trim();
   return t === DEFAULT_CHAT_TITLE || t === LEGACY_DEFAULT_CHAT_TITLE;

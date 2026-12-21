@@ -50,6 +50,10 @@ import {
   registerComposeTraceShellState,
 } from './chat-compose-trace.js';
 import { isChatViewportNearBottom, shouldDeferChatThreadSync } from './chat-viewport.js';
+
+/** Keep in sync with src/lib/chatTypes.ts CHAT_UI_MESSAGE_CAP / WINDOW. */
+const CHAT_UI_MESSAGE_CAP = 48;
+const CHAT_UI_MESSAGE_WINDOW = 96;
 import { postTitle, postLower } from './post-alias.js?v=20260805a';
 import { mountListFilterTabs } from './filter-tabs.js?v=20260813a';
 import { queueUndoableDelete, filterHiddenUntilCommit } from './shake-undo.js?v=20261202a';
@@ -1142,11 +1146,67 @@ function bindChatMessageContextMenu(row, message, composeInput, onEdit) {
   });
 }
 
-function chatHistoryTruncationFromApi(data) {
-  if (!data?.messages_truncated || typeof data.messages_total !== 'number') return null;
-  const shown = data.thread?.messages?.length ?? 0;
-  if (data.messages_total <= shown) return null;
-  return { messagesTotal: data.messages_total, messagesShown: shown };
+function chatMessageKey(message) {
+  if (message?.id) return `id:${message.id}`;
+  return `anon:${message?.created_at ?? ''}:${message?.role ?? ''}:${message?.content ?? ''}`;
+}
+
+function chatHistoryWindowFromState(messages, total, offset) {
+  const shown = messages.length;
+  const safeTotal = typeof total === 'number' && total >= shown ? total : shown;
+  const safeOffset = Math.max(0, offset ?? Math.max(0, safeTotal - shown));
+  const hasOlder = safeOffset > 0;
+  const hasNewer = safeOffset + shown < safeTotal;
+  if (!hasOlder && !hasNewer) return null;
+  return {
+    messagesTotal: safeTotal,
+    messagesShown: shown,
+    hasOlder,
+    hasNewer,
+  };
+}
+
+function setChatScrollRestore(mode) {
+  try {
+    window.__reaveChatScrollRestore = mode;
+  } catch {
+    /* ignore */
+  }
+}
+
+function oldestChatMessageId(messages) {
+  for (const message of messages) {
+    if (message?.id) return message.id;
+  }
+  return null;
+}
+
+function newestChatMessageId(messages) {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i]?.id) return messages[i].id;
+  }
+  return null;
+}
+
+function dedupeChatMessages(messages) {
+  const seen = new Set();
+  const out = [];
+  for (const message of messages) {
+    const key = chatMessageKey(message);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(message);
+  }
+  return out;
+}
+
+function syncChatHistoryWindow(total) {
+  if (typeof total === 'number') chatState.historyTotal = total;
+  chatState.historyTruncation = chatHistoryWindowFromState(
+    chatState.messages,
+    chatState.historyTotal,
+    chatState.historyOffset,
+  );
 }
 
 let chatTelemetryBlockedUntil = 0;
@@ -1168,18 +1228,53 @@ function postChatTurnTelemetry(threadId, event, detail) {
     .catch(() => {});
 }
 
-function applyChatThreadPayload(data) {
+function mergeLatestChatPage(current, incoming, data) {
+  if (!current.length) return incoming;
+  if (chatState.historyTruncation?.hasNewer) return current;
+  const firstIncomingId = incoming[0]?.id;
+  if (firstIncomingId) {
+    const idx = current.findIndex((message) => message.id === firstIncomingId);
+    if (idx > 0) {
+      let merged = dedupeChatMessages([...current.slice(0, idx), ...incoming]);
+      if (merged.length > CHAT_UI_MESSAGE_WINDOW) {
+        merged = merged.slice(-CHAT_UI_MESSAGE_WINDOW);
+      }
+      return merged;
+    }
+    if (idx === 0) return incoming;
+  }
+  if (shouldDeferChatThreadSync() && current.length > incoming.length) return current;
+  return incoming;
+}
+
+function applyChatThreadPayload(data, opts = {}) {
   const prevCount = chatState.messages.length;
-  const nextMessages = data.thread?.messages || [];
+  const incoming = data.thread?.messages || [];
+  const replace = opts.replace === true;
+  const nextMessages = replace ? incoming : mergeLatestChatPage(chatState.messages, incoming, data);
   const messagesChanged = !chatStoredMessagesEqual(chatState.messages, nextMessages);
   chatState.messages = nextMessages;
-  chatState.title = data.thread?.title ?? '';
+  chatState.title = data.thread?.title ?? chatState.title ?? '';
   chatState.linkedJobs = data.thread?.linked_jobs || [];
   chatState.sourceEmailId =
     shell.parseChatSourceEmailId?.(data.thread, chatState.messages) ||
     String(data.thread?.source_email_id || '').trim() ||
     null;
-  chatState.historyTruncation = chatHistoryTruncationFromApi(data);
+  const total =
+    typeof data.messages_total === 'number' ? data.messages_total : chatState.messages.length;
+  if (replace || !chatState.historyTruncation?.hasNewer) {
+    const apiOffset =
+      typeof data.messages_offset === 'number'
+        ? data.messages_offset
+        : Math.max(0, total - incoming.length);
+    chatState.historyOffset = Math.max(0, total - chatState.messages.length);
+    if (replace) chatState.historyOffset = apiOffset;
+    if (!replace && chatState.messages.length > incoming.length) {
+      chatState.historyOffset = Math.max(0, apiOffset - (chatState.messages.length - incoming.length));
+    }
+  }
+  chatState.historyTotal = total;
+  syncChatHistoryWindow(total);
   if (chatState.activeId && messagesChanged) {
     postChatTurnTelemetry(chatState.activeId, 'thread_messages_loaded', {
       count: chatState.messages.length,
@@ -1202,6 +1297,9 @@ function chatStoredMessagesEqual(a, b) {
 async function fetchChatThreadPayload(id, opts = {}) {
   const url = new URL(`/api/chats/${encodeURIComponent(id)}`, window.location.origin);
   if (opts.full) url.searchParams.set('full', '1');
+  if (opts.before) url.searchParams.set('before', opts.before);
+  if (opts.after) url.searchParams.set('after', opts.after);
+  if (opts.limit) url.searchParams.set('limit', String(opts.limit));
   const res = await fetch(url.toString(), { cache: 'no-store' });
   return readApiJson(res);
 }
@@ -1210,7 +1308,11 @@ function syncChatMessagesToReactIfReady(opts = {}) {
   const force = opts.force === true;
   const host = getChatPanel()?.querySelector('#ch-thread-root');
   if (host && window.__reaveAgentChat?.syncMessages) {
-    window.__reaveAgentChat.update?.(host, { historyTruncation: chatState.historyTruncation });
+    window.__reaveAgentChat.update?.(host, {
+      historyTruncation: chatState.historyTruncation,
+      onLoadOlderHistory: () => loadOlderChatHistory(),
+      onLoadNewerHistory: () => loadNewerChatHistory(),
+    });
     window.__reaveAgentChat.syncMessages(host, chatState.messages, { force });
     return true;
   }
@@ -1228,22 +1330,108 @@ function flushDeferredChatRefresh() {
   syncChatMessagesToReactIfReady({ force: true });
 }
 
-async function loadFullChatHistory() {
-  if (!chatState.activeId || !chatState.historyTruncation || chatState.loadingFullHistory) return;
-  chatState.loadingFullHistory = true;
+async function loadOlderChatHistory() {
+  if (!chatState.activeId || !chatState.historyTruncation?.hasOlder || chatState.loadingOlderHistory) {
+    return;
+  }
+  const before = oldestChatMessageId(chatState.messages);
+  if (!before) return;
+  chatState.loadingOlderHistory = true;
   try {
-    const data = await fetchChatThreadPayload(chatState.activeId, { full: true });
-    applyChatThreadPayload(data);
+    const data = await fetchChatThreadPayload(chatState.activeId, {
+      before,
+      limit: CHAT_UI_MESSAGE_CAP,
+    });
+    const older = data.thread?.messages || [];
+    if (!older.length) {
+      chatState.historyOffset = 0;
+      syncChatHistoryWindow(data.messages_total ?? chatState.historyTotal);
+      syncChatMessagesToReactIfReady({ force: true });
+      return;
+    }
+    const merged = dedupeChatMessages([...older, ...chatState.messages]);
+    chatState.messages = merged;
+    chatState.historyOffset =
+      typeof data.messages_offset === 'number' ? data.messages_offset : Math.max(0, chatState.historyOffset - older.length);
+    chatState.historyTotal =
+      typeof data.messages_total === 'number' ? data.messages_total : chatState.historyTotal;
+    syncChatHistoryWindow(chatState.historyTotal);
+    setChatScrollRestore('prepend');
     syncChatMessagesToReactIfReady({ force: true });
-    postChatTurnTelemetry(chatState.activeId, 'thread_full_history_loaded', {
+    if (merged.length > CHAT_UI_MESSAGE_WINDOW) {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      chatState.messages = merged.slice(0, CHAT_UI_MESSAGE_WINDOW);
+      syncChatHistoryWindow(chatState.historyTotal);
+      setChatScrollRestore('keep');
+      syncChatMessagesToReactIfReady({ force: true });
+    }
+    postChatTurnTelemetry(chatState.activeId, 'thread_older_history_loaded', {
       count: chatState.messages.length,
-      messages_total: data.messages_total ?? chatState.messages.length,
+      added: older.length,
+      messages_total: chatState.historyTotal,
     });
   } catch {
-    /* keep capped slice */
+    /* keep the current window */
   } finally {
-    chatState.loadingFullHistory = false;
+    chatState.loadingOlderHistory = false;
   }
+}
+
+async function loadNewerChatHistory() {
+  if (!chatState.activeId || !chatState.historyTruncation?.hasNewer || chatState.loadingNewerHistory) {
+    return;
+  }
+  const after = newestChatMessageId(chatState.messages);
+  if (!after) return;
+  chatState.loadingNewerHistory = true;
+  try {
+    const data = await fetchChatThreadPayload(chatState.activeId, {
+      after,
+      limit: CHAT_UI_MESSAGE_CAP,
+    });
+    const newer = data.thread?.messages || [];
+    if (!newer.length) {
+      chatState.historyOffset = Math.max(0, (chatState.historyTotal ?? 0) - chatState.messages.length);
+      syncChatHistoryWindow(data.messages_total ?? chatState.historyTotal);
+      syncChatMessagesToReactIfReady({ force: true });
+      return;
+    }
+    const merged = dedupeChatMessages([...chatState.messages, ...newer]);
+    chatState.messages = merged;
+    if (typeof data.messages_offset === 'number') {
+      chatState.historyOffset = Math.max(0, data.messages_offset - (merged.length - newer.length));
+    }
+    chatState.historyTotal =
+      typeof data.messages_total === 'number' ? data.messages_total : chatState.historyTotal;
+    syncChatHistoryWindow(chatState.historyTotal);
+    setChatScrollRestore('keep');
+    syncChatMessagesToReactIfReady({ force: true });
+    if (merged.length > CHAT_UI_MESSAGE_WINDOW) {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const overflow = merged.length - CHAT_UI_MESSAGE_WINDOW;
+      chatState.messages = merged.slice(-CHAT_UI_MESSAGE_WINDOW);
+      chatState.historyOffset += overflow;
+      syncChatHistoryWindow(chatState.historyTotal);
+      setChatScrollRestore('trim-top');
+      syncChatMessagesToReactIfReady({ force: true });
+    }
+    postChatTurnTelemetry(chatState.activeId, 'thread_newer_history_loaded', {
+      count: chatState.messages.length,
+      added: newer.length,
+      messages_total: chatState.historyTotal,
+    });
+  } catch {
+    /* keep the current window */
+  } finally {
+    chatState.loadingNewerHistory = false;
+  }
+}
+
+async function jumpChatHistoryToLatest() {
+  if (!chatState.activeId) return;
+  const data = await fetchChatThreadPayload(chatState.activeId);
+  applyChatThreadPayload(data, { replace: true });
+  syncChatMessagesToReactIfReady({ force: true });
 }
 
 function bindChatViewportHooks() {
@@ -1275,6 +1463,8 @@ let chatState = {
   linkedJobs: [],
   sourceEmailId: null,
   historyTruncation: null,
+  historyOffset: 0,
+  historyTotal: 0,
   sending: false,
   sendAbort: null,
   pendingDraft: null,
@@ -1290,7 +1480,8 @@ let chatState = {
   runningIds: new Set(),
   /** GET /api/chats/:id payload held while the user reads older messages (avoid runtime.reset). */
   deferredThreadRefresh: null,
-  loadingFullHistory: false,
+  loadingOlderHistory: false,
+  loadingNewerHistory: false,
   viewportHooksBound: false,
   /** Sidebar shown; pane waits on GET /api/chats/:id + React bundle. */
   paneLoading: false,
@@ -2495,7 +2686,8 @@ function mountChatThreadRoot(threadHost) {
     pendingAutoSend,
     autoFocusComposer,
     getModel: getAgentModelForChat,
-    onLoadFullHistory: () => loadFullChatHistory(),
+    onLoadOlderHistory: () => loadOlderChatHistory(),
+    onLoadNewerHistory: () => loadNewerChatHistory(),
     onComposeFocus: (focused) => {
       if (focused) {
         setChatComposeSession(true);
@@ -2557,6 +2749,10 @@ function mountChatThreadRoot(threadHost) {
         chatState.deferredThreadRefresh = null;
         const beforeMessages = chatState.messages;
         applyChatThreadPayload(data);
+        if (chatState.historyTruncation?.hasNewer) {
+          composeTrace('shell.refresh-messages-kept-window', { count: chatState.messages.length }, 'info');
+          return;
+        }
         if (chatStoredMessagesEqual(beforeMessages, chatState.messages)) {
           composeTrace('shell.refresh-messages-unchanged', { threadId: chatState.activeId }, 'info');
           return;
@@ -2588,6 +2784,22 @@ function mountChatThreadRoot(threadHost) {
     },
     onMessagesPersist: (userContent, assistant) => {
       const now = new Date().toISOString();
+      if (chatState.historyTruncation?.hasNewer) {
+        void jumpChatHistoryToLatest();
+        chatState.composeDirty = false;
+        if (chatState.activeId === chatState.disposableChatId) {
+          chatState.disposableChatId = null;
+        }
+        if (chatState.activeId) {
+          markChatSeen(chatState.activeId, now);
+          const thread = chatState.threads.find((t) => t.id === chatState.activeId);
+          if (thread) {
+            thread.last_role = 'assistant';
+            thread.updated_at = now;
+          }
+        }
+        return;
+      }
       chatState.messages.push({ role: 'user', content: userContent, created_at: now });
       chatState.messages.push({
         role: 'assistant',
@@ -2815,9 +3027,13 @@ async function openChatImpl(id, opts = {}) {
       try {
         const res = await fetch(`/api/chats/${encodeURIComponent(id)}`, { cache: 'no-store' });
         const data = await readApiJson(res);
-        applyChatThreadPayload(data);
+        applyChatThreadPayload(data, { replace: true });
         chatState.paneLoading = false;
-        window.__reaveAgentChat.update?.(host, { historyTruncation: chatState.historyTruncation });
+        window.__reaveAgentChat.update?.(host, {
+          historyTruncation: chatState.historyTruncation,
+          onLoadOlderHistory: () => loadOlderChatHistory(),
+          onLoadNewerHistory: () => loadNewerChatHistory(),
+        });
         window.__reaveAgentChat.syncMessages(host, chatState.messages);
         syncChatSidebarActiveState({ scroll: true });
       } catch {
@@ -2846,7 +3062,7 @@ async function openChatImpl(id, opts = {}) {
     );
     chatState.paneLoading = false;
     chatState.activeId = id;
-    applyChatThreadPayload(data);
+    applyChatThreadPayload(data, { replace: true });
     if (chatState.messages.length) chatState.refetchAttemptedId = null;
     chatState.composeDirty = false;
     chatState.disposableChatId = null;

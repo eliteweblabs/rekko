@@ -552,6 +552,7 @@ function readCompanyBrandName(fallback = 'Assistant'): string {
 }
 
 export type StoredChatMessage = {
+  id?: string;
   role: 'user' | 'assistant';
   content: string;
   created_at?: string;
@@ -775,6 +776,8 @@ function ChatMessageShell({
 export type ChatHistoryTruncation = {
   messagesTotal: number;
   messagesShown: number;
+  hasOlder?: boolean;
+  hasNewer?: boolean;
 };
 
 export type ChatTurnNotice = {
@@ -802,8 +805,10 @@ export type AgentChatPanelProps = {
   onAgentRunChange?: (running: boolean) => void;
   onAgentProgress?: (progress: AgentProgress | null) => void;
   onRefreshMessages?: () => void | Promise<void>;
-  /** Load full Postgres history when the UI cap hid older turns. */
-  onLoadFullHistory?: () => void | Promise<void>;
+  /** Load the previous page of older turns when the user scrolls to the top. */
+  onLoadOlderHistory?: () => void | Promise<void>;
+  /** Load the next page of newer turns after the UI window slid off the latest messages. */
+  onLoadNewerHistory?: () => void | Promise<void>;
   /** Bump to import `initialMessages` into the live runtime without remounting. */
   importMessagesGeneration?: number;
   onMessagesPersist?: (
@@ -3326,32 +3331,27 @@ function useReleaseStuckRun(
   return { releaseIfIdle, dropLocalRun };
 }
 
-function ChatHistoryTruncationBanner({
-  info,
-  onLoadFullHistory,
+function chatHistoryHasOlder(info: ChatHistoryTruncation | null | undefined): boolean {
+  if (!info) return false;
+  if (typeof info.hasOlder === 'boolean') return info.hasOlder;
+  return info.messagesTotal > info.messagesShown;
+}
+
+function chatHistoryHasNewer(info: ChatHistoryTruncation | null | undefined): boolean {
+  return Boolean(info?.hasNewer);
+}
+
+function ChatHistoryEdgeStatus({
   loading,
+  label,
 }: {
-  info: ChatHistoryTruncation | null | undefined;
-  onLoadFullHistory?: () => void;
   loading?: boolean;
+  label: string;
 }) {
-  if (!info || info.messagesTotal <= info.messagesShown) return null;
+  if (!loading) return <div className="aui-history-sentinel" aria-hidden="true" />;
   return (
-    <div className="aui-chat-notice aui-chat-notice--info" role="status">
-      <p>
-        Showing the latest {info.messagesShown} of {info.messagesTotal} messages. The agent still sees
-        the full thread when you send.
-      </p>
-      {onLoadFullHistory ? (
-        <button
-          type="button"
-          className="aui-chat-notice-action"
-          disabled={loading}
-          onClick={() => onLoadFullHistory()}
-        >
-          {loading ? 'Loading earlier messages…' : 'Load earlier messages'}
-        </button>
-      ) : null}
+    <div className="aui-chat-notice aui-chat-notice--info aui-history-status" role="status">
+      <p>{label}</p>
     </div>
   );
 }
@@ -3893,10 +3893,21 @@ function ChatMessages() {
 }
 
 const CHAT_NEAR_BOTTOM_PX = 80;
+const CHAT_NEAR_TOP_PX = 120;
+
+type ChatScrollRestoreMode = 'prepend' | 'trim-top' | 'keep';
 
 function setReadingHistoryLock(reading: boolean): void {
   if (typeof window === 'undefined') return;
   (window as Window & { __reaveChatReadingHistory?: boolean }).__reaveChatReadingHistory = reading;
+}
+
+function takeChatScrollRestoreMode(): ChatScrollRestoreMode | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as Window & { __reaveChatScrollRestore?: ChatScrollRestoreMode | null };
+  const mode = w.__reaveChatScrollRestore ?? null;
+  w.__reaveChatScrollRestore = null;
+  return mode;
 }
 
 function isReadingHistoryLocked(): boolean {
@@ -3925,6 +3936,9 @@ function preserveChatViewportScroll(mutate: () => void) {
     mutate();
     return;
   }
+  const restoreMode = takeChatScrollRestoreMode();
+  const prevTop = viewport.scrollTop;
+  const prevHeight = viewport.scrollHeight;
   const distanceFromBottom =
     viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
   const nearBottom = distanceFromBottom <= CHAT_NEAR_BOTTOM_PX;
@@ -3932,6 +3946,18 @@ function preserveChatViewportScroll(mutate: () => void) {
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       const maxScroll = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+      if (restoreMode === 'prepend') {
+        viewport.scrollTop = Math.max(0, prevTop + (viewport.scrollHeight - prevHeight));
+        return;
+      }
+      if (restoreMode === 'trim-top') {
+        viewport.scrollTop = Math.max(0, prevTop + (viewport.scrollHeight - prevHeight));
+        return;
+      }
+      if (restoreMode === 'keep') {
+        viewport.scrollTop = Math.min(maxScroll, Math.max(0, prevTop));
+        return;
+      }
       viewport.scrollTop = nearBottom ? maxScroll : Math.max(0, maxScroll - distanceFromBottom);
     });
   });
@@ -4487,17 +4513,96 @@ function AgentChatThreadBody({
     isFocusVariant ? '.aui-root--focus .aui-viewport' : '#ch-thread-root .aui-viewport',
   );
   const followActive = showThreadStatus && !lightboxOpen && !readingHistory;
-  const [loadingFullHistory, setLoadingFullHistory] = useState(false);
-  const onLoadFullHistory = useCallback(async () => {
-    const fn = propsRef.current?.onLoadFullHistory;
-    if (!fn) return;
-    setLoadingFullHistory(true);
+  const [loadingOlderHistory, setLoadingOlderHistory] = useState(false);
+  const [loadingNewerHistory, setLoadingNewerHistory] = useState(false);
+  const loadingOlderRef = useRef(false);
+  const loadingNewerRef = useRef(false);
+  const hasOlderHistory = chatHistoryHasOlder(historyTruncation);
+  const hasNewerHistory = chatHistoryHasNewer(historyTruncation);
+  const onLoadOlderHistory = useCallback(async () => {
+    const fn = propsRef.current?.onLoadOlderHistory;
+    if (!fn || loadingOlderRef.current) return;
+    loadingOlderRef.current = true;
+    setLoadingOlderHistory(true);
     try {
       await fn();
     } finally {
-      setLoadingFullHistory(false);
+      loadingOlderRef.current = false;
+      setLoadingOlderHistory(false);
     }
   }, [propsRef]);
+  const onLoadNewerHistory = useCallback(async () => {
+    const fn = propsRef.current?.onLoadNewerHistory;
+    if (!fn || loadingNewerRef.current) return;
+    loadingNewerRef.current = true;
+    setLoadingNewerHistory(true);
+    try {
+      await fn();
+    } finally {
+      loadingNewerRef.current = false;
+      setLoadingNewerHistory(false);
+    }
+  }, [propsRef]);
+
+  useEffect(() => {
+    if (!hasMessages) return;
+    if (!hasOlderHistory && !hasNewerHistory) return;
+    const viewport = document.querySelector(
+      isFocusVariant ? '.aui-root--focus .aui-viewport' : '#ch-thread-root .aui-viewport',
+    );
+    if (!(viewport instanceof HTMLElement)) return;
+
+    let ready = false;
+    const maybeLoad = () => {
+      if (!ready) return;
+      const distanceFromBottom =
+        viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+      const fillsViewport = viewport.scrollHeight > viewport.clientHeight + 8;
+      if (hasOlderHistory && viewport.scrollTop <= CHAT_NEAR_TOP_PX && (!fillsViewport || distanceFromBottom > CHAT_NEAR_BOTTOM_PX)) {
+        void onLoadOlderHistory();
+      }
+      if (hasNewerHistory && distanceFromBottom <= CHAT_NEAR_BOTTOM_PX) {
+        void onLoadNewerHistory();
+      }
+    };
+
+    let sawBottom = false;
+    const onScroll = () => {
+      const distanceFromBottom =
+        viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+      if (distanceFromBottom <= CHAT_NEAR_BOTTOM_PX) sawBottom = true;
+      if (!sawBottom && !ready) return;
+      ready = true;
+      maybeLoad();
+    };
+
+    viewport.addEventListener('scroll', onScroll, { passive: true });
+    const startedAt = Date.now();
+    let arm = 0;
+    const settle = () => {
+      const distanceFromBottom =
+        viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+      if (distanceFromBottom <= CHAT_NEAR_BOTTOM_PX || Date.now() - startedAt > 500) {
+        ready = true;
+        maybeLoad();
+        return;
+      }
+      arm = window.requestAnimationFrame(settle);
+    };
+    arm = window.requestAnimationFrame(settle);
+    return () => {
+      window.cancelAnimationFrame(arm);
+      viewport.removeEventListener('scroll', onScroll);
+    };
+  }, [
+    hasMessages,
+    hasOlderHistory,
+    hasNewerHistory,
+    isFocusVariant,
+    onLoadOlderHistory,
+    onLoadNewerHistory,
+    historyTruncation?.messagesShown,
+  ]);
 
   const onFocusInputReady = useCallback(
     (focus: () => void) => {
@@ -4590,11 +4695,12 @@ function AgentChatThreadBody({
             scrollToBottomOnRunStart={!lightboxOpen && !readingHistory}
           >
             <div className="aui-thread-column">
-              <ChatHistoryTruncationBanner
-                info={historyTruncation}
-                onLoadFullHistory={propsRef.current?.onLoadFullHistory ? onLoadFullHistory : undefined}
-                loading={loadingFullHistory}
-              />
+              {hasOlderHistory ? (
+                <ChatHistoryEdgeStatus
+                  loading={loadingOlderHistory}
+                  label="Loading earlier messages…"
+                />
+              ) : null}
               <ChatMessages />
               {recovering && recoveryText.trim() ? (
                 <InFlightRecoveryMessage text={recoveryText} />
@@ -4606,6 +4712,12 @@ function AgentChatThreadBody({
                   useExternalProgress={recovering}
                   streamedProgress={streamedProgress}
                   holdRunning={serverRunActive}
+                />
+              ) : null}
+              {hasNewerHistory ? (
+                <ChatHistoryEdgeStatus
+                  loading={loadingNewerHistory}
+                  label="Loading later messages…"
                 />
               ) : null}
               <ChatFollowBottom

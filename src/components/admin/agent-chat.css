@@ -709,6 +709,17 @@ button.aui-chat-btn {
   color: var(--fg-muted);
 }
 
+.aui-history-sentinel {
+  height: 1px;
+  width: 100%;
+  pointer-events: none;
+}
+
+.aui-history-status {
+  justify-content: center;
+  margin: 0.15rem 0 0.65rem;
+}
+
 .aui-chat-notice-action {
   flex-shrink: 0;
   border: none;
