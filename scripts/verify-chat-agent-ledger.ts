@@ -13,7 +13,7 @@ assert.equal(
   formatPriorTurnToolLedger([
     { name: 'generate_image', ok: true, hint: '4 images', ms: 1200 },
   ]),
-  '[Tools already run in this assistant turn: generate_image: ok (4 images) 1200ms]',
+  '<internal_tool_memory>\n[Tools already run in this assistant turn: generate_image: ok (4 images) 1200ms]\n</internal_tool_memory>',
 );
 
 const genOk = summarizeToolResultForLedger(
@@ -21,6 +21,17 @@ const genOk = summarizeToolResultForLedger(
   JSON.stringify({ ok: true, count: 2, images: [{ url: 'x' }, { url: 'y' }] }),
 );
 assert.equal(genOk, '2 images');
+
+assert.equal(
+  summarizeToolResultForLedger(
+    'playwright_audit',
+    JSON.stringify({
+      url: 'https://capcofire.com/trimble-x7',
+      desktop: { url: 'https://capcofire.com/trimble-x7' },
+    }),
+  ),
+  undefined,
+);
 
 assert.equal(toolRunLooksOk(JSON.stringify({ error: 'nope' })), false);
 assert.equal(toolRunLooksOk(JSON.stringify({ ok: true })), true);
@@ -36,6 +47,18 @@ assert.equal(
     '[Tools already run in this Assistant turn: send_email: ok ({"success":true,"body":"Hi\\n\\nThere"}) 213ms]\n\n✅ **Email sent** to cs@example.com.',
   ),
   '✅ **Email sent** to cs@example.com.',
+);
+assert.equal(
+  stripEchoedToolLedger(
+    '<internal_tool_memory>\n[Tools already run in this assistant turn: read_github_file: ok 198ms]\n</internal_tool_memory>\n\nThe headline is updated.',
+  ),
+  'The headline is updated.',
+);
+assert.equal(
+  stripEchoedToolLedger(
+    '[Tools already run in this assistant turn: playwright_audit: ok ({"url":"https://capcofire.com/trimble-x7"',
+  ),
+  '',
 );
 assert.equal(stripEchoedToolLedger('Plain reply with no ledger.'), 'Plain reply with no ledger.');
 assert.equal(

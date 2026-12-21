@@ -30,6 +30,7 @@ import {
 } from '../../../lib/chatStore';
 import type { AgentUsageSummary } from '../../../lib/agentUsage';
 import { AGENT_EMPTY_REPLY_NOTE, describeAgentFailure } from '../../../lib/agentFailure';
+import { stripEchoedToolLedger } from '../../../lib/chatAgentLedger';
 import { runKnowledgeAgent, runKnowledgeAgentStreaming } from '../../../lib/agentRunner';
 import { parseChatMentions, parseMentionTokensFromText, mergeChatMentions } from '../../../lib/chatMentions';
 import { clearAgentProgress, setAgentProgress } from '../../../lib/agentProgress';
@@ -199,7 +200,7 @@ function interruptedReplyText(
   id: string,
   opts: { cancelled: boolean; errorMessage?: string },
 ): string {
-  const partial = getAgentProgress(userId, id)?.partialText?.trim() ?? '';
+  const partial = stripEchoedToolLedger(getAgentProgress(userId, id)?.partialText ?? '').trim();
   const note = opts.cancelled
     ? '_(This response was stopped before it finished.)_'
     : `_(This response did not finish — the run failed: ${opts.errorMessage || 'unknown error'}.)_`;

@@ -32,6 +32,7 @@ import { getAliveAgentRunLease } from './pgAgentRunLeases';
 import { isProcessDraining } from './processDrain';
 import { serverEnv } from './serverEnv';
 import { createLogger } from './logger';
+import { stripEchoedToolLedger } from './chatAgentLedger';
 
 const log = createLogger('deploy-resume');
 
@@ -276,7 +277,7 @@ async function persistAssistantReply(
 }
 
 function interruptedReplyText(userId: string, threadId: string, errorMessage?: string): string {
-  const partial = getAgentProgress(userId, threadId)?.partialText?.trim() ?? '';
+  const partial = stripEchoedToolLedger(getAgentProgress(userId, threadId)?.partialText ?? '').trim();
   const note = `_(This response did not finish — the run failed: ${errorMessage || 'unknown error'}.)_`;
   return partial ? `${partial}\n\n${note}` : note;
 }

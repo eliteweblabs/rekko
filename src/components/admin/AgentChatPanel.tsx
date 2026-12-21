@@ -4399,12 +4399,13 @@ function ChatFollowBottom({
 }
 
 function InFlightRecoveryMessage({ text }: { text: string }) {
+  const visible = stripEchoedToolLedger(text);
   return (
     <div className="aui-msg-row aui-msg-row-assistant">
       <div className="aui-msg-wrap aui-msg-wrap-assistant">
         <div className="aui-msg aui-msg-assistant aui-msg-recovering">
-          {text.trim() ? (
-            <span className="aui-text aui-recovery-text">{text}</span>
+          {visible.trim() ? (
+            <span className="aui-text aui-recovery-text">{visible}</span>
           ) : (
             <span className="aui-text aui-text-muted">Waiting for response…</span>
           )}

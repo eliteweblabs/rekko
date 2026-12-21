@@ -38,6 +38,7 @@ import {
 } from './deployStatus';
 import { createLogger } from './logger';
 import { truncateNotificationText } from './notificationFormat';
+import { stripEchoedToolLedger } from './chatAgentLedger';
 import { getAliveAgentRunLease } from './pgAgentRunLeases';
 import { isProcessDraining } from './processDrain';
 import { isAnthropicLlmConfigured } from './anthropicEndpoint';
@@ -86,7 +87,7 @@ function isFalseyWait(raw: unknown): boolean {
 
 /** Plain text Siri can read aloud — strips markdown / button fences and caps length. */
 export function spokenSiriReply(reply: string): string {
-  let text = reply.replace(/```json\s*\{[\s\S]*?\}\s*```/g, '');
+  let text = stripEchoedToolLedger(reply).replace(/```json\s*\{[\s\S]*?\}\s*```/g, '');
   text = text.replace(/```[\s\S]*?```/g, (block) => {
     const inner = block.replace(/^```[a-zA-Z0-9_-]*\s*/, '').replace(/```$/, '');
     return inner.trim();
@@ -115,7 +116,7 @@ export function spokenSiriReply(reply: string): string {
 }
 
 function interruptedReplyText(userId: string, threadId: string, errorMessage?: string): string {
-  const partial = getAgentProgress(userId, threadId)?.partialText?.trim() ?? '';
+  const partial = stripEchoedToolLedger(getAgentProgress(userId, threadId)?.partialText ?? '').trim();
   const note = `_(This response did not finish — the run failed: ${errorMessage || 'unknown error'}.)_`;
   return partial ? `${partial}\n\n${note}` : note;
 }
