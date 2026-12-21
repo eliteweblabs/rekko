@@ -354,7 +354,8 @@ const appHandler = async (
     const isClientSitePath =
       normalizedPath.startsWith("/resolvedata") ||
       normalizedPath.startsWith("/barbers") ||
-      normalizedPath.startsWith("/trimble-x7");
+      normalizedPath.startsWith("/trimble-x7") ||
+      normalizedPath === "/index-2";
     const isMarketingLike =
       normalizedPath !== "/admin" &&
       !isBrowserIconPath &&
