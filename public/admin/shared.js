@@ -861,8 +861,16 @@ function installAdminBackgroundPollArming() {
     return;
   }
   const arm = () => void armAdminBackgroundPollsImpl();
-  if (window.Clerk?.loaded) arm();
-  else window.addEventListener('clerk-loaded', arm, { once: true });
+  if (window.Clerk?.loaded) {
+    arm();
+    return;
+  }
+  // Clerk JS often sets `loaded` without firing `clerk-loaded`. Waiting only
+  // on that event left background polls skipped for the whole session, so
+  // finished chats kept their Working spinner for hours.
+  void waitForClerkLoaded()
+    .then(arm)
+    .catch(() => arm());
 }
 
 /** True only during the boot window before the session probe finishes. */

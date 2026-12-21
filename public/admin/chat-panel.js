@@ -2716,8 +2716,11 @@ function mountChatThreadRoot(threadHost) {
         chatState.runningIds.add(id);
         applyChatRunningIndicators();
       } else {
-        // Do not drop the sidebar spinner from local stream teardown alone —
-        // reconcile with /api/chats/running so a server-side run stays visible.
+        // Drop the local Working chip immediately. A still-running server turn
+        // is restored by /api/chats/running; leaving the id in place stuck the
+        // spinner whenever that poll was skipped or failed.
+        chatState.runningIds.delete(id);
+        applyChatRunningIndicators();
         void refreshChatRunningIndicatorsQuiet();
       }
     },
