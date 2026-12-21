@@ -94,3 +94,171 @@ const terms = [
     </div>
   </section>
 
+
+  <style>
+    /* ── minute.farm hero page ── */
+    .mf-hero {
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 2rem 1.5rem;
+      gap: 0.5rem;
+    }
+    .mf-helping {
+      font-size: clamp(1rem, 2.5vw, 1.4rem);
+      font-weight: 300;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      opacity: 0.5;
+    }
+    .mf-blast-wrap {
+      min-height: clamp(4rem, 14vw, 10rem);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mf-blast {
+      font-size: clamp(3.5rem, 12vw, 9rem);
+      font-weight: 700;
+      font-style: italic;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      color: var(--color-fg, #000);
+      display: block;
+      /* instant swap — no transition */
+    }
+
+    /* ── sections ── */
+    .mf-section { padding: 4rem 1.5rem; }
+    .mf-container { max-width: 860px; margin: 0 auto; }
+
+    .mf-stat-row {
+      display: flex;
+      gap: 2rem;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 2.5rem;
+      border-top: 1px solid currentColor;
+      border-bottom: 1px solid currentColor;
+      padding: 1.5rem 0;
+      opacity: 0.85;
+    }
+    .mf-stat { text-align: center; }
+    .mf-num { display: block; font-size: 2rem; font-weight: 700; }
+    .mf-label { display: block; font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.6; }
+
+    .mf-body {
+      font-size: clamp(1rem, 2vw, 1.2rem);
+      font-weight: 300;
+      line-height: 1.75;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .mf-h2 {
+      font-size: clamp(1.4rem, 3vw, 2rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 2rem;
+      text-align: center;
+    }
+    .mf-steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1.5rem;
+    }
+    .mf-step {
+      border: 1px solid currentColor;
+      border-radius: 14px;
+      padding: 1.5rem;
+      opacity: 0.9;
+    }
+    .mf-step-num {
+      display: block;
+      font-size: 0.7rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      opacity: 0.4;
+      margin-bottom: 0.5rem;
+    }
+    .mf-step h3 { font-size: 1.1rem; font-weight: 700; margin: 0 0 0.5rem; }
+    .mf-step p  { font-size: 0.9rem; font-weight: 300; line-height: 1.6; margin: 0; opacity: 0.75; }
+
+    .mf-cta { text-align: center; }
+    .mf-cta-btn {
+      display: inline-block;
+      border: 1.5px solid currentColor;
+      border-radius: 100px;
+      padding: 0.85rem 2.5rem;
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-decoration: none;
+      color: inherit;
+      transition: background 0.15s, color 0.15s;
+    }
+    .mf-cta-btn:hover {
+      background: var(--color-fg, #000);
+      color: var(--color-bg, #fff);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .mf-blast { color: #fff; }
+    }
+    :global(html.dark) .mf-blast { color: #fff; }
+  </style>
+
+  <script define:vars={{ terms }}>
+    (function () {
+      const el = document.getElementById("mf-blast");
+      if (!el) return;
+      let idx = 0;
+      let direction = 1;
+      let lastY = null;
+      let ticking = false;
+
+      function show(i) {
+        el.textContent = terms[i];
+      }
+
+      function advance(delta) {
+        idx = (idx + delta + terms.length) % terms.length;
+        show(idx);
+      }
+
+      // Auto-cycle at 80ms so the user sees the list even without scrolling
+      let auto = setInterval(() => advance(1), 80);
+
+      // Scroll interaction overrides auto
+      window.addEventListener("wheel", (e) => {
+        clearInterval(auto);
+        auto = null;
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          advance(e.deltaY > 0 ? 1 : -1);
+          ticking = false;
+        });
+      }, { passive: true });
+
+      window.addEventListener("touchstart", (e) => {
+        lastY = e.touches[0].clientY;
+      }, { passive: true });
+
+      window.addEventListener("touchmove", (e) => {
+        if (lastY === null) return;
+        clearInterval(auto);
+        auto = null;
+        const dy = lastY - e.touches[0].clientY;
+        if (Math.abs(dy) > 8) {
+          advance(dy > 0 ? 1 : -1);
+          lastY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+    })();
+  </script>
+
+</Layout>
