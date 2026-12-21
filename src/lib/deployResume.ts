@@ -66,6 +66,8 @@ export const DEFAULT_DEPLOY_RESUME_MESSAGE =
 let _pool: pg.Pool | null | undefined = undefined;
 let _schemaReady: Promise<void> | null = null;
 let _triggering = false;
+/** Guard: once this replica has successfully fired a resume, don't fire again on repeated health pings. */
+let _resumedThisProcess = false;
 
 function databaseUrl(): string | undefined {
   return serverEnv('DATABASE_URL')?.trim() || undefined;
@@ -173,9 +175,21 @@ export async function popDeployResume(): Promise<DeployResumeRow | null> {
   }
 }
 
+/**
+ * Returns true when the resume row was registered by a different deployment
+ * than the one currently running — i.e. this is a fresh replica.
+ *
+ * When registered_deployment_id is null (e.g. the agent tool called
+ * set_deploy_resume manually, or RAILWAY_DEPLOYMENT_ID was unset at register
+ * time) we treat it as "unknown origin" and allow this replica to claim it,
+ * rather than silently skipping. This was the root cause of missed resumes.
+ */
 function isNewReplica(resume: DeployResumeRow): boolean {
   const current = railwayDeploymentId();
-  if (!current || !resume.registered_deployment_id) return false;
+  // No current deployment id — can't determine, allow it through.
+  if (!current) return true;
+  // No stored deployment id — unknown origin, treat as claimable by new replica.
+  if (!resume.registered_deployment_id) return true;
   return current !== resume.registered_deployment_id;
 }
 
@@ -190,9 +204,12 @@ export async function triggerDeployResume(): Promise<void> {
 /**
  * New-replica safety net when the success webhook hit a draining instance or
  * never arrived. Only fires when this process's RAILWAY_DEPLOYMENT_ID differs
- * from the one stored at register time.
+ * from the one stored at register time (or when registered_deployment_id is
+ * null — unknown origin). Guards against repeated liveness-probe calls firing
+ * the resume multiple times per process lifetime.
  */
 export async function maybeTriggerDeployResumeOnNewReplica(): Promise<void> {
+  if (_resumedThisProcess) return;
   await fireDeployResume({ requireNewReplica: true });
 }
 
@@ -229,6 +246,7 @@ async function fireDeployResume(opts: { requireNewReplica: boolean }): Promise<v
 
     try {
       await runResumeOnThread(ownerUserId, resume);
+      _resumedThisProcess = true;
       log.info('deploy resume posted', { threadId: resume.thread_id });
     } catch (err) {
       log.warn('deploy resume post failed', { error: err instanceof Error ? err.message : err });
