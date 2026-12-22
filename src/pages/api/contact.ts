@@ -38,6 +38,13 @@ export const POST: APIRoute = async ({ request }) => {
     return Response.json({ ok: false, error: 'Invalid form submission.' }, { status: 400 });
   }
 
+  // Honeypot check — real users never see or fill this field; bots do.
+  const honeypot = readField(form, 'website');
+  if (honeypot) {
+    // Return a convincing fake success so the bot moves on.
+    return Response.json({ ok: true, emailed: true, message: 'Thank you. We will be in touch shortly.' });
+  }
+
   const name = readField(form, 'name');
   const email = readField(form, 'email');
   const phone = readField(form, 'phone');
