@@ -14821,11 +14821,23 @@ export function buildChatPaneHeader() {
   }
 
   const running = Boolean(chatState.activeId && chatThreadIsRunning(chatState.activeId));
+  const archived = !!activeChatThread()?.archived;
+  const afterTitle = [];
+  if (archived) {
+    const chip = document.createElement('span');
+    chip.className = 'em-status em-cat-archive ch-pane-archived';
+    chip.textContent = 'Archive';
+    afterTitle.push(chip);
+  }
+  afterTitle.push(createChatPaneWorkingIndicator());
   return createPaneHeader({
-    className: running ? 'ch-pane-header ch-pane-header--running' : 'ch-pane-header',
+    className:
+      'ch-pane-header' +
+      (running ? ' ch-pane-header--running' : '') +
+      (archived ? ' ch-pane-header--archived' : ''),
     back: { label: 'Back to sessions', onClick: () => closeActiveChat() },
     titleNode: main,
-    afterTitle: [createChatPaneWorkingIndicator()],
+    afterTitle,
     // Agent model select lives in the action cluster (chat-only — other panes'
     // agent buttons triage/send-to-agent and do not open this picker).
     beforeIcons: [createChatModelSwitcher()],

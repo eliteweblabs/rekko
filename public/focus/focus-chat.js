@@ -366,7 +366,9 @@
       onComposeFocus: (focused) => {
         if (focused) disarmComposerKeyboardBridge();
       },
-      onAgentRunChange: () => {},
+      onAgentRunChange: (running) => {
+        if (!running) void refreshFocusThreads();
+      },
       onRefreshMessages: async () => {
         if (!state.activeId) return;
         try {
@@ -414,6 +416,20 @@
       },
       onLinkedJobsRefresh: () => {
         void refreshLinkedJobs();
+        void refreshFocusThreads();
+      },
+      onAgentProgress: (progress) => {
+        const tool = progress?.phase === 'tool' ? progress.tool : '';
+        if (
+          tool === 'archive_chat' ||
+          tool === 'unarchive_chat' ||
+          tool === 'rename_chat' ||
+          tool === 'delete_chat'
+        ) {
+          window.setTimeout(() => void refreshFocusThreads(), 400);
+        } else if (!progress) {
+          void refreshFocusThreads();
+        }
       },
     });
   }
@@ -490,6 +506,11 @@
     } catch {
       state.threads = [];
     }
+  }
+
+  async function refreshFocusThreads() {
+    await loadThreads();
+    syncRecentList();
   }
 
   function syncRecentList() {

@@ -2448,13 +2448,79 @@ function fillChatSidebarList(list) {
   // }
 }
 
+const CHAT_LIST_MUTATION_TOOLS = new Set([
+  'archive_chat',
+  'unarchive_chat',
+  'rename_chat',
+  'delete_chat',
+]);
+let lastChatListMutationTool = null;
+let chatsListRefreshInFlight = null;
+let chatsListRefreshQueued = false;
+
+function activeChatThreadMeta() {
+  if (!chatState.activeId) return null;
+  return chatState.threads.find((t) => t.id === chatState.activeId) || null;
+}
+
+function syncChatPaneHeaderAfterListChange() {
+  const header = getChatPanel()?.querySelector('.ch-pane-header');
+  if (!header || !chatState.activeId || typeof shell.buildChatPaneHeader !== 'function') return;
+  header.replaceWith(shell.buildChatPaneHeader());
+}
+
+function closeActiveChatAfterRemoteDelete() {
+  chatState.activeId = null;
+  chatState.messages = [];
+  chatState.title = '';
+  clearChatLastActiveId();
+  getChatPanel()?.classList.remove('ch-pane-active');
+  syncActiveChatUrl();
+  renderChatPanel();
+}
+
 async function refreshChatsListQuiet() {
-  try {
-    chatState.threads = await fetchChatThreads();
-    refreshChatSidebarList();
-  } catch {
-    /* keep current list on refresh failure */
+  if (chatsListRefreshInFlight) {
+    chatsListRefreshQueued = true;
+    return chatsListRefreshInFlight;
   }
+  chatsListRefreshInFlight = (async () => {
+    try {
+      const prevActive = activeChatThreadMeta();
+      const wasArchived = !!prevActive?.archived;
+      const hadActive = Boolean(chatState.activeId);
+      chatState.threads = await fetchChatThreads();
+      const nextActive = activeChatThreadMeta();
+      if (hadActive && prevActive && !nextActive) {
+        closeActiveChatAfterRemoteDelete();
+        return;
+      }
+      refreshChatSidebarList();
+      const nowArchived = !!nextActive?.archived;
+      if (hadActive && nextActive && wasArchived !== nowArchived) {
+        syncChatPaneHeaderAfterListChange();
+        showChatToast(nowArchived ? 'Session archived' : 'Session restored');
+      }
+    } catch {
+      /* keep current list on refresh failure */
+    }
+  })().finally(() => {
+    chatsListRefreshInFlight = null;
+    if (chatsListRefreshQueued) {
+      chatsListRefreshQueued = false;
+      void refreshChatsListQuiet();
+    }
+  });
+  return chatsListRefreshInFlight;
+}
+
+function noteChatListMutationProgress(progress) {
+  const tool = progress?.phase === 'tool' ? progress.tool : null;
+  if (lastChatListMutationTool && tool !== lastChatListMutationTool) {
+    void refreshChatsListQuiet();
+  }
+  lastChatListMutationTool =
+    tool && CHAT_LIST_MUTATION_TOOLS.has(tool) ? tool : null;
 }
 
 let chatRunningPollTimer = null;
@@ -2722,7 +2788,12 @@ function mountChatThreadRoot(threadHost) {
         chatState.runningIds.delete(id);
         applyChatRunningIndicators();
         void refreshChatRunningIndicatorsQuiet();
+        // Reload so agent archive/rename/delete shows up in the sidebar.
+        void refreshChatsListQuiet();
       }
+    },
+    onAgentProgress: (progress) => {
+      noteChatListMutationProgress(progress);
     },
     onRefreshMessages: async () => {
       if (!chatState.activeId) return;
@@ -2833,6 +2904,7 @@ function mountChatThreadRoot(threadHost) {
           header.replaceWith(next);
         }
       });
+      void refreshChatsListQuiet();
     },
   });
   endMount({ ok: true });
