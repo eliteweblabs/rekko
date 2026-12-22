@@ -36,6 +36,15 @@ const heading = Astro.props.heading ?? "Request A Case Evaluation";
     How Can We Help You?
     <textarea class="min-h-28 border border-plum/20 bg-white px-3 py-2.5 font-normal" name="message" required></textarea>
   </label>
+
+  {/* Honeypot — hidden from real users, bots fill it in */}
+  <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;" tabindex="-1">
+    <label>
+      Website
+      <input type="text" name="website" value="" autocomplete="off" tabindex="-1" />
+    </label>
+  </div>
+
   <button class="cta-gold px-6 py-3 text-[12px]" type="submit">Get Help Now</button>
   <p class="hidden text-sm font-semibold text-plum" data-form-status></p>
 </form>
