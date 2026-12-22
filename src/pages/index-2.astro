@@ -6,25 +6,25 @@ export const prerender = false;
 const terms = [
   "Design","AI","Automation","Marketing","Visibility","Branding","Engagement",
   "Events","Operations","Data","Pipelines","HTML","Web Apps",
-  "Drip Feeding","Site Management","Staffing","Outsourcing","Hardening",
+  "Drip Feeding","Staffing","Outsourcing","Hardening",
   "Security Badges","Zero Day","Geofencing","Predictive Modeling","Decks",
   "Iconography","User Interface","User Experience",
   "eCommerce","Email Campaigns","Social Media","Photography",
   "Video Production","Copywriting","SEO","Paid Ads","Analytics","Dashboards",
   "CRMs","Integrations","Workflows","Scheduling","Invoicing","Payments",
   "Subscriptions","Memberships","Portals","APIs","Webhooks","Databases",
-  "Cloud Hosting","DNS","SSL","Domain Management","Reputation Management",
-  "Review Generation","Listings","Citations","Local SEO","Maps",
+  "Cloud Hosting","DNS","SSL","Domains","Reputation","Review Generation",
+  "Listings","Citations","Local SEO","Maps",
   "Schema Markup","Structured Data","A/B Testing","Conversion Optimization",
   "Lead Capture","Forms","Chatbots","Voice Agents","SMS Campaigns",
   "Push Notifications","Retargeting","Affiliate Programs","Loyalty Programs",
   "Gift Cards","Menus","Ordering Systems","Reservations","Ticketing",
-  "Event Management","Merchandise","Fulfillment","Inventory","POS Systems",
+  "Merchandise","Fulfillment","Inventory","POS Systems",
   "Staff Scheduling","Payroll Integrations","HR Portals","Onboarding",
   "Training Materials","Documentation","Knowledge Bases","Help Desks",
   "Client Portals","Contracts","E-Signatures","NDAs","Proposals",
   "Estimates","Quotes","Accounting Integrations","Tax Prep Automations",
-  "Reporting","Forecasting","KPI Tracking","OKRs","Project Management",
+  "Reporting","Forecasting","KPI Tracking","OKRs",
   "Task Automation","Zapier Flows","Make Scenarios","n8n Pipelines",
   "Airtable Bases","Notion Systems","Slack Bots","Discord Servers",
   "App Development","PWAs","React","Next.js","Astro","Shopify","WordPress",
@@ -40,13 +40,6 @@ const terms = [
   fullBleed={true}
 >
 
-  <!--
-    Scroll-driven hero.
-    .mf-scroll-track  — tall container: 100vh (sticky frame) + 100vh (scroll distance)
-    .mf-sticky-hero   — position:sticky, stays pinned for exactly 1 viewport of scroll
-    When the user has scrolled the full 100vh of track, the sticky releases
-    and the next section slides up naturally.
-  -->
   <div class="mf-scroll-track" id="mf-track">
     <section class="mf-sticky-hero" id="mf-hero">
       <div class="mf-helping">Helping Businesses with</div>
@@ -106,10 +99,6 @@ const terms = [
   </section>
 
   <style>
-    /* ── scroll track: 2× viewport height
-       first 100vh = sticky hero pinned
-       second 100vh = the scroll distance that drives the term list
-    ── */
     .mf-scroll-track {
       height: calc(200vh - 60px);
       position: relative;
@@ -138,20 +127,28 @@ const terms = [
     }
 
     .mf-blast-wrap {
-      min-height: clamp(4rem, 14vw, 10rem);
+      min-height: clamp(3.2rem, 11vw, 10rem);
       display: flex;
       align-items: center;
       justify-content: center;
     }
 
+    /* Desktop: large and bold. Mobile: ~20% smaller via the clamp floor */
     .mf-blast {
-      font-size: clamp(3.5rem, 12vw, 9rem);
+      font-size: clamp(2.8rem, 12vw, 9rem);
       font-weight: 700;
       font-style: italic;
       line-height: 1;
       letter-spacing: -0.03em;
       color: var(--color-fg, #000);
       display: block;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 480px) {
+      .mf-blast {
+        font-size: clamp(2.2rem, 9.5vw, 4rem);
+      }
     }
 
     .mf-scroll-hint {
