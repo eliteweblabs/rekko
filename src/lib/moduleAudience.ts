@@ -19,6 +19,7 @@ const OWNER_ONLY_FEATURES = new Set<string>([
   'namecom_dns',
   'vapi',
   'dealership_wizard',
+  'industry_research',
 ]);
 
 /** Core catalog cards that are product packaging, not staff day-to-day tools. */

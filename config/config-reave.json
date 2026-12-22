@@ -39,6 +39,7 @@
     "credit_check",
     "social_inbox",
     "social_lead_scanner",
+    "industry_research",
     "google_workspace"
   ],
   "footerNav": [
@@ -59,6 +60,7 @@
     "clients",
     "social",
     "social-leads",
+    "trend-posts",
     "reviews",
     "media",
     "analytics",
@@ -81,7 +83,8 @@
   "opsInstall": true,
   "moduleStatus": {
     "social_inbox": "deployed",
-    "social_lead_scanner": "deployed"
+    "social_lead_scanner": "deployed",
+    "industry_research": "deployed"
   },
   "siteFleetIgnoreSeeds": [
     {

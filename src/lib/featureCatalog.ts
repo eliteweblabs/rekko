@@ -55,6 +55,7 @@ export const FEATURE_IDS = [
   'materials_pricing',
   'social_inbox',
   'social_lead_scanner',
+  'industry_research',
   'google_workspace',
   'hosting_core_os',
   'hosting_growth',
@@ -310,6 +311,7 @@ export const FEATURE_LABELS: Record<FeatureId, string> = {
   materials_pricing: 'Materials Pricing',
   social_inbox: 'Agentic Social Media',
   social_lead_scanner: 'Agentic Social Lead Scanner',
+  industry_research: 'Industry Trend Posts',
   google_workspace: 'Google™ Workspace',
   hosting_core_os: 'Core OS Hosting',
   hosting_growth: 'Growth Hosting',
@@ -383,6 +385,8 @@ export const FEATURE_BLURBS: Record<FeatureId, string> = {
     'One feed for Facebook, Instagram, LinkedIn, YouTube, TikTok, & the networks you choose — plus Google & Yelp reviews. The agent can draft replies; you post on the network.',
   social_lead_scanner:
     'Watch keywords on Facebook, Instagram, X, LinkedIn, Reddit, Bluesky, & Threads — cron scans land matched posts in a lead inbox with agent-drafted replies.',
+  industry_research:
+    'Research each client’s industry keywords on a daily, weekly, or monthly cadence and queue a draft post for review before it lands on the client site.',
   google_workspace:
     'Gmail MX, SPF, DKIM, DMARC, & Workspace domain admin — point a client domain at Google mail without asking them to paste records.',
   hosting_core_os:
@@ -406,6 +410,7 @@ export const FEATURE_VISIBILITY: Partial<Record<FeatureId, FeatureVisibility>> =
   kinsta: 'private',
   code_dev: 'private',
   namecom_dns: 'private',
+  industry_research: 'private',
   /** Bundled into Sites (`analytic_audit`) — not sold alone. */
   uptime_monitoring: 'private',
   google_workspace: 'service',

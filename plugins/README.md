@@ -48,6 +48,7 @@ Per-install deployment **status** (`deployed`, `development`, `request`, `reject
 | `seo-directory/` | `seo_directory` | `seo-directory.md` | yes — BrightLocal Citation Builder (agency account) |
 | `google-ads/` | `google_ads` | `google-ads.md` | yes — Search campaign management (OAuth + GAQL) |
 | `social-inbox/` | `social_inbox` | `social-inbox.md` | — **paid add-on**; buy from admin → Modules |
+| `industry-research/` | `industry_research` | `industry-research.md` | yes — **reave.app install only**; client keyword research → draft posts |
 | `google-reviews/` | `google_reviews` | `google-reviews.md` | — public Google reviews; Place ID in Settings, placement in site JSON |
 | `vapi/` | `vapi` | — (see `plugins/vapi/README.md`) | yes — **upsell; off by default** |
 | `deploy-wizard/` | `deploy_wizard` | `deploy-wizard.md` | — **reave.app install only** (`config-reave.json`) |

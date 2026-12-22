@@ -1850,6 +1850,22 @@ export const DEPLOY_WIZARD_VARIABLES: readonly DeployWizardVariable[] = [
     required: false,
   }),
   v({
+    name: 'INDUSTRY_RESEARCH_POLL_SECRET',
+    service: DEPLOY_APP_SERVICE,
+    kind: 'generated',
+    description: 'Cron auth for /api/industry-research/poll.',
+    features: ['industry_research'],
+  }),
+  v({
+    name: 'INDUSTRY_RESEARCH_POLL_MINUTES',
+    service: DEPLOY_APP_SERVICE,
+    kind: 'literal',
+    value: '60',
+    description: 'Minutes between industry research due-checks (default 60).',
+    features: ['industry_research'],
+    required: false,
+  }),
+  v({
     name: 'INSTAGRAM_APP_ID',
     service: DEPLOY_APP_SERVICE,
     kind: 'secret',

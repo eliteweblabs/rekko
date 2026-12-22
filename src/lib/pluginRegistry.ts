@@ -39,6 +39,7 @@ import { materialsPlugin } from '../../plugins/materials/manifest';
 import { onlineReviewsPlugin } from '../../plugins/online-reviews/manifest';
 import { socialInboxPlugin } from '../../plugins/social-inbox/manifest';
 import { socialLeadScannerPlugin } from '../../plugins/social-lead-scanner/manifest';
+import { industryResearchPlugin } from '../../plugins/industry-research/manifest';
 import { waybackMachinePlugin } from '../../plugins/wayback-machine/manifest';
 import { contentManagementPlugin } from '../../plugins/content-management/manifest';
 import { stockPhotosPlugin } from '../../plugins/stock-photos/manifest';
@@ -84,6 +85,7 @@ export const REAVE_PLUGINS: ReavePlugin[] = [
   onlineReviewsPlugin,
   socialInboxPlugin,
   socialLeadScannerPlugin,
+  industryResearchPlugin,
   waybackMachinePlugin,
   contentManagementPlugin,
   stockPhotosPlugin,
@@ -305,6 +307,8 @@ export function pluginKnowledgeSlugs(pluginId: string): string[] {
       return ['online-reviews'];
     case 'social-inbox':
       return ['social-inbox'];
+    case 'industry-research':
+      return ['industry-research'];
     case 'wayback-machine':
       return ['wayback-machine'];
     case 'content-management':

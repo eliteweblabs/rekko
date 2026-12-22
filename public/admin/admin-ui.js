@@ -2277,6 +2277,7 @@ const SPLIT_VIEW_TYPES = new Set([
   'todo',
   'punchlist',
   'social',
+  'trend-posts',
   'sales-sheet',
   'analytics',
 ]);
@@ -2292,6 +2293,7 @@ const SIDEBAR_PANEL_IDS = [
   'todo-editor',
   'punchlist-editor',
   'social-panel',
+  'trend-posts-panel',
   'sales-sheet-editor',
   'analytics-panel',
 ];

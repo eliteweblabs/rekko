@@ -315,6 +315,7 @@ import {
   loadOnlineReviewsTab,
 } from './online-reviews-panel.js?v=20260813a';
 import { loadSocialLeadScannerTab } from './social-lead-scanner-panel.js?v=20260903a';
+import { loadIndustryResearchTab } from './industry-research-panel.js?v=20261222a';
 import {
   initMediaPanel,
   loadMediaTab,
@@ -434,6 +435,7 @@ const MAP_ICON_KEYS = {
   vapi: 'mic',
   'lead-scanner': 'radar',
   'social-leads': 'search',
+  'trend-posts': 'file-text',
   dscr: 'calculator',
   deploy: 'sparkles',
   'sales-sheet': 'receipt',
@@ -515,6 +517,7 @@ function footerNavKeyAllowed(mapKey) {
     if (mapKey === 'work') return hasInstallFeature('time_tracking');
     if (mapKey === 'social') return hasInstallFeature('social_inbox');
     if (mapKey === 'social-leads') return hasInstallFeature('social_lead_scanner');
+    if (mapKey === 'trend-posts') return hasInstallFeature('industry_research');
     if (mapKey === 'reviews') return hasInstallFeature('online_reviews');
     return true;
   }
@@ -1113,6 +1116,8 @@ function activateMapPanelInner(opts = {}) {
     loadOnlineReviewsTab();
   } else if (MAP.type === 'social-leads') {
     loadSocialLeadScannerTab();
+  } else if (MAP.type === 'trend-posts') {
+    loadIndustryResearchTab();
   } else if (MAP.type === 'media') {
     loadMediaTab();
   } else if (MAP.type === 'analytics') {
@@ -1184,6 +1189,8 @@ function isPanelTab() {
     MAP.type === 'schedule' ||
     MAP.type === 'clients' ||
     MAP.type === 'social' ||
+    MAP.type === 'social-leads' ||
+    MAP.type === 'trend-posts' ||
     MAP.type === 'reviews' ||
     MAP.type === 'media' ||
     MAP.type === 'analytics' ||
@@ -1220,6 +1227,7 @@ function syncCanvasVisibility() {
   setPanelDisplay('social-panel', MAP.type === 'social' ? 'flex' : 'none');
   setPanelDisplay('online-reviews-panel', MAP.type === 'reviews' ? 'flex' : 'none');
   setPanelDisplay('social-leads-panel', MAP.type === 'social-leads' ? 'flex' : 'none');
+  setPanelDisplay('trend-posts-panel', MAP.type === 'trend-posts' ? 'flex' : 'none');
   setPanelDisplay('media-panel', MAP.type === 'media' ? 'flex' : 'none');
   setPanelDisplay('analytics-panel', MAP.type === 'analytics' ? 'flex' : 'none');
   setPanelDisplay('fleet-panel', MAP.type === 'fleet' ? 'flex' : 'none');

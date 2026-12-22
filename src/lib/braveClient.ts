@@ -8,6 +8,13 @@ export type BraveSearchResult = {
   description: string;
 };
 
+export type BraveSearchFreshness = 'pd' | 'pw' | 'pm';
+
+export type BraveSearchOptions = {
+  /** Brave recency window: past day, week, or month. */
+  freshness?: BraveSearchFreshness;
+};
+
 export type BraveSearchResponse =
   | { ok: true; query: string; results: BraveSearchResult[] }
   | { ok: false; error: string; status?: number; rateLimited?: boolean };
@@ -17,7 +24,11 @@ export function isBraveConfigured(): boolean {
 }
 
 /** Top web results from Brave Search API. */
-export async function braveSearch(query: string, limit = 5): Promise<BraveSearchResponse> {
+export async function braveSearch(
+  query: string,
+  limit = 5,
+  opts?: BraveSearchOptions,
+): Promise<BraveSearchResponse> {
   const key = serverEnv('BRAVE_API_KEY')?.trim();
   if (!key) {
     return { ok: false, error: 'BRAVE_API_KEY is not set on this service' };
@@ -30,6 +41,9 @@ export async function braveSearch(query: string, limit = 5): Promise<BraveSearch
   const url = new URL(BRAVE_WEB_SEARCH);
   url.searchParams.set('q', q);
   url.searchParams.set('count', String(count));
+  if (opts?.freshness === 'pd' || opts?.freshness === 'pw' || opts?.freshness === 'pm') {
+    url.searchParams.set('freshness', opts.freshness);
+  }
 
   try {
     const res = await fetch(url.toString(), {

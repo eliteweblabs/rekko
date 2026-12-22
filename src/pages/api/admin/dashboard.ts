@@ -34,6 +34,7 @@ import { ensureCalcomIdentityScheduler } from '../../../lib/calcomIdentitySync';
 import { ensureCalendarReminderScheduler } from '../../../lib/calendarReminderScheduler';
 import { ensureOnlineReviewsScheduler } from '../../../lib/onlineReviewsScheduler';
 import { ensureSocialLeadScannerScheduler } from '../../../lib/socialLeadScannerScheduler';
+import { ensureIndustryResearchScheduler } from '../../../lib/industryResearchScheduler';
 import { enrichUptimeMonitorView } from '../../../lib/uptimerobotClient';
 import { hasFeature } from '../../../lib/features';
 import { craterBillingDashboardStats, isCraterConfigured, type BillingDashboardStats } from '../../../lib/craterClient';
@@ -91,6 +92,7 @@ function kickDashboardSideEffects(): void {
   ensureCalcomIdentityScheduler();
   ensureOnlineReviewsScheduler();
   ensureSocialLeadScannerScheduler();
+  ensureIndustryResearchScheduler();
   void ensureSeededInboxClearedOnLiveEmail().catch(() => undefined);
   void syncRecentUptimeIncidentsToPushAlerts().catch(() => undefined);
 }

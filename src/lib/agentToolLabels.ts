@@ -157,6 +157,11 @@ const TOOL_LABELS: Record<string, string> = {
   indexnow_submit_urls: 'Submitting IndexNow URLs',
   bing_webmaster_status: 'Checking Bing Webmaster',
   calculate_dscr: 'Calculating DSCR',
+  list_trend_watchlists: 'Listing trend watchlists',
+  run_industry_research: 'Researching industry trends',
+  list_trend_drafts: 'Listing trend drafts',
+  update_trend_draft: 'Updating trend draft',
+  save_trend_draft: 'Saving trend draft to site repo',
   gmail_dkim: 'Managing Gmail DKIM',
   google_workspace_domains: 'Listing Workspace domains',
 };
