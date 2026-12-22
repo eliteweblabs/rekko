@@ -96,6 +96,8 @@ function readFileVapiTemplates(): BuildVapiTemplates | null {
       assistantId: typeof raw.vapiAssistantId === 'string' ? raw.vapiAssistantId.trim() : undefined,
       firstMessage: typeof raw.vapiFirstMessage === 'string' ? raw.vapiFirstMessage : undefined,
       systemPrompt: typeof raw.vapiSystemPrompt === 'string' ? raw.vapiSystemPrompt : undefined,
+      webChat: raw.vapiWebChat === true || raw.vapiWebChat === 'true' || raw.vapiWebChat === '1',
+      sendTranscript: raw.vapiChatSendTranscript !== false && raw.vapiChatSendTranscript !== 'false' && raw.vapiChatSendTranscript !== '0',
     };
   } catch {
     return null;
