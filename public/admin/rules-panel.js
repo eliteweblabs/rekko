@@ -97,6 +97,11 @@ import {
 } from './rule-chip-editor.js?v=20260829a';
 import { NOTICE_ACTION_ICONS } from './admin-notice.js?v=20260828a';
 import { queueUndoableDelete } from './shake-undo.js?v=20261202a';
+import {
+  compareRulesForEmailSearch,
+  emailRuleSearchHint,
+  parseEmailRuleSearch,
+} from './rule-search.js?v=20261222a';
 
 /** Injected by os-map-loader via initRulesPanel(). */
 let shell = {};
@@ -582,10 +587,19 @@ function ruleMatchesProcessFilter(rule) {
   return ruleState.processOn?.[process] !== false;
 }
 
-function ruleMatchesSidebarSearch(rule) {
+function ruleMatchesSidebarSearch(rule, parsed = parseEmailRuleSearch(ruleState.search)) {
+  if (parsed.pending) return true;
+  if (parsed.unused && ruleHitCount(rule) > 0) return false;
+  if (parsed.used && ruleHitCount(rule) === 0) return false;
+  if (parsed.enabled === false && rule.enabled !== false) return false;
+  if (parsed.enabled === true && rule.enabled === false) return false;
+  if (parsed.expired && !isRuleExpired(rule)) return false;
+  if (parsed.process && ruleProcessValue(rule) !== parsed.process) return false;
+  if (parsed.scope && ruleScope(rule) !== parsed.scope) return false;
+  if (!parsed.text) return true;
   const kind = ruleKind(rule);
   return matchesListSearch(
-    ruleState.search,
+    parsed.text,
     rule.title,
     rule.status,
     kind.label,
@@ -602,13 +616,14 @@ function ruleMatchesSidebarSearch(rule) {
 }
 
 function filteredRules() {
+  const parsed = parseEmailRuleSearch(ruleState.search);
   return [...ruleState.rules]
-    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
     .filter((rule) =>
       ruleMatchesScopeFilter(rule) &&
       ruleMatchesProcessFilter(rule) &&
-      ruleMatchesSidebarSearch(rule),
-    );
+      ruleMatchesSidebarSearch(rule, parsed),
+    )
+    .sort((a, b) => compareRulesForEmailSearch(a, b, parsed.pending ? 'priority' : parsed.sort));
 }
 
 const RULE_SCOPE_CHIPS = [
@@ -699,6 +714,24 @@ function renderFilterChipRow({ chips, stateKey, counts, ariaLabel }) {
   return nav;
 }
 
+function renderRuleSearchHint() {
+  const hint = document.createElement('p');
+  hint.className = 're-rule-search-hint';
+  hint.dataset.ruleSearchHint = '1';
+  const parsed = parseEmailRuleSearch(ruleState.search);
+  hint.textContent = emailRuleSearchHint(parsed);
+  hint.classList.toggle('is-active', parsed.active || parsed.pending);
+  return hint;
+}
+
+function syncRuleSearchHint(root = getRuleEditor()) {
+  const hint = root?.querySelector('[data-rule-search-hint]');
+  if (!(hint instanceof HTMLElement)) return;
+  const parsed = parseEmailRuleSearch(ruleState.search);
+  hint.textContent = emailRuleSearchHint(parsed);
+  hint.classList.toggle('is-active', parsed.active || parsed.pending);
+}
+
 function renderRuleFilters() {
   const wrap = document.createElement('div');
   wrap.className = 're-rule-filters';
@@ -715,6 +748,7 @@ function renderRuleFilters() {
       counts: ruleProcessCounts(),
       ariaLabel: 'Rule type',
     }),
+    renderRuleSearchHint(),
   );
   return wrap;
 }
@@ -769,6 +803,7 @@ function refreshRulesSidebarList() {
     searchInput.placeholder = `Search ${n} ${n === 1 ? 'Rule' : 'Rules'}`;
   }
   syncRuleFilterChips(root);
+  syncRuleSearchHint(root);
   fillRulesSidebarList(list);
   syncRulesSidebarActiveState();
 }
@@ -1014,6 +1049,7 @@ function renderRulesEditor() {
     search: {
       value: ruleState.search,
       placeholder: `Search ${countForTab} ${countForTab === 1 ? 'Rule' : 'Rules'}`,
+      ariaLabel: `Search ${countForTab} ${countForTab === 1 ? 'rule' : 'rules'}, or ask to sort by hits`,
       onInput: (value) => {
         ruleState.search = value;
         refreshRulesSidebarList();
