@@ -58,7 +58,18 @@ const cmspeakUrl = (serverEnv("PUBLIC_CMSPEAK_URL") || "").replace(/\/$/, "");
     />
     {
       cmspeakUrl ? (
-        <script src={`${cmspeakUrl}/cmspeak.js`} data-cmspeak-url={cmspeakUrl} data-cmspeak-site="levines-law" />
+        <script is:inline define:vars={{ cmspeakUrl, cmspeakSite: "levines-law" }}>
+          (() => {
+            const key = `cmspeak:${cmspeakSite}`;
+            const params = new URLSearchParams(location.search);
+            if (!params.get("cmspeak") && !sessionStorage.getItem(key)) return;
+            const script = document.createElement("script");
+            script.src = `${cmspeakUrl}/cmspeak.js`;
+            script.dataset.cmspeakUrl = cmspeakUrl;
+            script.dataset.cmspeakSite = cmspeakSite;
+            document.body.appendChild(script);
+          })();
+        </script>
       ) : null
     }
   </body>

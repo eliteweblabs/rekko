@@ -35,7 +35,7 @@ Open **`reave.code-workspace`** in Cursor so both roots are in one window (Reave
 
 1. Register the site in `cmspeak/content/registry.json` (slug, production origin, localhost origin).
 2. Seed `cmspeak/content/sites/{slug}.json`.
-3. On the website: `GET {CMSPEAK_URL}/api/sites/{slug}/content` and `<script src="{CMSPEAK_URL}/cmspeak.js" data-cmspeak-site="{slug}">`.
+3. On the website: `GET {CMSPEAK_URL}/api/sites/{slug}/content`. Load `cmspeak.js` only when a CMSpeak editor token is present (`?cmspeak=` or `sessionStorage`); visitors should not fetch the overlay.
 4. Railway: deploy CMSpeak as its own service; set `PUBLIC_CMSPEAK_URL`, volume on `CMS_DATA_DIR`, Clerk + `CMS_TOKEN_SECRET`.
 
 See the CMSpeak repo **README** for env vars and markup (`data-edit-path`, lists).
