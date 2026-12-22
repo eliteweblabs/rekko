@@ -23,6 +23,12 @@ const FILLER = new Set([
   'these',
   'those',
   'with',
+  'which',
+  'what',
+  'who',
+  'how',
+  'any',
+  'about',
 ]);
 
 const COMMAND_PREFIXES = [
@@ -35,6 +41,8 @@ const COMMAND_PREFIXES = [
   'sort by last hit',
   'sort by recently matched',
   'sort by created',
+  'sort by created date',
+  'sort by creation date',
   'sort by newest',
   'sort by oldest',
   'sort by name',
@@ -199,17 +207,17 @@ export function parseEmailRuleSearch(raw) {
   ) {
     parsed.sort = 'hits-desc';
   } else if (
-    consume(state, /\s(?:sort|order|rank)(?:ed)?\s+by\s+(?:last\s+matched|last\s+hit|recently\s+matched|recently\s+used)\s/) ||
-    consume(state, /\s(?:recently\s+matched|last\s+matched|last\s+hit|recently\s+used)\s/)
+    consume(state, /\s(?:sort|order|rank)(?:ed)?\s+by\s+(?:last\s+matched(?:\s+date)?|last\s+hit|recently\s+matched|recently\s+used)\s/) ||
+    consume(state, /\s(?:recently\s+matched|last\s+matched(?:\s+date)?|last\s+hit|recently\s+used)\s/)
   ) {
     parsed.sort = 'last-matched';
   } else if (
-    consume(state, /\s(?:sort|order|rank)(?:ed)?\s+by\s+(?:newest|created|recently\s+created)\s/) ||
-    consume(state, /\s(?:newest(?:\s+first)?|recently\s+created)\s/)
+    consume(state, /\s(?:sort|order|rank)(?:ed)?\s+by\s+(?:newest|created(?:\s+date)?|creation(?:\s+date)?|date\s+created|recently\s+created)\s/) ||
+    consume(state, /\s(?:newest(?:\s+first)?|recently\s+created|created\s+date|creation\s+date)\s/)
   ) {
     parsed.sort = 'created-desc';
   } else if (
-    consume(state, /\s(?:sort|order|rank)(?:ed)?\s+by\s+oldest\s/) ||
+    consume(state, /\s(?:sort|order|rank)(?:ed)?\s+by\s+oldest(?:\s+created)?(?:\s+date)?\s/) ||
     consume(state, /\soldest(?:\s+first)?\s/)
   ) {
     parsed.sort = 'created-asc';
@@ -334,8 +342,25 @@ export function compareRulesForEmailSearch(a, b, sort = 'priority') {
 }
 
 export function emailRuleSearchHint(parsed) {
-  if (!parsed) return 'Try “sort by hits”';
-  if (parsed.pending) return parsed.summary || 'Keep typing — try “sort by hits”';
+  if (!parsed) return 'Ask anything — try “which rules never matched?”';
+  if (parsed.pending) return parsed.summary || 'Keep typing…';
   if (parsed.active && parsed.summary) return parsed.summary;
-  return 'Try “sort by hits”';
+  return 'Ask anything — try “which rules never matched?”';
+}
+
+/** True when the query looks like a question the local parser did not fully settle. */
+export function needsEmailRuleInterpretation(raw, parsed = parseEmailRuleSearch(raw)) {
+  const query = normalizeQuery(raw);
+  if (!query || query.length < 3) return false;
+  if (parsed?.pending) return false;
+  if (parsed?.active && !parsed.text) return false;
+  if (parsed?.active && parsed.text) return true;
+  if (/[?]/.test(query)) return true;
+  if (/^(who|what|which|when|where|why|how|show|list|find|give|tell|can|do|does|is|are)\b/.test(query)) {
+    return true;
+  }
+  if (/\b(sort|order|rank|hits?|unused|created|newest|oldest|expired|disabled|matched)\b/.test(query)) {
+    return true;
+  }
+  return query.split(' ').length >= 4;
 }

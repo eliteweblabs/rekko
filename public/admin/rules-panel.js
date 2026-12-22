@@ -100,8 +100,9 @@ import { queueUndoableDelete } from './shake-undo.js?v=20261202a';
 import {
   compareRulesForEmailSearch,
   emailRuleSearchHint,
+  needsEmailRuleInterpretation,
   parseEmailRuleSearch,
-} from './rule-search.js?v=20261222a';
+} from './rule-search.js?v=20261222b';
 
 /** Injected by os-map-loader via initRulesPanel(). */
 let shell = {};
@@ -116,6 +117,9 @@ let ruleState = {
   notifyOnUnmatched: false,
   storage: 'files',
   search: '',
+  /** Server-interpreted answer for the current search, when the question needed it. */
+  interpreted: null,
+  interpreting: false,
   /** Inclusive on/off chips — default all on. */
   scopeOn: { personal: true, universal: true },
   processOn: { delete: true, archive: true, receipt: true, classify: true },
@@ -615,7 +619,71 @@ function ruleMatchesSidebarSearch(rule, parsed = parseEmailRuleSearch(ruleState.
   );
 }
 
+let ruleSearchInterpretTimer = null;
+let ruleSearchInterpretGen = 0;
+/** @type {AbortController | null} */
+let ruleSearchInterpretAbort = null;
+
+function interpretedRuleIds() {
+  const query = ruleState.search.trim();
+  if (!query || ruleState.interpreted?.query !== query) return null;
+  return Array.isArray(ruleState.interpreted.ids) ? ruleState.interpreted.ids : null;
+}
+
+function scheduleRuleSearchInterpret() {
+  if (ruleSearchInterpretTimer) clearTimeout(ruleSearchInterpretTimer);
+  ruleSearchInterpretAbort?.abort();
+  ruleSearchInterpretAbort = null;
+  const query = ruleState.search.trim();
+  const parsed = parseEmailRuleSearch(query);
+  if (!needsEmailRuleInterpretation(query, parsed)) {
+    ruleState.interpreting = false;
+    ruleState.interpreted = null;
+    return;
+  }
+  ruleState.interpreting = true;
+  syncRuleSearchHint();
+  ruleSearchInterpretTimer = setTimeout(() => {
+    void runRuleSearchInterpret(query);
+  }, 380);
+}
+
+async function runRuleSearchInterpret(query) {
+  const gen = ++ruleSearchInterpretGen;
+  const abort = new AbortController();
+  ruleSearchInterpretAbort = abort;
+  try {
+    const data = await fetchRulesApi('/api/email/rules/search', {
+      method: 'POST',
+      body: JSON.stringify({ query }),
+      signal: abort.signal,
+    });
+    if (gen !== ruleSearchInterpretGen || ruleState.search.trim() !== query) return;
+    ruleState.interpreted = {
+      query,
+      ids: Array.isArray(data.ids) ? data.ids.map(String) : [],
+      summary: String(data.summary || '').trim() || 'Interpreted',
+    };
+  } catch (err) {
+    if (abort.signal.aborted || gen !== ruleSearchInterpretGen) return;
+    console.warn('[rules] search interpret failed', err);
+    ruleState.interpreted = null;
+  } finally {
+    if (gen === ruleSearchInterpretGen) {
+      ruleState.interpreting = false;
+      refreshRulesSidebarList();
+    }
+  }
+}
+
 function filteredRules() {
+  const interpretedIds = interpretedRuleIds();
+  if (interpretedIds) {
+    const byId = new Map(ruleState.rules.map((rule) => [String(rule.id), rule]));
+    return interpretedIds
+      .map((id) => byId.get(String(id)))
+      .filter((rule) => rule && ruleMatchesScopeFilter(rule) && ruleMatchesProcessFilter(rule));
+  }
   const parsed = parseEmailRuleSearch(ruleState.search);
   return [...ruleState.rules]
     .filter((rule) =>
@@ -714,13 +782,24 @@ function renderFilterChipRow({ chips, stateKey, counts, ariaLabel }) {
   return nav;
 }
 
+function currentRuleSearchHint() {
+  if (ruleState.interpreting) return 'Interpreting…';
+  if (ruleState.interpreted?.query === ruleState.search.trim() && ruleState.interpreted.summary) {
+    return ruleState.interpreted.summary;
+  }
+  return emailRuleSearchHint(parseEmailRuleSearch(ruleState.search));
+}
+
 function renderRuleSearchHint() {
   const hint = document.createElement('p');
   hint.className = 're-rule-search-hint';
   hint.dataset.ruleSearchHint = '1';
   const parsed = parseEmailRuleSearch(ruleState.search);
-  hint.textContent = emailRuleSearchHint(parsed);
-  hint.classList.toggle('is-active', parsed.active || parsed.pending);
+  hint.textContent = currentRuleSearchHint();
+  hint.classList.toggle(
+    'is-active',
+    ruleState.interpreting || Boolean(ruleState.interpreted) || parsed.active || parsed.pending,
+  );
   return hint;
 }
 
@@ -728,8 +807,11 @@ function syncRuleSearchHint(root = getRuleEditor()) {
   const hint = root?.querySelector('[data-rule-search-hint]');
   if (!(hint instanceof HTMLElement)) return;
   const parsed = parseEmailRuleSearch(ruleState.search);
-  hint.textContent = emailRuleSearchHint(parsed);
-  hint.classList.toggle('is-active', parsed.active || parsed.pending);
+  hint.textContent = currentRuleSearchHint();
+  hint.classList.toggle(
+    'is-active',
+    ruleState.interpreting || Boolean(ruleState.interpreted) || parsed.active || parsed.pending,
+  );
 }
 
 function renderRuleFilters() {
@@ -1049,10 +1131,12 @@ function renderRulesEditor() {
     search: {
       value: ruleState.search,
       placeholder: `Search ${countForTab} ${countForTab === 1 ? 'Rule' : 'Rules'}`,
-      ariaLabel: `Search ${countForTab} ${countForTab === 1 ? 'rule' : 'rules'}, or ask to sort by hits`,
+      ariaLabel: `Search ${countForTab} ${countForTab === 1 ? 'rule' : 'rules'}, or ask a question`,
       onInput: (value) => {
         ruleState.search = value;
+        ruleState.interpreted = null;
         refreshRulesSidebarList();
+        scheduleRuleSearchInterpret();
       },
     },
     below: renderRuleFilters(),
