@@ -272,16 +272,25 @@ async function copyChatText(text, btn) {
   }
 }
 
+function shareSafeTitle(value) {
+  return String(value || '')
+    .replace(/[<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 async function shareChatText(text, role, btn) {
   const brandName = window.__companyBrand?.name || 'Assistant';
   const label = role === 'user' ? 'You' : 'Assistant';
-  const payload = { text, title: `${label} — ${brandName} session` };
+  const payload = {
+    text: String(text || ''),
+    title: shareSafeTitle(`${label} — ${brandName} session`) || 'Chat session',
+  };
   if (navigator.share) {
-    try {
-      const shared = await safeNativeShare(payload);
-      if (shared) return true;
-    } catch {
-      /* fall through to copy */
+    const result = await safeNativeShare(payload);
+    chatDiag.event('share', result, { chars: payload.text.length });
+    if (result === 'shared' || result === 'cancelled' || result === 'busy') {
+      return result === 'shared';
     }
   }
   const ok = await copyChatText(text, btn);
@@ -313,15 +322,16 @@ function isBenignShareError(e) {
 }
 
 async function safeNativeShare(payload) {
-  if (!navigator.share) return false;
-  if (nativeShareInFlight) return false;
+  if (!navigator.share) return 'unavailable';
+  if (nativeShareInFlight) return 'busy';
   try {
     nativeShareInFlight = navigator.share(payload);
     await nativeShareInFlight;
-    return true;
+    return 'shared';
   } catch (e) {
-    if (isBenignShareError(e)) return false;
-    throw e;
+    if (isBenignShareError(e)) return 'cancelled';
+    chatDiag.event('share-failed', e?.name || 'error', { message: String(e?.message || '') });
+    return 'failed';
   } finally {
     nativeShareInFlight = null;
   }
@@ -330,11 +340,13 @@ async function safeNativeShare(payload) {
 async function sharePortalLink(url, title, btn) {
   if (!url) return false;
   if (navigator.share) {
-    try {
-      const shared = await safeNativeShare({ url, title: title || undefined });
-      if (shared) return true;
-    } catch {
-      /* fall through to copy */
+    const result = await safeNativeShare({
+      url,
+      title: shareSafeTitle(title) || undefined,
+    });
+    chatDiag.event('share-link', result);
+    if (result === 'shared' || result === 'cancelled' || result === 'busy') {
+      return result === 'shared';
     }
   }
   const ok = await copyChatText(url, btn);
@@ -815,11 +827,8 @@ function buildReaveShareActions(state, opts = {}) {
         const sharePayload = { title: opts.shareTitle || `Share with ${name}` };
         if (url) sharePayload.url = url;
         if (opts.shareText) sharePayload.text = opts.shareText;
-        try {
-          await safeNativeShare(sharePayload);
-        } catch (e) {
-          setReaveShareStatus(e?.message || 'Share failed', 'err');
-        }
+        const result = await safeNativeShare(sharePayload);
+        if (result === 'failed') setReaveShareStatus('Share failed', 'err');
       },
     });
     actionsEl.appendChild(moreBtn);

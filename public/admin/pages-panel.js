@@ -3,7 +3,7 @@
  */
 import { escHtml, adminFetch, mountPanelSkeleton } from './shared.js?v=20260810a';
 import { createBrandBtn } from './admin-ui.js?v=20260903a';
-import { showChatToast } from './chat-panel.js?v=20260824a';
+import { showChatToast } from './chat-panel.js?v=20261222a';
 /** Loaded on first Media / crop action so Pages tab open stays light. */
 let mediaToolsPromise;
 function loadPageSeoMediaTools() {
