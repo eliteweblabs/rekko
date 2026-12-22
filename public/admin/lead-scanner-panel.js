@@ -5,7 +5,7 @@ import { escHtml, adminFetch, mountPanelSkeleton } from './shared.js?v=20260810a
 import { postLower, postTitle } from './post-alias.js?v=20260805a';
 import { createClientMap } from './client-map.js?v=20260804b';
 import { getLeadScannerRunSession } from './lead-scanner-run.js?v=20260802f';
-import { showChatToast } from './chat-panel.js?v=20261222a';
+import { showChatToast } from './chat-panel.js?v=20261222b';
 
 let mapController = null;
 

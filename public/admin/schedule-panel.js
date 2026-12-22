@@ -50,7 +50,7 @@ import {
 import { navigateToWork, workClientSubline } from './work-panel.js?v=20260830a';
 import { navigateToClient, geocodeClientAddressPreview } from './clients-panel.js?v=20260830a';
 import { createClientMap } from './client-map.js?v=20260821c';
-import { openReaveShareSheet } from './chat-panel.js?v=20261222a';
+import { openReaveShareSheet } from './chat-panel.js?v=20261222b';
 import { attachAutosuggestKeyboardNav } from './autosuggest.js';
 
 /** Injected by os-map-loader via initSchedulePanel(). */

@@ -276,7 +276,7 @@ import {
   DEFAULT_SESSION_TITLE,
   CH_SPINNER_SVG,
   chatThreadIsRunning,
-} from './chat-panel.js?v=20261222a';
+} from './chat-panel.js?v=20261222b';
 import {
   initCreateDrawer,
   beginCreateDrawer,

@@ -40,7 +40,7 @@ import { escHtml, adminFetch, readAdminJson, readApiJson, linkifyPlainText, pars
 import { postTitle, postLower } from './post-alias.js?v=20260805a';
 import { navigateToWork, navigateToNewWorkFromTodo } from './work-panel.js?v=20260830a';
 import { confirmDiscardChanges } from './clients-panel.js?v=20260830a';
-import { chatState, openReaveShareSheet, refreshChatSidebarList } from './chat-panel.js?v=20261222a';
+import { chatState, openReaveShareSheet, refreshChatSidebarList } from './chat-panel.js?v=20261222b';
 import { knowledgeState, refreshKnowledgeSidebarList } from './knowledge-panel.js?v=20260824a';
 import { mountListFilterTabs } from './filter-tabs.js?v=20260813a';
 import { queueUndoableDelete } from './shake-undo.js?v=20261202a';

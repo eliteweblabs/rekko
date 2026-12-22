@@ -260,9 +260,26 @@ function showChatToast(message, nearElOrOpts) {
   _chToastTimer = setTimeout(() => toast.classList.remove('ch-toast-visible'), duration);
 }
 
+/**
+ * Apple Messages treats a leading "Word:" as a URL scheme and percent-encodes
+ * the rest, so a transcript that starts with "You:" lands in SMS as "You:%0A…".
+ * Real URLs stay intact; anything else that only looks like a scheme gets a
+ * plain heading so the body stays readable.
+ */
+function appleMessagesSafeText(text, heading) {
+  const value = String(text || '');
+  if (!value) return value;
+  const trimmed = value.trim();
+  if (/^[A-Za-z][A-Za-z0-9+.-]*:[^\s]*$/.test(trimmed)) return value;
+  if (!/^[A-Za-z][A-Za-z0-9+.-]*:/.test(value.trimStart())) return value;
+  const head = shareSafeTitle(heading) || 'Shared text';
+  const safeHead = /^[A-Za-z][A-Za-z0-9+.-]*:/.test(head) ? 'Shared text' : head;
+  return `${safeHead}\n\n${value}`;
+}
+
 async function copyChatText(text, btn) {
   try {
-    await navigator.clipboard.writeText(text);
+    await navigator.clipboard.writeText(appleMessagesSafeText(text, 'Copied text'));
     if (btn) showCopyButtonFeedback(btn);
     else showChatToast('Copied');
     return true;
@@ -282,9 +299,10 @@ function shareSafeTitle(value) {
 async function shareChatText(text, role, btn) {
   const brandName = window.__companyBrand?.name || 'Assistant';
   const label = role === 'user' ? 'You' : 'Assistant';
+  const title = shareSafeTitle(`${label} — ${brandName} session`) || 'Chat session';
   const payload = {
-    text: String(text || ''),
-    title: shareSafeTitle(`${label} — ${brandName} session`) || 'Chat session',
+    text: appleMessagesSafeText(text, title),
+    title,
   };
   if (navigator.share) {
     const result = await safeNativeShare(payload);
@@ -826,7 +844,7 @@ function buildReaveShareActions(state, opts = {}) {
         const url = await resolveReaveShareUrl(state, { tracked: !!state.jobSlug });
         const sharePayload = { title: opts.shareTitle || `Share with ${name}` };
         if (url) sharePayload.url = url;
-        if (opts.shareText) sharePayload.text = opts.shareText;
+        if (opts.shareText) sharePayload.text = appleMessagesSafeText(opts.shareText, sharePayload.title);
         const result = await safeNativeShare(sharePayload);
         if (result === 'failed') setReaveShareStatus('Share failed', 'err');
       },

@@ -3,7 +3,7 @@
  */
 import { escHtml, adminFetch, mountPanelSkeleton } from './shared.js?v=20260810a';
 import { iosIcon, bindConfirmDeleteButton } from './admin-ui.js?v=20260825h';
-import { showChatToast } from './chat-panel.js?v=20261222a';
+import { showChatToast } from './chat-panel.js?v=20261222b';
 
 const PROVIDERS = [
   { id: 'anthropic', label: 'Anthropic' },
