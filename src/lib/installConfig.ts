@@ -102,6 +102,28 @@ export const PROFILE_MENU_KEYS = [
 ] as const;
 export type ProfileMenuKey = (typeof PROFILE_MENU_KEYS)[number];
 
+/** Optional-module settings tabs nested under Account → Modules. */
+export const PROFILE_MENU_MODULE_CHILD_KEYS = ['vapi', 'lead-scanner'] as const satisfies readonly ProfileMenuKey[];
+const PROFILE_MENU_MODULE_CHILD_SET = new Set<string>(PROFILE_MENU_MODULE_CHILD_KEYS);
+
+export function isProfileMenuModuleChild(key: string): boolean {
+  return PROFILE_MENU_MODULE_CHILD_SET.has(key);
+}
+
+/** Keep module settings tabs immediately after Modules in the account menu. */
+export function nestProfileMenuModuleChildren(menu: ProfileMenuKey[]): ProfileMenuKey[] {
+  const children: ProfileMenuKey[] = [];
+  const rest: ProfileMenuKey[] = [];
+  for (const key of menu) {
+    if (PROFILE_MENU_MODULE_CHILD_SET.has(key)) children.push(key);
+    else rest.push(key);
+  }
+  if (!children.length) return rest;
+  const addonsAt = rest.indexOf('addons');
+  if (addonsAt < 0) return [...rest, ...children];
+  return [...rest.slice(0, addonsAt + 1), ...children, ...rest.slice(addonsAt + 1)];
+}
+
 export const FOOTER_NAV_SLOT_KEYS = ['__system__', '__chat__'] as const;
 export type FooterNavSlotKey = (typeof FOOTER_NAV_SLOT_KEYS)[number];
 
@@ -246,7 +268,7 @@ export const PROFILE_MENU_LABELS: Record<ProfileMenuKey, string> = {
   pages: 'Pages',
   settings: 'Settings',
   socials: 'Socials',
-  addons: 'Add-ons',
+  addons: 'Modules',
   'ai-services': 'AI Services',
   industries: 'Industries',
   catalog: 'Catalog',
@@ -614,7 +636,7 @@ function ensureProfileMenuPages(menu: ProfileMenuKey[]): ProfileMenuKey[] {
   return ['pages', ...menu];
 }
 
-/** Inject AI Services for every install — after Add-ons when present. */
+/** Inject AI Services for every install — after Modules when present. */
 function ensureProfileMenuAiServices(menu: ProfileMenuKey[]): ProfileMenuKey[] {
   if (menu.includes('ai-services')) return menu;
   const addonsAt = menu.indexOf('addons');
@@ -635,14 +657,15 @@ function clientProfileMenu(config: InstallConfig): ProfileMenuKey[] {
   }
   // Catalog editor lives in dashboard → Modules, not a separate account page.
   menu = menu.filter((key) => key !== 'catalog');
-  if (config.adminLite) return menu;
+  if (config.adminLite) return nestProfileMenuModuleChildren(menu);
   // Owner invites staff from account → Team.
   menu = ensureProfileMenuTeam(menu);
-  // End users buy/request modules from account → Add-ons. Always show it.
+  // End users buy/request modules from account → Modules. Always show it.
   menu = ensureProfileMenuAddons(menu);
   menu = ensureProfileMenuPages(menu);
   // AI inventory + model defaults — available on every install.
-  return ensureProfileMenuAiServices(menu);
+  menu = ensureProfileMenuAiServices(menu);
+  return nestProfileMenuModuleChildren(menu);
 }
 
 export function getInstallConfigClient(opts?: {

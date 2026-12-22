@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const header = readFileSync('src/components/Header.astro', 'utf8');
+const installConfig = readFileSync('src/lib/installConfig.ts', 'utf8');
 const marketing = readFileSync('src/components/MarketingMenu.astro', 'utf8');
 const overlay = readFileSync('src/components/OverlayMenu.astro', 'utf8');
 const overlayCss = readFileSync('src/styles/overlay-menu.css', 'utf8');
@@ -50,6 +51,15 @@ assert.match(header, /mode="nav"/);
 assert.match(header, /brand-btn brand-btn-glass overlay-menu-action overlay-menu-action--danger/);
 assert.match(header, /app-header-website-entry/);
 assert.match(header, /account-menu-website-item/);
+assert.match(header, /overlay-menu-link--child/);
+assert.match(header, /isProfileMenuModuleChild/);
+assert.match(
+  header,
+  /- \{PROFILE_MENU_LABELS\[child\]\}/,
+  'Module settings tabs must render as hyphenated children of Modules',
+);
+assert.match(installConfig, /addons: 'Modules'/);
+assert.match(installConfig, /PROFILE_MENU_MODULE_CHILD_KEYS/);
 assert.match(
   header,
   /@media \(max-width: 639px\)[\s\S]*\.app-header-website-entry[\s\S]*display: none/,

@@ -1,7 +1,12 @@
 ---
 import DeployStatusDot from "./DeployStatusDot.astro";
 import { getCompanyConfig, companyStaffAvatarUrl } from "../lib/companyConfig";
-import { getInstallConfigClient, PROFILE_MENU_LABELS, type ProfileMenuKey } from "../lib/installConfig";
+import {
+  getInstallConfigClient,
+  isProfileMenuModuleChild,
+  PROFILE_MENU_LABELS,
+  type ProfileMenuKey,
+} from "../lib/installConfig";
 import { ensureFeatureOverridesLoaded, enabledFeatures } from "../lib/features";
 import SignInSheet from "./SignInSheet.astro";
 import BrandLogoInline from "./BrandLogoInline.astro";
@@ -89,6 +94,9 @@ const showHeaderHomeProfile = showMarketingNav && Boolean(userId);
 const showHeaderAccountMenu = showHeaderProfile || showHeaderHomeProfile;
 const accountMenuItems =
   profileMenu.length > 0 ? profileMenu : getInstallConfigClient().profileMenu;
+const accountMenuModuleChildren = accountMenuItems.filter((key) => isProfileMenuModuleChild(key));
+const accountMenuTopLevel = accountMenuItems.filter((key) => !isProfileMenuModuleChild(key));
+const accountMenuHasModules = accountMenuTopLevel.includes("addons");
 /** Add-ons toggles — signed-in chrome (review badge) matches server without admin boot script. */
 let signedInFeatureIds: string[] = [];
 if (userId) {
@@ -378,18 +386,46 @@ const showMarketingHeaderThemeToggle = showMarketingNav && !showHeaderHomeProfil
             </a>
           </li>
         )}
-        {accountMenuItems.map((key) => (
-          <li>
-            <a
-              href={`/admin/?tab=${key}`}
-              id={`topbar-${key}-link`}
-              class="overlay-menu-link"
-              data-account-menu-link
-            >
-              {PROFILE_MENU_LABELS[key]}
-            </a>
-          </li>
+        {accountMenuTopLevel.map((key) => (
+          <>
+            <li>
+              <a
+                href={`/admin/?tab=${key}`}
+                id={`topbar-${key}-link`}
+                class="overlay-menu-link"
+                data-account-menu-link
+              >
+                {PROFILE_MENU_LABELS[key]}
+              </a>
+            </li>
+            {key === "addons" &&
+              accountMenuModuleChildren.map((child) => (
+                <li>
+                  <a
+                    href={`/admin/?tab=${child}`}
+                    id={`topbar-${child}-link`}
+                    class="overlay-menu-link overlay-menu-link--child"
+                    data-account-menu-link
+                  >
+                    - {PROFILE_MENU_LABELS[child]}
+                  </a>
+                </li>
+              ))}
+          </>
         ))}
+        {!accountMenuHasModules &&
+          accountMenuModuleChildren.map((child) => (
+            <li>
+              <a
+                href={`/admin/?tab=${child}`}
+                id={`topbar-${child}-link`}
+                class="overlay-menu-link overlay-menu-link--child"
+                data-account-menu-link
+              >
+                - {PROFILE_MENU_LABELS[child]}
+              </a>
+            </li>
+          ))}
       </ul>
     </section>
     <footer slot="footer" class="overlay-menu-footer">

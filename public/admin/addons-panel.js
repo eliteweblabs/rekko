@@ -1,5 +1,5 @@
 /**
- * Account → Add-ons — demo-loader tile grid with owner toggles or client requests.
+ * Account → Modules — demo-loader tile grid with owner toggles or client requests.
  */
 import { escHtml, adminFetch, readAdminJson, mountPanelSkeleton, showModuleCatalog } from './shared.js?v=20260810a';
 import { osAlert } from './os-dialog.js?v=20260826a';
@@ -154,14 +154,14 @@ function renderPanel(data) {
   const lead =
     mode === 'toggle'
       ? 'Flip add-ons on or off for this install. Changes save immediately — no Railway variables or redeploy.'
-      : 'Add-ons you have are on. Request any missing module — we will follow up to enable it after payment.';
+      : 'Modules you have are on. Request any missing module — we will follow up to enable it after payment.';
 
   return (
     `<div class="profile-panel-scroll addons-panel-scroll">` +
     `<div class="addons-dl-wrap">` +
     `<header class="dl-hero dl-hero--compact">` +
     `<p class="dl-kicker">Account</p>` +
-    `<h1 class="dl-h1">Add-ons</h1>` +
+    `<h1 class="dl-h1">Modules</h1>` +
     `<p class="dl-lead">${escHtml(lead)}</p>` +
     `<p class="dl-meta">${summary.enabled ?? 0} active · ${summary.available ?? 0} available · ${summary.total ?? 0} total</p>` +
     `</header>` +
@@ -293,8 +293,8 @@ export async function loadAddonsTab(opts = {}) {
   } catch (e) {
     root.innerHTML =
       `<div class="profile-panel-scroll">` +
-      `<div class="prof-card"><h1 class="prof-title">Add-ons</h1>` +
-      `<p class="dash-empty">Could not load add-ons: ${escHtml(e.message)}</p></div></div>`;
+      `<div class="prof-card"><h1 class="prof-title">Modules</h1>` +
+      `<p class="dash-empty">Could not load modules: ${escHtml(e.message)}</p></div></div>`;
     if (typeof shell.prependSettingsBackHeader === 'function') {
       shell.prependSettingsBackHeader(root);
     }

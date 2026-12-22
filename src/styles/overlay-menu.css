@@ -164,6 +164,10 @@
   -webkit-text-fill-color: #000;
 }
 
+[data-account-menu] .overlay-menu-link--child {
+  padding-left: 0.85rem;
+}
+
 [data-account-menu] .overlay-menu-link.is-active,
 [data-account-menu] .overlay-menu-link.is-active:hover {
   background: transparent;

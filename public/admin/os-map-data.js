@@ -505,7 +505,7 @@ export const MAPS = {
   vapi:      { id: 'vapi',      title: 'Vapi',       icon: '🎙️',  type: 'vapi',          nodes: [],             edges: [],             groups: [] },
   'lead-scanner': { id: 'lead-scanner', title: 'Lead Scanner', icon: '📍', type: 'lead-scanner', nodes: [], edges: [], groups: [] },
   dscr: { id: 'dscr', title: 'DSCR Calculator', icon: '🧮', type: 'dscr', nodes: [], edges: [], groups: [] },
-  addons:    { id: 'addons',    title: 'Add-ons',    icon: '🧩',  type: 'addons',        nodes: [],             edges: [],             groups: [] },
+  addons:    { id: 'addons',    title: 'Modules',    icon: '🧩',  type: 'addons',        nodes: [],             edges: [],             groups: [] },
   'ai-services': { id: 'ai-services', title: 'AI Services', icon: '✨', type: 'ai-services', nodes: [], edges: [], groups: [] },
   finance:   { id: 'finance',   title: 'Finance',    icon: '💰' },
   meet:      { id: 'meet',      title: 'Meet',       icon: '📹', type: 'meet', nodes: [], edges: [], groups: [] },
