@@ -4,6 +4,10 @@
  * Generates a /doc/:uid/:template signing URL pre-filled with the contact's
  * data, optionally emails or SMS-es the link to the client.
  *
+ * Custom template tokens (e.g. {commission_rate}, {item_description}) are
+ * passed as URL query parameters so the signing page can fill them at render
+ * time without hard-coding them into the template engine.
+ *
  * Requires Digital Signature (hasDigitalSignature()) to surface.
  */
 import type { AgentToolModule, AgentToolDef, ToolContext, ToolHandler } from '../types';
@@ -17,9 +21,11 @@ import { sendDocumentLink } from '../../documentDelivery';
 // ── handler ──────────────────────────────────────────────────────────────────
 
 const handle_create_signing_link: ToolHandler = async (args, _ctx) => {
-  const contact_uid = typeof args.contact_uid === 'string' ? args.contact_uid.trim() : '';
-  const template    = typeof args.template    === 'string' ? args.template.trim()    : '';
-  const send        = typeof args.send        === 'string' ? (args.send.trim() as 'email' | 'sms' | 'none') : 'none';
+  const contact_uid     = typeof args.contact_uid     === 'string' ? args.contact_uid.trim()     : '';
+  const template        = typeof args.template        === 'string' ? args.template.trim()        : '';
+  const send            = typeof args.send            === 'string' ? (args.send.trim() as 'email' | 'sms' | 'none') : 'none';
+  const commission_rate = typeof args.commission_rate === 'string' ? args.commission_rate.trim() : '';
+  const item_description= typeof args.item_description=== 'string' ? args.item_description.trim(): '';
 
   if (!contact_uid) return JSON.stringify({ ok: false, error: 'contact_uid is required' });
   if (!template)    return JSON.stringify({ ok: false, error: 'template is required' });
@@ -42,7 +48,14 @@ const handle_create_signing_link: ToolHandler = async (args, _ctx) => {
 
   const title  = titleFromDocumentMarkdown(tmplFile.markdown, template);
   const base   = siteOriginFallback();
-  const docUrl = `${base}/doc/${encodeURIComponent(contact_uid)}/${encodeURIComponent(template)}`;
+
+  // Build query string for extra template tokens
+  const qs = new URLSearchParams();
+  if (commission_rate)  qs.set('commission_rate',  commission_rate);
+  if (item_description) qs.set('item_description', item_description);
+  const qsPart = qs.toString() ? `?${qs.toString()}` : '';
+
+  const docUrl = `${base}/doc/${encodeURIComponent(contact_uid)}/${encodeURIComponent(template)}${qsPart}`;
 
   // Optionally send via email or SMS
   if (send === 'email' || send === 'sms') {
@@ -110,6 +123,16 @@ export const documentsModule: AgentToolModule = {
                 enum: ['email', 'sms', 'none'],
                 description:
                   'Delivery method. "email" sends the signing link to the contact\'s email. "sms" texts it. "none" (default) just returns the URL for you to share manually.',
+              },
+              commission_rate: {
+                type: 'string',
+                description:
+                  'For commission template — the commission percentage or rate, e.g. "10%" or "10% of gross sale price".',
+              },
+              item_description: {
+                type: 'string',
+                description:
+                  'For commission template — description of the item(s) being sold, e.g. "Trimble X7 Laser Scanner".',
               },
             },
             required: ['contact_uid', 'template'],
