@@ -24,7 +24,7 @@ const SYSTEM_NODES = [
   { id: 'sms_caller', title: 'SMS / caller', sub: 'Telnyx number', icon: '☎️', hue: 175, group: 'clients', x: 60, y: 260 },
   { id: 'dev', title: 'Admin / dashboard', sub: '/admin/ · Clerk · PWA push · agent chats · @mentions · Settings', icon: '🧑‍💻', brand: 'cursor', hue: 325, group: 'clients', x: 60, y: 390 },
   { id: 'focus_chat', title: 'Focus chat skin', sub: '/focus · speed-dial FAB · @mentions · project-first new chats (chatFocusSkin)', icon: '💬', hue: 300, status: true, group: 'clients', x: 60, y: 780 },
-  { id: 'vapi', title: 'Vapi', sub: 'Live Speak Agent Widget · disabled on this install', icon: '🎙️', hue: 310, status: false, ghost: true, group: 'clients', x: 60, y: 520 },
+  { id: 'vapi', title: 'Vapi', sub: 'Live Speak Agent Widget · web chat · Function tool send_chat_transcript · disabled on this install', icon: '🎙️', hue: 310, status: false, ghost: true, group: 'clients', x: 60, y: 520 },
   { id: 'siri', title: 'Siri / iOS Shortcuts', sub: '/api/siri · FEATURES: siri · Apple Shortcuts · agent prompt · audits · payments · time tracking', icon: '🍎', brand: 'apple', hue: 270, status: true, group: 'clients', x: 60, y: 650 },
   { id: 'digital_audit', title: 'Digital Audit', sub: '/digital-audit · /api/digital-audit · site_audits · same Siri pipeline', icon: '🔎', hue: 160, status: true, group: 'clients', x: 60, y: 910 },
 
@@ -109,7 +109,8 @@ const SYSTEM_NODES = [
 
 const SYSTEM_EDGES = [
   { from: 'web', to: 'astro', label: '/deck · /go · forms' },
-  { from: 'web', to: 'vapi', label: 'voice widget', dashed: true, ghost: true },
+  { from: 'web', to: 'vapi', label: 'voice widget · web chat', dashed: true, ghost: true },
+  { from: 'vapi', to: 'astro', label: 'Function tool · /api/vapi/chat transcript', dashed: true },
   { from: 'web', to: 'portal', label: 'share link', dashed: true },
   { from: 'portal', to: 'engagement', label: 'vault · punch list · comments', dashed: true },
   { from: 'astro', to: 'engagement', label: 'deck · share opens · contact form' },
