@@ -237,78 +237,56 @@ export function scanMarkdownForShortcodes(
   addHit(hits, 'company.support_email', '{company.support_email}', supportEmailCount);
   addHit(hits, 'client.email', '{client.email}', clientEmailCount);
 
-  const { markdown: afterPhones, count: phoneCount } = replaceUnprotected(next, PHONE_RE, () => '{client.phone}');
+  let phoneCount = 0;
+  const { markdown: afterPhones } = replaceUnprotected(next, PHONE_RE, (match) => {
+    const knownPhone = examples.find(
+      (ex) => ex.code === 'client.phone' && ex.value.replace(/\D/g, '') === match.replace(/\D/g, ''),
+    );
+    if (knownPhone) {
+      phoneCount += 1;
+      return '{client.phone}';
+    }
+    return match;
+  });
   next = afterPhones;
   addHit(hits, 'client.phone', '{client.phone}', phoneCount);
 
-  const known = examples
-    .filter((ex) => !SKIP_SCAN_CODES.has(ex.code) && ex.value.trim().length >= 3)
-    .slice()
-    .sort((a, b) => b.value.length - a.value.length || a.code.localeCompare(b.code));
-
-  for (const ex of known) {
-    const variants = [ex.value];
-    if (ex.code === 'company.domain') {
-      const host = ex.value.replace(/^www\./i, '');
-      if (host && host !== ex.value) variants.push(host);
-      variants.push(`www.${host}`);
+  let dateCount = 0;
+  const { markdown: afterDates } = replaceUnprotected(next, DATE_RE, (match) => {
+    const knownDate = examples.find((ex) => ex.code === 'date' && ex.value === match);
+    if (knownDate) {
+      dateCount += 1;
+      return '{date}';
     }
-    const unique = [...new Set(variants.map((v) => v.trim()).filter(Boolean))];
-    for (const value of unique) {
-      const { markdown: replaced, count } = replaceUnprotected(
-        next,
-        new RegExp(escapeRegExp(value), 'g'),
-        (match, offset) => {
-          if (ex.code === 'company.domain' && offset > 0 && next[offset - 1] === '@') return match;
-          return ex.token;
-        },
-      );
-      next = replaced;
-      addHit(hits, ex.code, ex.token, count);
-    }
-  }
-
-  const { markdown: afterDates, count: dateCount } = replaceUnprotected(next, DATE_RE, () => '{date}');
+    return match;
+  });
   next = afterDates;
   addHit(hits, 'date', '{date}', dateCount);
 
-  const year = String(new Date().getFullYear());
-  const { markdown: afterYear, count: yearCount } = replaceUnprotected(
-    next,
-    new RegExp(`\\b${escapeRegExp(year)}\\b`, 'g'),
-    () => '{year}',
-  );
-  next = afterYear;
-  addHit(hits, 'year', '{year}', yearCount);
+  for (const ex of examples) {
+    if (SKIP_SCAN_CODES.has(ex.code)) continue;
+    if (!ex.value.trim()) continue;
+    const escaped = escapeRegExp(ex.value);
+    const re = new RegExp(`\\b${escaped}\\b`, 'g');
+    const { markdown: afterField, count } = replaceUnprotected(next, re, () => `{${ex.code}}`);
+    next = afterField;
+    addHit(hits, ex.code, `{${ex.code}}`, count);
+  }
 
-  return { markdown: next, hits: [...hits.values()].filter((h) => h.count > 0) };
-}
-
-/** Replace a selected literal with a shortcode, skipping text already inside `{tokens}`. */
-export function replaceLiteralWithShortcode(
-  markdown: string,
-  selected: string,
-  token: string,
-): { markdown: string; count: number } {
-  const needle = selected.replace(/\s+/g, ' ').trim();
-  if (!needle) return { markdown, count: 0 };
-  const { markdown: exact, count } = replaceUnprotected(
-    markdown,
-    new RegExp(escapeRegExp(needle), 'g'),
-    () => token,
-  );
-  if (count) return { markdown: exact, count };
-  if (needle === selected.trim()) return { markdown, count: 0 };
-  return replaceUnprotected(markdown, new RegExp(escapeRegExp(selected.trim()), 'g'), () => token);
+  return { markdown: next, hits: Array.from(hits.values()) };
 }
 
 /**
- * Fill all {placeholder} tokens in the template markdown with contact data.
+ * Fill all standard shortcodes plus any extra token overrides (e.g. commission_rate,
+ * item_description) passed as a plain key→value map.
+ *
+ * Extra tokens use simple `{key}` syntax — no namespace prefix.
  */
 export function fillTemplate(
   markdown: string,
   contact: ContactRecord,
   org?: PrintCompany,
+  extraTokens?: Record<string, string>,
 ): string {
   const { firstName, lastName, company: contactCompany } = contactNameParts(contact);
   const today = formatTodayDate();
@@ -334,6 +312,15 @@ export function fillTemplate(
     return typeof val === 'string' ? escMarkdown(val) : '';
   });
 
+  // Apply any extra caller-supplied tokens (e.g. commission_rate, item_description)
+  if (extraTokens && Object.keys(extraTokens).length > 0) {
+    for (const [key, value] of Object.entries(extraTokens)) {
+      if (!key || typeof value !== 'string') continue;
+      const re = new RegExp(`\\{${escapeRegExp(key)}\\}`, 'g');
+      result = result.replace(re, escMarkdown(value));
+    }
+  }
+
   result = result
     .replace(/\*\*\s*\*\*/g, '')
     .replace(/ · \*\*\*\*/g, '')
@@ -347,8 +334,9 @@ export async function fillAndRenderTemplate(
   markdown: string,
   contact: ContactRecord,
   org?: PrintCompany,
+  extraTokens?: Record<string, string>,
 ): Promise<string> {
-  return renderFilledDocumentHtml(fillTemplate(markdown, contact, org), org, '', contact);
+  return renderFilledDocumentHtml(fillTemplate(markdown, contact, org, extraTokens), org, '', contact);
 }
 
 /** Sample contact for admin View — prefers a real contact that has a logo/icon. */
@@ -389,5 +377,5 @@ export async function renderFilledDocumentHtml(
 }
 
 function escMarkdown(s: string): string {
-  return s.replace(/([\\`*_[\]#])/g, '\\$1');
+  return s.replace(/([\\\`*_[\]#])/g, '\\$1');
 }
