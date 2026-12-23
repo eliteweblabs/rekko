@@ -4,6 +4,9 @@
  *
  * Documents-only: review + print/PDF. Digital Signature add-on: consent, typed
  * name, and "Sign & Agree" which POSTs to the sign API and stores the artifact.
+ *
+ * Extra custom tokens (e.g. commission_rate, item_description) can be passed
+ * as URL query parameters and are injected into the template at render time.
  */
 import { getContact, extractPortal } from '../../../lib/contactApi';
 import { getCompanyConfig } from '../../../lib/companyConfig';
@@ -21,6 +24,16 @@ import '../../../styles/brand.css';
 const company = await getCompanyConfig(Astro.request);
 
 const { uid, template: templateSlug } = Astro.params;
+
+// Collect any extra token overrides from the query string.
+// Reserved params (uid, template) are excluded; all others become {key} tokens.
+const RESERVED = new Set(['uid', 'template']);
+const extraTokens: Record<string, string> = {};
+for (const [key, value] of Astro.url.searchParams.entries()) {
+  if (!RESERVED.has(key) && key.match(/^[a-z][a-z0-9_]*$/i)) {
+    extraTokens[key] = value;
+  }
+}
 
 let error: string | null = null;
 let filled = '';
@@ -51,7 +64,7 @@ if (!uid || !templateSlug) {
         if (existing) {
           alreadySignedUrl = `${Astro.url.origin}/doc/${encodeURIComponent(uid)}/view/${existing.id}`;
         }
-        filled = await fillAndRenderTemplate(tmpl.markdown, contactRes.data, company);
+        filled = await fillAndRenderTemplate(tmpl.markdown, contactRes.data, company, extraTokens);
         title = tmpl.title;
         contactName = contactRes.data.name;
       }
