@@ -18,6 +18,7 @@ import { railwayProvisionModule } from './core/railwayProvision';
 import { craterPaymentModesModule } from './core/craterPaymentModes';
 import { contentManagementModule } from '../../../plugins/content-management/agentTools';
 import { companySettingsModule } from './core/company';
+import { documentsModule } from './core/documents';
 import { activeAgentToolModules } from '../pluginRegistry';
 import type { AgentToolModule } from './types';
 
@@ -74,6 +75,11 @@ import type { AgentToolModule } from './types';
  * core — gated by `hasWebsiteEditor()` only. Do not also attach it via the
  * content-management plugin manifest (that duplicated tools and could drop them
  * when plugin `isPluginActive` disagreed with the website feature flag).
+ *
+ * E-signature document tools (`create_signing_link`) live in `core/documents.ts` —
+ * gated by `hasDigitalSignature()` (requires both `documents` + `digital_signature`
+ * features to be on). Generates /doc/:uid/:template links pre-filled from Contacts,
+ * with optional email/SMS delivery. Templates live in src/documents/ as markdown files.
  */
 const CORE_AGENT_TOOL_MODULES: AgentToolModule[] = [
   knowledgeModule,
@@ -93,6 +99,7 @@ const CORE_AGENT_TOOL_MODULES: AgentToolModule[] = [
   railwayProvisionModule,
   craterPaymentModesModule,
   contentManagementModule,
+  documentsModule,
 ];
 
 /** Lazy — plugin manifests import localKnowledge, which imports pluginRegistry (TDZ if eager). */
