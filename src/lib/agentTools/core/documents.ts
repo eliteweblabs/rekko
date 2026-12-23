@@ -8,7 +8,8 @@
  */
 import type { AgentToolModule, AgentToolDef, ToolContext, ToolHandler } from '../types';
 import { hasDigitalSignature } from '../../features';
-import { isContactApiConfigured, getContact, siteBaseUrl } from '../../contactApi';
+import { isContactApiConfigured, getContact } from '../../contactApi';
+import { siteOriginFallback } from '../../requestOrigin';
 import { findDocumentFile, listDocumentFiles } from '../../documentPacks';
 import { titleFromDocumentMarkdown } from '../../documentTemplates';
 import { sendDocumentLink } from '../../documentDelivery';
@@ -18,7 +19,7 @@ import { sendDocumentLink } from '../../documentDelivery';
 const handle_create_signing_link: ToolHandler = async (args, _ctx) => {
   const contact_uid = typeof args.contact_uid === 'string' ? args.contact_uid.trim() : '';
   const template    = typeof args.template    === 'string' ? args.template.trim()    : '';
-  const send        = typeof args.send        === 'string' ? args.send.trim() as 'email' | 'sms' | 'none' : 'none';
+  const send        = typeof args.send        === 'string' ? (args.send.trim() as 'email' | 'sms' | 'none') : 'none';
 
   if (!contact_uid) return JSON.stringify({ ok: false, error: 'contact_uid is required' });
   if (!template)    return JSON.stringify({ ok: false, error: 'template is required' });
@@ -40,7 +41,8 @@ const handle_create_signing_link: ToolHandler = async (args, _ctx) => {
   }
 
   const title  = titleFromDocumentMarkdown(tmplFile.markdown, template);
-  const docUrl = `https://rekko.studio/doc/${encodeURIComponent(contact_uid)}/${encodeURIComponent(template)}`;
+  const base   = siteOriginFallback();
+  const docUrl = `${base}/doc/${encodeURIComponent(contact_uid)}/${encodeURIComponent(template)}`;
 
   // Optionally send via email or SMS
   if (send === 'email' || send === 'sms') {
