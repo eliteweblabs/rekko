@@ -17,6 +17,7 @@ html.pwa-standalone :is(
   .ch-messages,
   .de-list,
   .em-detail,
+  .em-detail-body-html,
   .search-overlay-results,
   .re-form-scroll,
   .de-sc-dir-body,

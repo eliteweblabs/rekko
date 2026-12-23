@@ -15373,6 +15373,20 @@ function emailDetailFrameContentHeight(doc) {
   );
 }
 
+function emailDetailFrameContentWidth(doc) {
+  const root = doc.documentElement;
+  const body = doc.body;
+  if (!body) return 0;
+  return Math.ceil(
+    Math.max(
+      body.scrollWidth,
+      body.offsetWidth,
+      root?.scrollWidth ?? 0,
+      root?.offsetWidth ?? 0,
+    ),
+  );
+}
+
 function fitEmailDetailBodyFrame(frame) {
   if (!(frame instanceof HTMLIFrameElement) || frame.__emailFrameFitting) return;
   let doc;
@@ -15388,16 +15402,34 @@ function fitEmailDetailBodyFrame(frame) {
   try {
     ensureEmailFrameGrowsWithContent(doc);
     const pane = frame.closest('.em-detail');
+    const scrollHost = frame.closest('.em-detail-body-html');
     const scrollTop = pane instanceof HTMLElement ? pane.scrollTop : 0;
+    const scrollLeft = scrollHost instanceof HTMLElement ? scrollHost.scrollLeft : 0;
+    // Measure at the pane width first. A previously widened frame would treat
+    // the old message width as the available width and never shrink back.
+    frame.style.width = '100%';
     // Collapse first. scrollHeight is at least the iframe viewport, so measuring
     // at the pane height locks short messages to that pane instead of their content.
     frame.style.height = '0px';
+    const availableWidth = frame.clientWidth;
+    const contentWidth = emailDetailFrameContentWidth(doc);
+    // Keep the sender's layout. If it cannot shrink to the pane, widen the
+    // frame so .em-detail-body-html can scroll sideways instead of clipping.
+    // CSS width is the border box; add the frame border so the message itself fits.
+    if (availableWidth >= 8 && contentWidth > availableWidth + 2) {
+      const borderX = Math.max(0, frame.offsetWidth - frame.clientWidth);
+      frame.style.width = `${contentWidth + borderX}px`;
+    }
     const height = emailDetailFrameContentHeight(doc);
     if (height > 0) {
       // Border sits inside the box; a few extra pixels keep the last line visible.
       frame.style.height = `${height + 4}px`;
     }
     if (pane instanceof HTMLElement) pane.scrollTop = scrollTop;
+    if (scrollHost instanceof HTMLElement) {
+      const maxLeft = Math.max(0, scrollHost.scrollWidth - scrollHost.clientWidth);
+      scrollHost.scrollLeft = Math.min(scrollLeft, maxLeft);
+    }
     doc.querySelectorAll('img').forEach((img) => {
       if (img.complete || img.dataset.emailFrameFitBound === '1') return;
       img.dataset.emailFrameFitBound = '1';

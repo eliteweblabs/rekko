@@ -2315,9 +2315,21 @@ html.reave-agent-asleep
 }
 .em-detail-body-block {
   margin: 0.65rem 0 1rem;
+  min-width: 0;
+  max-width: 100%;
 }
 .em-detail-body-html {
   margin-top: 0;
+  /* Fixed-width mail (tables, banners) keeps its layout. When that layout is
+     wider than the pane, this box is the horizontal scroller. */
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
 }
 .em-body-loading {
   margin: 0;
@@ -2332,7 +2344,9 @@ html.reave-agent-asleep
 .em-detail-body-frame {
   display: block;
   width: 100%;
-  /* Height is set from the message document so this pane, not the iframe, scrolls. */
+  /* Height is set from the message document so this pane, not the iframe, scrolls.
+     Width stays 100% when the message fits; fitEmailDetailBodyFrame widens the
+     frame to the message when the layout overflows, and the wrapper scrolls. */
   height: auto;
   min-height: 0;
   max-height: none;
