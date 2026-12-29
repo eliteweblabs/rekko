@@ -840,3 +840,861 @@ const htmlStyleAttr = [companyHtmlStyleAttr(org.fonts, org.brandPrimary, org.bra
                       <li class="invoice-payment">
                         <div class="pay-main">
                           <span class="pay-date">{fmtDate(pay.date)}</span>
+
+                          <span class="pay-meta">
+                            {pay.method}
+                            {pay.paymentNumber ? ` · ${pay.paymentNumber}` : ''}
+                          </span>
+                        </div>
+                        <span class="pay-amount">{money(pay.amount)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Vault (web-design handoff) */}
+          {hasVault && (
+            <section class={`panel ${initialTab === 'vault' ? 'active' : ''}`} data-tab-panel="vault">
+              {dataEntries.length > 0 ? (
+                dataEntries.map((e) => (
+                  <details class="data-card">
+                    <summary class="data-label"><span class="data-label-text">{e.label}</span></summary>
+                    <div class="data-card-body">
+                      {e.url && (() => {
+                        const href = vaultDataHref(e.url);
+                        return href ? (
+                          <a class="data-url" href={href} target="_blank" rel="noopener noreferrer">{e.url}</a>
+                        ) : (
+                          <div class="cred">
+                            <span class="cred-key">Data</span>
+                            <code class="cred-val">{e.url}</code>
+                            <button class="mini mini-icon" data-copy type="button" aria-label="Copy data">
+                              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            </button>
+                          </div>
+                        );
+                      })()}
+                      {e.username && (
+                        <div class="cred">
+                          <span class="cred-key">User</span>
+                          <code class="cred-val">{e.username}</code>
+                          <button class="mini mini-icon" data-copy type="button" aria-label="Copy username">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                          </button>
+                        </div>
+                      )}
+                      {e.password && (
+                        <div class="cred">
+                          <span class="cred-key">Pass</span>
+                          <code class="cred-val secret">{e.password}</code>
+                          <button class="mini mini-icon" data-reveal type="button" aria-label="Show password">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+                          </button>
+                          <button class="mini mini-icon" data-copy type="button" aria-label="Copy password">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                          </button>
+                        </div>
+                      )}
+                      {e.value && <div class="data-value">{e.value}</div>}
+                    </div>
+                  </details>
+                ))
+              ) : (
+                <div class="vault-empty">
+                  <p class="muted">Account details &amp; credentials for your {postAlias.singular}. Keep this link private.</p>
+                  <a class="brand-btn brand-btn-solid vault-submit-link" href="?submit">Add account details</a>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Documents */}
+          {hasDocs && (
+            <section class={`panel ${initialTab === 'documents' ? 'active' : ''}`} data-tab-panel="documents">
+              <p class="data-note">Signed documents — tap to view or download as PDF.</p>
+              {portalDocs.map((doc) => (
+                <a
+                  class="doc-card"
+                  href={`/doc/${encodeURIComponent(uid)}/view/${encodeURIComponent(doc.id)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <div class="doc-card-left">
+                    <div class="doc-card-title">{doc.title}</div>
+                    <div class="doc-card-meta">Signed by {doc.signerName} · {fmtDate(doc.signedAt)}</div>
+                  </div>
+                  <span class="doc-card-arrow">↗</span>
+                </a>
+              ))}
+            </section>
+          )}
+
+          <SiteFooter />
+        </main>
+      )
+    }
+
+    {showAssistant && (
+      <PortalAssistantWidget
+        contactUid={uid}
+        brandTitle={brandTitle}
+        clientFirstName={clientFirstName}
+        supportPhone={org.supportPhone}
+        supportEmail={org.supportEmail}
+      />
+    )}
+
+    <script define:vars={{ submitEndpoint, submitMode, noLogoFoundHtml }}>
+      // Pack glyphs — keep in sync with IOS_ICONS in public/admin/admin-ui.js
+      const iconEye =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>';
+      const iconEyeOff =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 13.058-4.076"/><path d="m2 2 20 20"/></svg>';
+      const iconCopy =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+      const iconCheck =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+
+      document.querySelectorAll('img[data-logo-fallback]').forEach((img) => {
+        const showMissingLogo = () => {
+          const note = document.createElement('p');
+          note.className = 'hero-no-logo';
+          note.innerHTML = noLogoFoundHtml;
+          img.replaceWith(note);
+        };
+        img.addEventListener('error', showMissingLogo);
+        img.addEventListener('load', () => {
+          if (img.naturalWidth < 48 && img.naturalHeight < 48) showMissingLogo();
+        });
+      });
+      document.querySelectorAll('[data-tab-btn]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-tab-btn');
+          document.querySelectorAll('[data-tab-btn]').forEach((b) => {
+            const on = b === btn;
+            b.classList.toggle('active', on);
+            b.classList.toggle('brand-btn-solid', on);
+            b.classList.toggle('brand-btn-glass', !on);
+          });
+          document
+            .querySelectorAll('[data-tab-panel]')
+            .forEach((p) => p.classList.toggle('active', p.getAttribute('data-tab-panel') === id));
+          if (id === 'overview') loadPortalDirectories();
+        });
+      });
+
+      /** Sales-sheet directories iPhone — deferred so Overview first paint stays light. */
+      let dirsLoadState = 'idle';
+      function loadPortalDirectories() {
+        const slot = document.getElementById('portal-dirs-slot');
+        if (!slot || dirsLoadState === 'loading' || dirsLoadState === 'done') return;
+        const url = slot.getAttribute('data-dirs-url');
+        if (!url) return;
+        dirsLoadState = 'loading';
+        slot.setAttribute('aria-busy', 'true');
+        fetch(url, { credentials: 'same-origin' })
+          .then((r) => r.json())
+          .then((data) => {
+            if (data && data.ok && data.html) {
+              slot.innerHTML = data.html;
+              dirsLoadState = 'done';
+            } else {
+              slot.innerHTML = '';
+              dirsLoadState = 'error';
+            }
+          })
+          .catch(() => {
+            slot.innerHTML = '';
+            dirsLoadState = 'error';
+          })
+          .finally(() => slot.setAttribute('aria-busy', 'false'));
+      }
+      function schedulePortalDirectories() {
+        const overviewActive = document
+          .querySelector('[data-tab-panel="overview"]')
+          ?.classList.contains('active');
+        if (!overviewActive) return;
+        const run = () => loadPortalDirectories();
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(run, { timeout: 2500 });
+        } else {
+          window.setTimeout(run, 600);
+        }
+      }
+      schedulePortalDirectories();
+      document.querySelectorAll('[data-reveal]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const code = btn.parentElement?.querySelector('code');
+          if (!code) return;
+          const revealed = code.classList.toggle('revealed');
+          btn.innerHTML = revealed ? iconEyeOff : iconEye;
+          btn.setAttribute('aria-label', revealed ? 'Hide password' : 'Show password');
+        });
+      });
+      document.querySelectorAll('[data-copy]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const code = btn.parentElement?.querySelector('code');
+          if (!code) return;
+          const label = btn.getAttribute('aria-label') || 'Copy';
+          try {
+            await navigator.clipboard.writeText(code.textContent || '');
+            btn.innerHTML = iconCheck;
+            btn.setAttribute('aria-label', 'Copied');
+            setTimeout(() => {
+              btn.innerHTML = iconCopy;
+              btn.setAttribute('aria-label', label);
+            }, 1000);
+          } catch {}
+        });
+      });
+
+      // Submit-mode form logic
+      const entriesList = document.getElementById('entries-list');
+      const addBtn = document.getElementById('add-entry');
+      const submitBtn = document.getElementById('submit-btn');
+      const submitForm = document.getElementById('submit-form');
+      const submitSuccess = document.getElementById('submit-success');
+
+      if (entriesList && addBtn && submitBtn) {
+        let entryCount = 0;
+
+        function addEntry() {
+          entryCount++;
+          const idx = entryCount;
+          const card = document.createElement('div');
+          card.className = 'entry-card';
+          card.dataset.idx = String(idx);
+          card.innerHTML = `
+            <div class="entry-header">
+              <span class="entry-num">Entry ${idx}</span>
+              ${idx > 1 ? '<button class="entry-remove" type="button" aria-label="Remove">✕</button>' : ''}
+            </div>
+            <label class="entry-field-label" for="entry-label-${idx}">Label <span class="entry-required" aria-hidden="true">*</span></label>
+            <input id="entry-label-${idx}" class="entry-label" type="text" placeholder="e.g. Hosting, cPanel, Domain…" autocomplete="off" required aria-required="true" />
+            <label class="entry-field-label" for="entry-value-${idx}">Details</label>
+            <textarea id="entry-value-${idx}" class="entry-value" rows="4" placeholder="Paste your info here…"></textarea>
+          `;
+          const removeBtn = card.querySelector('.entry-remove');
+          if (removeBtn) {
+            removeBtn.addEventListener('click', () => {
+              card.remove();
+              // Renumber remaining entries
+              entriesList.querySelectorAll('.entry-card').forEach((c, i) => {
+                const numEl = c.querySelector('.entry-num');
+                if (numEl) numEl.textContent = `Entry ${i + 1}`;
+              });
+              entryCount = entriesList.querySelectorAll('.entry-card').length;
+            });
+          }
+          entriesList.appendChild(card);
+          card.querySelector('input')?.focus();
+        }
+
+        addEntry(); // start with one
+
+        addBtn.addEventListener('click', addEntry);
+
+        submitBtn.addEventListener('click', async () => {
+          const cards = entriesList.querySelectorAll('.entry-card');
+          const entries = [];
+          let hasError = false;
+
+          cards.forEach((card) => {
+            const label = (card.querySelector('.entry-label')).value.trim();
+            const value = (card.querySelector('.entry-value')).value.trim();
+            if (!label) {
+              (card.querySelector('.entry-label')).classList.add('input-error');
+              hasError = true;
+              return;
+            }
+            (card.querySelector('.entry-label')).classList.remove('input-error');
+            if (label || value) entries.push({ label, value });
+          });
+
+          if (hasError || entries.length === 0) return;
+
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Submitting…';
+
+          try {
+            const res = await fetch(submitEndpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ entries }),
+            });
+            const json = await res.json();
+            if (!res.ok || !json.ok) throw new Error(json.error || 'Submit failed');
+            if (submitForm) submitForm.style.display = 'none';
+            if (submitSuccess) submitSuccess.style.display = '';
+          } catch (err) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Submit';
+            alert('Something went wrong. Please try again or contact us directly.');
+          }
+        });
+      }
+    </script>
+
+    <style is:global>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html {
+        background-color: var(--site-canvas);
+      }
+      html, body {
+        margin: 0;
+        min-height: 100%;
+        background-color: var(--site-canvas);
+        color: var(--site-fg, #171717);
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+      body {
+        position: relative;
+      }
+      button,
+      .tab,
+      .action {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+      }
+      .action .ico {
+        pointer-events: none;
+      }
+      .wrap {
+        position: relative;
+        z-index: 1;
+        /* One width for every tab — audit grid, directory exhibit, and work panels share it */
+        max-width: min(960px, calc(100vw - 40px));
+        margin: 0 auto;
+        padding: calc(env(safe-area-inset-top) + 64px + 24px) 20px calc(env(safe-area-inset-bottom) + 96px);
+      }
+      .logo { font-weight: 700; letter-spacing: 2px; font-size: 18px; color: var(--site-fg-muted, #525252); }
+      .hero { text-align: center; margin-bottom: 24px; }
+      .hero-logo-wrap {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin: 0 auto 24px;
+        padding: 22px 36px;
+        max-width: min(300px, 88vw);
+        border-radius: 20px;
+        background: radial-gradient(
+          ellipse 85% 75% at 50% 50%,
+          rgba(23, 23, 23, 0.09) 0%,
+          rgba(23, 23, 23, 0.04) 42%,
+          transparent 72%
+        );
+      }
+      .hero h1 { margin: 18px 0 4px; font-size: 30px; font-weight: 700; line-height: 1.15; }
+      .hero-no-logo {
+        margin: 18px auto 4px;
+        max-width: 28em;
+        font-size: 14px;
+        font-weight: 400;
+        line-height: 1.45;
+        color: var(--site-fg-muted, #525252);
+      }
+      .hero-no-logo strong {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--site-fg, #171717);
+      }
+      .hero-updated {
+        margin: 0;
+        font-size: 12px;
+        color: var(--site-fg-faint, #a3a3a3);
+      }
+      .hero h1 + .hero-updated,
+      .hero-no-logo + .hero-updated {
+        margin-top: 6px;
+      }
+      .client-logo {
+        display: block;
+        max-width: min(200px, 70vw);
+        max-height: 72px;
+        width: auto;
+        height: auto;
+        margin: 0;
+        object-fit: contain;
+      }
+      .overview-intro {
+        margin-bottom: 20px;
+        text-align: center;
+      }
+      .overview-intro .client-tagline {
+        margin: 0 auto;
+        max-width: 420px;
+        color: var(--site-fg-muted, #525252);
+        font-size: 14px;
+        line-height: 1.55;
+      }
+      .overview-intro .client-website {
+        display: inline-block;
+        margin-top: 8px;
+        color: var(--site-fg, #171717);
+        font-size: 13px;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+      .overview-intro .client-website:active { opacity: 0.8; }
+      .overview-intro .client-contact {
+        margin: 8px 0 0;
+        color: var(--site-fg-faint, #a3a3a3);
+        font-size: 14px;
+      }
+      .portal-dirs-slot {
+        min-height: 0;
+      }
+      .portal-dirs-pending {
+        margin: 1rem 0 0;
+        text-align: center;
+        font-size: 13px;
+      }
+      .company { margin: 0; color: var(--site-fg-muted, #525252); font-size: 15px; }
+
+      .actions {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: 1fr;
+        gap: 10px;
+        margin-bottom: 22px;
+      }
+      .action.brand-btn {
+        flex-direction: column;
+        width: 100%;
+        height: auto;
+        gap: 6px;
+        padding: 14px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 500;
+        white-space: normal;
+        box-shadow: none;
+      }
+      .action:active { transform: scale(0.97); }
+      .action.action--icon-only { padding: 14px 10px; }
+      .action .ico {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        color: currentColor;
+      }
+      .action .ico svg { display: block; }
+      .action-label {
+        text-align: center;
+        line-height: 1.25;
+        max-width: 100%;
+      }
+
+      .tabbar {
+        display: flex; gap: 6px; padding: 5px;
+        background: var(--site-card, rgba(23, 23, 23, 0.03));
+        border: 1px solid var(--site-border, rgba(23, 23, 23, 0.1));
+        border-radius: 14px; margin-bottom: 22px;
+      }
+      .tabbar .tab.brand-btn {
+        position: relative;
+        flex: 1;
+        height: auto;
+        padding: 10px 8px;
+        border-radius: 999px;
+        box-shadow: none;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .tabbar .tab .portal-tab-badge {
+        position: absolute;
+        top: 0;
+        right: 0;
+        transform: translate(40%, -40%);
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        z-index: 2;
+        box-shadow: 0 0 0 2px var(--site-canvas, #fff);
+      }
+      .tabbar .tab.active .portal-tab-badge {
+        box-shadow: 0 0 0 2px var(--site-canvas, #fff);
+      }
+
+      .panel { display: none; }
+      .panel.active { display: block; }
+
+      .muted { color: var(--site-fg-muted, #525252); font-size: 15px; line-height: 1.6; }
+
+      .headline { font-size: 20px; font-weight: 600; margin: 0 0 12px; }
+      .body {
+        font-size: 16px; line-height: 1.7; color: var(--site-fg, #171717);
+        padding: 18px 20px; border-radius: 16px;
+        border: 1px solid var(--site-card-border, rgba(23, 23, 23, 0.1));
+        background: var(--site-card, rgba(23, 23, 23, 0.03));
+        word-wrap: break-word; overflow-wrap: anywhere;
+      }
+      .body a { color: var(--site-fg, #171717); }
+      .fields {
+        margin-top: 18px; display: flex; flex-direction: column; gap: 1px;
+        border-radius: 16px; overflow: hidden; border: 1px solid var(--site-card-border);
+      }
+      .field { display: flex; justify-content: space-between; gap: 16px; padding: 14px 18px; background: var(--site-card); }
+      .field-label { color: var(--site-fg-muted); font-size: 14px; }
+      .field-value { text-align: right; font-size: 15px; font-weight: 500; word-break: break-word; }
+
+      .billing-head {
+        display: flex; justify-content: space-between; align-items: baseline;
+        padding: 4px 2px 16px;
+      }
+      .billing-title { font-size: 13px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--site-fg-muted); }
+      .billing-total { font-size: 24px; font-weight: 700; }
+      .billing-total.due { color: #dc2626; }
+      .billing-total.clear { color: #15803d; }
+
+      .bill-group { margin-bottom: 18px; }
+      .group-title {
+        font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px;
+        color: var(--site-fg-faint); margin: 0 0 8px 2px;
+      }
+      .uptime-block { margin-top: 20px; }
+      .uptime-monitors, .uptime-incidents {
+        list-style: none; margin: 0 0 12px; padding: 0;
+        border-radius: 14px; overflow: hidden; border: 1px solid var(--site-card-border);
+      }
+      .uptime-monitor, .uptime-incident {
+        display: flex; align-items: flex-start; gap: 10px;
+        padding: 12px 16px; background: var(--site-card);
+        border-top: 1px solid var(--site-border);
+      }
+      .uptime-monitor:first-child, .uptime-incident:first-child { border-top: none; }
+      .uptime-dot {
+        width: 10px; height: 10px; border-radius: 50%; margin-top: 5px;
+        background: var(--site-fg-faint); flex-shrink: 0;
+      }
+      .uptime-monitor.up .uptime-dot { background: #16a34a; }
+      .uptime-monitor.down .uptime-dot { background: #dc2626; }
+      .uptime-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .uptime-name { font-weight: 600; font-size: 15px; }
+      .uptime-meta { font-size: 13px; color: var(--site-fg-muted); }
+      .uptime-incident { flex-direction: column; gap: 4px; }
+      .uptime-incident-type { font-size: 13px; font-weight: 600; text-transform: capitalize; }
+      .uptime-incident-when { font-size: 12px; color: var(--site-fg-faint); }
+      .uptime-incident-msg { font-size: 13px; color: var(--site-fg-muted); }
+      .invoices {
+        list-style: none; margin: 0; padding: 0;
+        border-radius: 14px; overflow: hidden; border: 1px solid var(--site-card-border);
+      }
+      .invoice {
+        display: flex; justify-content: space-between; align-items: center; gap: 12px;
+        padding: 13px 16px; background: var(--site-card);
+        border-top: 1px solid var(--site-border);
+      }
+      .invoice:first-child { border-top: none; }
+      .invoice-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .invoice-block {
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid var(--site-card-border);
+        background: var(--site-card);
+      }
+      .invoice-block .invoice,
+      .invoice-block > summary.invoice {
+        border-top: none;
+        background: transparent;
+      }
+      .invoice-block > summary.invoice {
+        list-style: none;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .invoice-block > summary.invoice::-webkit-details-marker { display: none; }
+      .invoice-block > summary.invoice::marker { content: ''; }
+      .invoice-block > summary.invoice::after {
+        content: '';
+        flex: none;
+        width: 8px;
+        height: 8px;
+        border-right: 2px solid var(--site-fg-faint);
+        border-bottom: 2px solid var(--site-fg-faint);
+        transform: rotate(45deg);
+        transition: transform 0.2s;
+        margin-top: -2px;
+      }
+      .invoice-block[open] > summary.invoice {
+        border-bottom: 1px solid var(--site-border);
+      }
+      .invoice-block[open] > summary.invoice::after {
+        transform: rotate(-135deg);
+        margin-top: 2px;
+      }
+      .invoice-payments {
+        list-style: none;
+        margin: 0;
+        padding: 4px 0 6px;
+        border-top: 1px solid var(--site-border);
+        background: rgba(23, 23, 23, 0.02);
+      }
+      .invoice-payments-standalone {
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid var(--site-card-border);
+      }
+      .invoice-payment {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 16px;
+        border-top: 1px solid var(--site-border);
+      }
+      .invoice-payment:first-child { border-top: none; }
+      .invoice-payment .pay-main {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        padding-left: 12px;
+        margin-left: 4px;
+        border-left: 2px solid var(--site-border, rgba(23, 23, 23, 0.12));
+      }
+      .invoice-payment .pay-date { font-size: 14px; font-weight: 600; }
+      .invoice-payment .pay-meta { font-size: 12px; color: var(--site-fg-muted, #525252); }
+      .invoice-payment .pay-amount {
+        font-size: 15px;
+        font-weight: 600;
+        text-align: right;
+        white-space: nowrap;
+        color: #15803d;
+      }
+      .inv-main { display: flex; flex-direction: column; gap: 2px; }
+      .inv-num { font-size: 15px; font-weight: 600; }
+      .inv-meta { font-size: 12px; color: var(--site-fg-faint); text-transform: capitalize; }
+      .inv-side { display: flex; align-items: center; gap: 12px; }
+      .inv-due { font-size: 15px; font-weight: 600; }
+      .inv-due.due { color: #dc2626; }
+      .inv-due.paid { color: var(--site-fg, #171717); }
+      .inv-due.upcoming { color: #b45309; }
+      .pay.brand-btn {
+        padding: 7px 16px;
+        font-size: 13px;
+      }
+      .pay:active { opacity: 0.85; }
+      .view {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        color: var(--site-fg, #171717);
+        text-decoration: none;
+        opacity: 0.5;
+        transition: opacity 0.15s, background 0.15s;
+      }
+      .view:hover { opacity: 1; background: var(--site-border, rgba(23,23,23,0.08)); }
+      .view svg { display: block; }
+
+      /* Documents tab */
+      .doc-card {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        padding: 14px 16px; margin-bottom: 10px; border-radius: 14px;
+        border: 1px solid var(--site-card-border); background: var(--site-card);
+        text-decoration: none; color: var(--site-fg); transition: background 0.2s, border-color 0.2s;
+      }
+      .doc-card:active { background: var(--site-card); border-color: var(--site-border); }
+      .doc-card-left { flex: 1; min-width: 0; }
+      .doc-card-title { font-size: 15px; font-weight: 600; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .doc-card-meta { font-size: 12px; color: var(--site-fg-faint); }
+      .doc-card-arrow { font-size: 18px; color: var(--site-fg-muted, #525252); flex: none; }
+
+      .data-note { color: var(--site-fg-muted); font-size: 13px; margin: 0 0 14px; }
+      .vault-empty {
+        text-align: center;
+        padding: 28px 20px;
+        border-radius: 14px;
+        border: 1px dashed var(--site-border);
+        background: var(--site-card);
+      }
+      .vault-empty .muted { margin: 0 0 16px; }
+      .vault-submit-link.brand-btn {
+        width: 100%;
+        max-width: 280px;
+        padding: 14px 20px;
+        font-size: 15px;
+      }
+      .vault-submit-link:active { opacity: 0.85; }
+      .data-card {
+        margin-bottom: 12px; border-radius: 14px;
+        border: 1px solid var(--site-card-border); background: var(--site-card);
+        overflow: hidden;
+      }
+      .data-card > summary.data-label {
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 14px 16px;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .data-card > summary.data-label::-webkit-details-marker { display: none; }
+      .data-card > summary.data-label::marker { content: ''; }
+      .data-label-text {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .data-card > summary.data-label::after {
+        content: '';
+        flex: none;
+        width: 8px;
+        height: 8px;
+        border-right: 2px solid var(--site-fg-faint);
+        border-bottom: 2px solid var(--site-fg-faint);
+        transform: rotate(45deg);
+        transition: transform 0.2s;
+        margin-top: -2px;
+      }
+      .data-card[open] > summary.data-label {
+        border-bottom: 1px solid var(--site-card-border);
+      }
+      .data-card[open] > summary.data-label::after {
+        transform: rotate(-135deg);
+        margin-top: 2px;
+      }
+      .data-card-body { padding: 12px 16px 14px; }
+      .data-card-body > :first-child { margin-top: 0; }
+      .data-url { display: block; color: var(--site-fg, #171717); font-size: 14px; margin-bottom: 8px; word-break: break-all; }
+      .data-value { font-size: 14px; color: var(--site-fg); white-space: pre-wrap; word-break: break-word; }
+      .cred { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+      .cred-key { width: 42px; font-size: 12px; color: var(--site-fg-faint); flex: none; }
+      .cred-val {
+        flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px;
+        background: var(--site-card); padding: 7px 10px; border-radius: 8px;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--site-fg);
+      }
+      .cred-val.secret { -webkit-text-security: disc; text-security: disc; }
+      .cred-val.secret.revealed { -webkit-text-security: none; text-security: none; }
+      .mini {
+        flex: none; padding: 7px 10px; border-radius: 999px; border: 1px solid var(--site-border);
+        background: var(--site-border); color: var(--site-fg); font: inherit; font-size: 12px; cursor: pointer;
+      }
+      .mini-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        padding: 0;
+      }
+      .mini-icon svg { display: block; }
+      .mini:active { background: var(--site-border); }
+
+      .empty { display: flex; min-height: 80vh; align-items: center; justify-content: center; text-align: center; }
+      .empty .card h1 { font-size: 22px; margin: 18px 0 10px; }
+      .empty .card p { color: var(--site-fg-muted); font-size: 15px; line-height: 1.6; max-width: 340px; margin: 0 auto; }
+
+      /* Submit mode */
+      .submit-intro {
+        color: var(--site-fg-muted); font-size: 15px; line-height: 1.6;
+        margin: 0 0 20px;
+      }
+      .submit-intro strong { color: var(--site-fg); }
+      .entry-card {
+        padding: 16px; margin-bottom: 14px; border-radius: 16px;
+        border: 1px solid var(--site-border); background: var(--site-card);
+        display: flex; flex-direction: column; gap: 10px;
+      }
+      .entry-header { display: flex; justify-content: space-between; align-items: center; }
+      .entry-num { font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--site-fg-faint); }
+      .entry-field-label {
+        font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;
+        color: var(--site-fg-muted); margin-top: 2px;
+      }
+      .entry-required { color: #f87171; }
+      .entry-remove {
+        background: none; border: none; color: var(--site-fg-faint);
+        font-size: 16px; cursor: pointer; padding: 4px; line-height: 1;
+      }
+      .entry-remove:hover { color: var(--site-fg-muted); }
+      .entry-label, .entry-value {
+        width: 100%; background: var(--site-card); border: 1px solid var(--site-border);
+        border-radius: 10px; color: var(--site-fg); font-family: inherit; font-size: 15px;
+        padding: 11px 14px; outline: none; resize: none;
+        transition: border-color 0.2s;
+      }
+      .entry-label::placeholder, .entry-value::placeholder { color: var(--site-fg-faint); }
+      .entry-label:focus, .entry-value:focus { border-color: var(--site-fg); }
+      .entry-label.input-error { border-color: #f87171; }
+      .entry-value { font-size: 14px; line-height: 1.5; }
+      .add-btn.brand-btn {
+        width: 100%;
+        padding: 13px;
+        margin-bottom: 14px;
+        font-size: 14px;
+      }
+      .submit-btn.brand-btn {
+        width: 100%;
+        padding: 16px;
+        font-size: 16px;
+      }
+      .submit-btn:active { transform: scale(0.98); }
+      .submit-btn:disabled { opacity: 0.5; cursor: default; }
+      .success-card {
+        text-align: center; padding: 48px 24px;
+        border-radius: 20px; border: 1px solid var(--site-card-border);
+        background: var(--site-card);
+      }
+      .success-icon {
+        font-size: 36px; width: 64px; height: 64px; border-radius: 50%;
+        background: var(--brand-btn-bg, #111);
+        color: var(--brand-btn-fg, #fff);
+        display: flex; align-items: center; justify-content: center;
+        margin: 0 auto 20px;
+      }
+      .success-card h2 { margin: 0 0 10px; font-size: 22px; }
+      .success-card p { margin: 0; color: var(--site-fg-muted); font-size: 15px; line-height: 1.6; }
+    </style>
+    {
+      !notFound && (
+        <script type="module" src="/shared/pwa-refresh-debug.js"></script>
+        <script is:inline>
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/c/sw.js', { scope: '/c/' }).catch(() => {});
+          }
+        </script>
+      )
+    }
+    {
+      !notFound && org.portalOutreachNotice && (
+        <PortalOutreachSheet
+          alertId="reave-automatic-outreach"
+          content={org.portalOutreachNotice}
+          greetingName={outreachGreetingName}
+        />
+      )
+    }
+  </body>
+</html>
