@@ -14,6 +14,8 @@
  * Arm capture: window.__reaveDebugLog.arm() | ?debugLog=1 | localStorage reave:debug-log=1
  *
  * The debug icon opens a tooltip of the last 20 logs. Click inside the tooltip to copy that slice.
+ * Always-on notices: window.__reaveDebugLog.record({ level, channel, message, detail })
+ * Early callers can queue the same shape on window.__reaveClientLogQueue.
  */
 
 const LS_ENABLE_KEY = 'reave:debug-log';
@@ -164,6 +166,51 @@ function readJsonLocal(key, fallback) {
 
 function shouldShowDebugHud() {
   return pwaRefreshChannelEnabled() || readGlobalForceEnable() || diagnosticHudEnabled();
+}
+
+/**
+ * Persist a client notice even when debug capture is off, and show it in the
+ * debug tooltip when that control is mounted. Used for non-fatal admin warnings.
+ * @param {{ level?: DebugLevel; channel?: string; message?: string; detail?: Record<string, unknown> }} input
+ */
+export function recordClientLog(input) {
+  const message = String(input?.message || '');
+  if (!message) return null;
+  const level = input?.level || 'info';
+  const entry = {
+    at: new Date().toISOString(),
+    level,
+    channel: String(input?.channel || 'app'),
+    message,
+    detail: input?.detail && typeof input.detail === 'object' && Object.keys(input.detail).length
+      ? input.detail
+      : undefined,
+  };
+  const line = formatConsoleLine(entry);
+  try {
+    if (level === 'error') console.error(line, entry.detail || '');
+    else if (level === 'warn') console.warn(line, entry.detail || '');
+    else console.info(line, entry.detail || '');
+  } catch {
+    /* ignore */
+  }
+  // Append before persist so the first HUD mount does not hydrate this row and then add it again.
+  appendHudRow(entry);
+  try {
+    const merged = readPersistedBuffer().concat(entry).slice(-MAX_PERSIST);
+    writePersistedBuffer(merged);
+  } catch {
+    /* ignore */
+  }
+  return entry;
+}
+
+function flushQueuedClientLogs() {
+  if (typeof window === 'undefined') return;
+  const queue = window.__reaveClientLogQueue;
+  if (!Array.isArray(queue) || !queue.length) return;
+  window.__reaveClientLogQueue = [];
+  for (const item of queue) recordClientLog(item);
 }
 
 /**
@@ -1155,6 +1202,7 @@ if (typeof window !== 'undefined') {
     copyBreadcrumbs: copyBreadcrumbsToClipboard,
     clearPersisted: clearPersistedDebugLog,
     ensureHud: ensureHudShell,
+    record: recordClientLog,
     arm: () => setDebugModeArmed(true),
     disarm: () => setDebugModeArmed(false),
     toggleArm: toggleDebugModeArmed,
@@ -1173,4 +1221,5 @@ if (typeof window !== 'undefined') {
     /** Full call trace API lives on window.__reaveDiag (reave-diagnostic.js). */
     diag: () => window.__reaveDiag,
   };
+  flushQueuedClientLogs();
 }

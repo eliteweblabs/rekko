@@ -23280,6 +23280,18 @@ async function rebuildTabsForViewport() {
 }
 
 function showBootError(err) {
+  const msg = String(err?.message || err || '');
+  if (/ResizeObserver loop/i.test(msg)) {
+    console.warn('[admin] ignored layout notice', err);
+    try {
+      window.__reaveDebugLog?.record?.({
+        level: 'warn',
+        channel: 'admin',
+        message: msg + ' (not a boot failure)',
+      });
+    } catch {}
+    return;
+  }
   console.error('[admin] boot failed', err);
   const banner = document.createElement('div');
   banner.setAttribute('role', 'alert');
@@ -23288,6 +23300,14 @@ function showBootError(err) {
   banner.textContent =
     'Admin failed to start (JavaScript error). Hard-refresh the page. If it persists, clear site data for this domain.';
   document.body?.appendChild(banner);
+  try {
+    window.__reaveDebugLog?.record?.({
+      level: 'error',
+      channel: 'admin',
+      message: banner.textContent,
+      detail: { message: msg },
+    });
+  } catch {}
 }
 
 let adminBootStarted = false;
