@@ -3,7 +3,15 @@
  * Used by scripts/sync-vapi-assistant.ts (runs before astro build on deploy).
  */
 import type { BuildBrandContext } from './vapiBuildBrand.ts';
-import { applyChatToolPrompt, mergeChatTranscriptTool } from './vapiChatTools.ts';
+import {
+  applyChatToolPrompt,
+  buildSendChatTranscriptTool,
+  findTranscriptToolId,
+  mergeChatTranscriptTool,
+  mergeChatTranscriptToolIds,
+  vapiChatServerMessages,
+  vapiChatToolServer,
+} from './vapiChatTools.ts';
 
 const VAPI_API = 'https://api.vapi.ai';
 
@@ -238,6 +246,47 @@ export async function attachVapiPhoneToAssistant(
   return { ok: true, phoneNumberId: resolvedId, phoneNumber: patch.data.number ?? resolvedNumber };
 }
 
+async function syncSavedTranscriptTool(
+  enabled: boolean,
+): Promise<{ ok: true; id: string | null } | { ok: false; error: string }> {
+  const listed = await vapiRequest<unknown>('/tool?limit=1000');
+  const existingId = listed.ok ? findTranscriptToolId(toolList(listed.data)) : null;
+  if (!enabled) return { ok: true, id: existingId };
+
+  const body = buildSendChatTranscriptTool();
+  if (!body) {
+    return { ok: false, error: 'Could not build the Vapi Function tool for chat transcripts' };
+  }
+
+  if (existingId) {
+    const updated = await vapiRequest<{ id?: string }>(`/tool/${existingId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+    if (!updated.ok) return { ok: false, error: updated.error };
+    return { ok: true, id: updated.data.id?.trim() || existingId };
+  }
+
+  if (!listed.ok) return { ok: false, error: listed.error };
+
+  const created = await vapiRequest<{ id?: string }>('/tool', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  if (!created.ok) return { ok: false, error: created.error };
+  const id = created.data.id?.trim();
+  if (!id) return { ok: false, error: 'Vapi create Function tool returned no id' };
+  return { ok: true, id };
+}
+
+function toolList(data: unknown): unknown[] {
+  if (Array.isArray(data)) return data;
+  if (data && typeof data === 'object' && Array.isArray((data as { results?: unknown }).results)) {
+    return (data as { results: unknown[] }).results;
+  }
+  return [];
+}
+
 async function vapiRequest<T>(
   path: string,
   init?: RequestInit,
@@ -305,7 +354,11 @@ export async function syncVapiAssistantBrand(
     return { ok: false, error: 'VAPI_SYNC_SKIP=1', skipped: true };
   }
 
-  const templates = opts?.templates;
+  let templates = opts?.templates;
+  if (!templates) {
+    const { loadBuildVapiTemplates } = await import('./vapiBuildBrand.ts');
+    templates = await loadBuildVapiTemplates();
+  }
   if (!env('VAPI_API_KEY')) {
     return { ok: false, error: 'VAPI_API_KEY not set', skipped: true };
   }
@@ -326,16 +379,50 @@ export async function syncVapiAssistantBrand(
     chatToolsOn,
   );
   const model = mergeSystemMessage(current, systemContent);
-  const nextTools = mergeChatTranscriptTool(model.tools, chatToolsOn);
+  const transcriptTool = await syncSavedTranscriptTool(chatToolsOn);
+  if (!transcriptTool.ok) return { ok: false, error: transcriptTool.error };
+
+  const nextTools = mergeChatTranscriptTool(model.tools, chatToolsOn && !transcriptTool.id);
   if (nextTools) model.tools = nextTools;
+  const existingToolIds = Array.isArray(model.toolIds) && model.toolIds.length
+    ? model.toolIds
+    : Array.isArray(model.tools)
+      ? model.tools
+          .map((tool) => (tool && typeof tool === 'object' ? (tool as { id?: unknown }).id : ''))
+          .filter((id): id is string => typeof id === 'string' && Boolean(id.trim()))
+      : [];
+  model.toolIds = mergeChatTranscriptToolIds(existingToolIds, transcriptTool.id, chatToolsOn);
+
+  const patchBody: Record<string, unknown> = {
+    name: brand.name,
+    firstMessage,
+    model,
+    serverMessages: vapiChatServerMessages(current?.serverMessages, chatToolsOn),
+  };
+  const chatServer = chatToolsOn ? vapiChatToolServer() : null;
+  if (chatToolsOn && !chatServer) {
+    return {
+      ok: false,
+      error: 'Set PUBLIC_SITE_DOMAIN or COMPANY_DOMAIN so Vapi can reach /api/vapi/chat',
+    };
+  }
+  if (chatServer) {
+    const existingServer =
+      current?.server && typeof current.server === 'object' ? (current.server as Record<string, unknown>) : {};
+    const existingHeaders =
+      existingServer.headers && typeof existingServer.headers === 'object'
+        ? (existingServer.headers as Record<string, string>)
+        : {};
+    patchBody.server = {
+      ...existingServer,
+      url: chatServer.url,
+      headers: { ...existingHeaders, ...chatServer.headers },
+    };
+  }
 
   const patch = await vapiRequest<VapiAssistant>(`/assistant/${assistantId}`, {
     method: 'PATCH',
-    body: JSON.stringify({
-      name: brand.name,
-      firstMessage,
-      model,
-    }),
+    body: JSON.stringify(patchBody),
   });
 
   if (!patch.ok) {

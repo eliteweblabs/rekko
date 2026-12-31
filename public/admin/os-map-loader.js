@@ -11436,7 +11436,7 @@ function renderVapiPanel(company) {
                   ` aria-checked="${c.vapiChatSendTranscript !== false ? 'true' : 'false'}"></button>` +
               `</div>` +
               `<input id="vapi-chat-transcript" name="vapiChatSendTranscript" type="checkbox" value="1" tabindex="-1" aria-hidden="true"${c.vapiChatSendTranscript !== false ? ' checked' : ''} />` +
-              `<span class="prof-hint">Emails the chat to the primary email${c.supportEmail ? `, ${escHtml(c.supportEmail)}` : ''}. Change that address under Company.</span>` +
+              `<span class="prof-hint">Emails the chat to the primary email${c.supportEmail ? `, ${escHtml(c.supportEmail)}` : ''}. Saving syncs a Vapi Function tool named <code>send_chat_transcript</code>. Change the address under Company.</span>` +
             `</div>`,
           ) +
           profSection(

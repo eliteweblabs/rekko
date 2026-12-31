@@ -41,7 +41,7 @@ NFC: **`https://levineslaw.com/card`** (Reave).
 
 ## Vapi
 
-The Vapi module is already on this install. **Enable web chat** (Admin → Vapi) mounts Vapi’s text widget, fixed bottom-right, on the law pages. It needs `PUBLIC_VAPI_PUBLIC_KEY` and the assistant ID. Voice (`homepageVoice`) is a separate widget and is not on the law layout. **Send transcript** is a web-chat tool, on by default, and emails the chat to Company → Primary email.
+The Vapi module is already on this install. **Enable web chat** (Admin → Vapi) mounts Vapi’s text widget, fixed bottom-right, on the law pages. It needs `PUBLIC_VAPI_PUBLIC_KEY` and the assistant ID. Voice (`homepageVoice`) is a separate widget and is not on the law layout. **Send transcript** is a saved Vapi **Function tool** (`send_chat_transcript`), on by default. Assistant sync creates that tool in the Vapi Tools list, attaches it to the assistant, and points it at `/api/vapi/chat`. Ending the widget chat sends “Ending chat...”, which should call the tool and email the conversation to Company → Primary email.
 
 ## Smoke tests
 

@@ -12,8 +12,12 @@ import { sendTelnyxSms } from './telnyxClient';
 
 export type SendResult = { ok: true; id?: string } | { ok: false; error: string };
 
+function resendApiKey(): string | undefined {
+  return serverEnv('RESEND_API_KEY')?.trim() || serverEnv('LAW_RESEND_API_KEY')?.trim() || undefined;
+}
+
 export function isEmailSendConfigured(): boolean {
-  return Boolean(serverEnv('RESEND_API_KEY'));
+  return Boolean(resendApiKey());
 }
 
 export function isSmsSendConfigured(): boolean {
@@ -31,7 +35,7 @@ export async function sendEmail(opts: {
   headers?: Record<string, string>;
   attachments?: EmailSendAttachment[];
 }): Promise<SendResult> {
-  const key = serverEnv('RESEND_API_KEY')?.trim();
+  const key = resendApiKey();
   if (!key) return { ok: false, error: 'RESEND_API_KEY is not set' };
 
   const normalizeList = (raw?: string | string[]): string[] | undefined => {
